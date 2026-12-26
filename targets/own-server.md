@@ -1,5 +1,5 @@
 ---
-title: "Your Own Server (Rust APIs)"
+title: "Your Own Server (Rust and Go APIs)"
 version: "4.6.0"
 updated: "2026-12-26"
 tier: 2
@@ -7,7 +7,7 @@ tier: 2
 
 # Your Own Server
 
-The default host for a Rust API. Docker Compose runs the image of the
+The default host for an API in Rust or [Go](../templates/go-api.md#where-to-run-it). Docker Compose runs the image of the
 [template](../templates/rust-api.md#your-own-server), and
 [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) publishes it. The facts on this page were read
 on 2026-12-26.
@@ -97,5 +97,5 @@ The web app stays on Workers static assets, and its Worker sends `/api/*` to the
 
 ## What we tested
 
-CI starts the API with `compose.yaml`. With SQLite, it also starts the worker, makes a backup, replaces the
+CI starts the API with `compose.yaml`, in Rust and in Go. With SQLite, it also starts the worker, makes a backup, replaces the
 containers, and reads the data again. We have not tested the tunnel with a real account.

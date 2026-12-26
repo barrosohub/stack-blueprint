@@ -11,14 +11,15 @@ tier: 2
 
 ## Which project?
 
-| You are building                             | Start here                                                  |
-| -------------------------------------------- | ----------------------------------------------------------- |
-| A web interface                              | This page                                                   |
-| An API, or a job worker                      | [Rust API template](../templates/rust-api.md)               |
-| A React app and its Rust API, in one project | [React and Rust template](../templates/react-rust.md)       |
-| An MCP server                                | [Rust MCP template](../templates/rust-mcp.md)               |
-| A command-line tool or a library             | [Rust guide](../agents/rust.md), with the `rust` profile    |
-| A model or a data pipeline in Python         | Not supported yet: see the [roadmap](../backlog/ROADMAP.md) |
+| You are building                                                    | Start here                                                  |
+| ------------------------------------------------------------------- | ----------------------------------------------------------- |
+| A web interface                                                     | This page                                                   |
+| An API, or a job worker                                             | [Rust API template](../templates/rust-api.md)               |
+| A React app and its Rust API, in one project                        | [React and Rust template](../templates/react-rust.md)       |
+| An MCP server                                                       | [Rust MCP template](../templates/rust-mcp.md)               |
+| A command-line tool or a library                                    | [Rust guide](../agents/rust.md), with the `rust` profile    |
+| A backend that has a [reason for Go](../rationale/why-go-second.md) | [Go API template](../templates/go-api.md)                   |
+| A model or a data pipeline in Python                                | Not supported yet: see the [roadmap](../backlog/ROADMAP.md) |
 
 ## Prerequisites
 

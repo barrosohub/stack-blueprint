@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The checker asks nothing new of an existing project. If you copied a template, follow [Blueprint 4.5 → 4.6](guides/migration-paths.md#blueprint-45--46).
+The checker asks nothing new of an existing project. If you copied a template, or have a Go project without a profile, follow [Blueprint 4.5 → 4.6](guides/migration-paths.md#blueprint-45--46).
 
 ### Added
 
@@ -15,6 +15,10 @@ The checker asks nothing new of an existing project. If you copied a template, f
 - **[Complete stacks at zero](guides/cost.md#complete-stacks-at-zero):** four common stacks with their total, the first limit of each one, and the next price. An agent that proposes a new stack shows the same table.
 - **[Your own server](targets/own-server.md):** how to publish a Rust API with Docker Compose and Cloudflare Tunnel, and the work that stays with you. The Rust templates have a `compose.yaml`, and CI starts the API with it. With SQLite, CI also starts the worker, makes a backup, and replaces the containers.
 - **A Worker for React with a Rust API on your own server:** it serves the web app and sends `/api/*` to the tunnel. CI proves that it keeps the method, the body, the cookies, and the redirects.
+- **Go for backends:** [when to choose it](rationale/why-go-second.md), a [page that explains the stack](stack/go.md), and a [guide for agents](agents/go.md). Rust stays the answer when nobody gives a reason, and an existing Go project keeps its framework ([ADR-054](docs/adr/0028-go-second-backend-language.md)).
+- **Go templates:** a [complete API](templates/go-api.md) with OpenAPI, checks, CI, and an image, and [Postgres](templates/go-postgres.md) with pgx, sqlc, and goose. CI builds a project from the pages, starts its image, and builds the React app against its contract. The templates hide two defaults of the libraries: Huma sends the text of an unexpected error to the client, and pgx returns times in the zone of the computer.
+- **Profiles `go` and `go-api`:** the checker reads `go.mod` and `go.work` without Go installed. `--run` runs golangci-lint, the tests with the race detector, and govulncheck.
+- **Banned Go modules:** `dgrijalva/jwt-go`, `golang/mock`, and `golang/protobuf`, which are archived or superseded.
 - **[Search by meaning in SQLite](templates/rust-sqlite-vector-search.md)** (`ADR-053`): an exact search in the file that the project has, with no new crate and no server. The [guide](stack/vector-search.md) also has a place for LanceDB and Milvus. Both are still in test, so no project should use them yet.
 - **A [security policy](.github/SECURITY.md),** with a private form for vulnerabilities, a form to report a defect, and a form for pull requests.
 
@@ -27,6 +31,8 @@ The checker asks nothing new of an existing project. If you copied a template, f
 ### Changed
 
 - **Your own server is the default host for Rust,** and Cloudflare Containers is the next step (`ADR-051`). A stack with a Rust API can now start at $0, if you have a machine. In return, updates and backups are your work.
+- **Order for a new backend:** Rust, then Go, then Python. Before, it went from Rust to Python.
+- **Roadmap:** the Python stack moves to 4.7, and AI agents move to 4.8.
 - **[Contribution rules](.github/CONTRIBUTING.md) grow with the risk** (`ADR-052`): four levels, a failure checklist, and an independent review for templates, scripts, CI, and new technology. The commit types and the version table are in one place now.
 
 ## [4.5.1] — 2026-12-26

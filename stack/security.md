@@ -33,7 +33,7 @@ Every maintained production repository MUST:
 1. Commit exactly one package-manager lockfile.
 2. Install from the lockfile in CI: `pnpm install --frozen-lockfile`, or `--locked` in each cargo command.
 3. Enable the dependency graph, Dependabot alerts and scheduled version updates.
-4. Check the dependencies in pull requests. In Rust, run `cargo deny check`. In npm, run Dependency Review,
+4. Check the dependencies in pull requests. In Rust, run `cargo deny check`. In Go, run govulncheck. In npm, run Dependency Review,
    which needs a public repository or
    [GitHub Code Security](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-dependency-review),
    or `pnpm audit` when you have neither.
@@ -54,7 +54,7 @@ Do not auto-merge major upgrades or security-sensitive runtime packages without 
 
 ### Secrets in the Repository
 
-The CI templates for [frontend](../templates/github-actions-ci.md), [Rust](../templates/rust-api.md#ci), and
+The CI templates for [frontend](../templates/github-actions-ci.md), [Rust](../templates/rust-api.md#ci), [Go](../templates/go-api.md#ci), and
 [both](../templates/react-rust.md) have the Betterleaks job. Betterleaks is the
 successor of Gitleaks, by the same author. A project that already runs Gitleaks can keep it.
 
@@ -151,7 +151,8 @@ it. The defaults do not protect you:
 | `require`     | Encrypted, and accepts the certificate of anybody  | Checks the certificate, but version 9 changes it |
 | `verify-full` | Encrypted, and checks the certificate and the host | The same                                         |
 
-The templates for [Rust](../templates/rust-postgres.md#the-address-of-the-database) and
+pgx (Go) behaves like sqlx. The templates for [Rust](../templates/rust-postgres.md#the-address-of-the-database),
+[Go](../templates/go-postgres.md#the-address-of-the-database), and
 [TypeScript](../templates/postgres-jobs.md#srcdatabasets) do this. A private network without TLS is an exception to
 record: name the host, who can reach that network, and when to review it.
 
@@ -169,6 +170,7 @@ middle can answer in place of the server.
   | Client  | What it needs                                                                |
   | ------- | ---------------------------------------------------------------------------- |
   | Rust    | rustls with `aws-lc-rs`, as in the [template](../templates/rust-postgres.md) |
+  | Go      | Nothing: it is on by default. Do not set `CurvePreferences`                  |
   | Node.js | OpenSSL 3.5 or later: check with `node -p process.versions.openssl`          |
 
 - Neon [already accepts it](https://neon.com/blog/post-quantum-tls-for-postgres). For your own Postgres, use

@@ -27,6 +27,7 @@ runs Rust in two ways, and they support different crates. Limits and prices on t
 - Use **Containers** when nobody can operate a server, or when that time costs more than the plan.
 - Use **Workers** for a small API when every crate compiles to `wasm32-unknown-unknown`.
   axum can route requests there, but the Worker receives them, not a TCP listener.
+- A [Go API](../stack/go.md#hosting) runs here from its own image too, but not on Workers.
 
 ### Start for free
 

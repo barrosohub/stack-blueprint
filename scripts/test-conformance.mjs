@@ -22,6 +22,7 @@ const rustFixture = resolve(
   root,
   "tests/fixtures/conformance/compliant-rust-api",
 );
+const goFixture = resolve(root, "tests/fixtures/conformance/compliant-go-api");
 const { version } = JSON.parse(
   readFileSync(resolve(root, "package.json"), "utf8"),
 );
@@ -78,6 +79,17 @@ function checkRust(name, mutate, expectedStatus, expectedText, options) {
   checkFixture(
     rustFixture,
     `rust-${name}`,
+    mutate,
+    expectedStatus,
+    expectedText,
+    options,
+  );
+}
+
+function checkGo(name, mutate, expectedStatus, expectedText, options) {
+  checkFixture(
+    goFixture,
+    `go-${name}`,
     mutate,
     expectedStatus,
     expectedText,
@@ -977,6 +989,232 @@ try {
     /unsafe_code = not set \(worker\)/,
   );
 
+  checkGo("compliant", () => {}, 0, /"status": "pass"/);
+  for (const [name, path, from, to, id] of [
+    ["old-version", "go.mod", "go 1.27.5", "go 1.24.0", "go.toolchain"],
+    ["old-patch", "go.mod", "go 1.27.5", "go 1.26.1", "go.toolchain"],
+    ["no-race", "justfile", " -race", "", "go.test"],
+    [
+      "lint-comment",
+      "justfile",
+      "    golangci-lint run",
+      "    # golangci-lint run",
+      "go.lint",
+    ],
+    [
+      "no-scan",
+      "justfile",
+      "go tool govulncheck",
+      "go vet",
+      "go.vulnerabilities",
+    ],
+    [
+      "no-time-limit",
+      "cmd/api/main.go",
+      "ReadHeaderTimeout: 5 * time.Second,",
+      "",
+      "go-api.server-limits",
+    ],
+    ["other-logs", "cmd/api/main.go", '"log/slog"', '"log"', "go-api.logs"],
+  ]) {
+    checkGo(name, edit(path, from, to), 1, finding(id, "fail"));
+  }
+  checkGo("no-module", remove("go.mod"), 1, finding("go.module", "fail"));
+  // An old `go` line with a newer toolchain builds with the newer one.
+  checkGo(
+    "toolchain-line",
+    edit("go.mod", "go 1.27.5", "go 1.24.0\n\ntoolchain go1.27.5"),
+    0,
+    finding("go.toolchain", "pass"),
+  );
+  // The fixture has golang/protobuf as an indirect module, which it did not choose.
+  checkGo(
+    "banned-module",
+    edit("go.mod", " v1.5.4 // indirect", " v1.5.4"),
+    1,
+    /"observed": "github\.com\/golang\/protobuf@1\.5\.4"/,
+  );
+  const addToModule = (line) => edit("go.mod", "\ntool ", `\n${line}\n\ntool `);
+  for (const [name, line, observed] of [
+    [
+      "banned-major-version",
+      "require github.com/dgrijalva/jwt-go/v4 v4.0.0-preview1",
+      "github.com/dgrijalva/jwt-go/v4@4.0.0-preview1",
+    ],
+    [
+      "banned-without-space",
+      "require(\n\tgithub.com/golang/mock v1.6.0\n)",
+      "github.com/golang/mock@1.6.0",
+    ],
+    [
+      "banned-quoted",
+      'require "github.com/golang/mock" v1.6.0',
+      "github.com/golang/mock@1.6.0",
+    ],
+    [
+      "banned-replacement",
+      "require go.uber.org/mock v0.6.0\n\nreplace go.uber.org/mock => github.com/golang/mock v1.6.0",
+      "github.com/golang/mock@1.6.0",
+    ],
+  ]) {
+    checkGo(
+      name,
+      addToModule(line),
+      1,
+      new RegExp(`"observed": "${observed}"`),
+    );
+  }
+  checkGo(
+    "banned-and-replaced",
+    addToModule(
+      "require github.com/dgrijalva/jwt-go v3.2.0+incompatible\n\nreplace github.com/dgrijalva/jwt-go => github.com/golang-jwt/jwt v3.2.2+incompatible",
+    ),
+    0,
+    finding("core.no-banned-packages", "pass"),
+  );
+  checkGo(
+    "module-without-name",
+    edit("go.mod", "module example.com/api", ""),
+    2,
+    /go\.mod names no module/,
+  );
+  // The copies of `go mod vendor` prove nothing about the project.
+  checkGo(
+    "vendor-is-not-evidence",
+    all(
+      edit("cmd/api/main.go", "ReadHeaderTimeout: 5 * time.Second,", ""),
+      write("vendor/modules.txt", "# example.com/other v1.0.0\n"),
+      write("vendor/example.com/other/main.go", "// ReadHeaderTimeout\n"),
+    ),
+    1,
+    finding("go-api.server-limits", "fail"),
+  );
+  checkGo(
+    "checks-in-taskfile",
+    all(
+      remove("justfile"),
+      write(
+        "Taskfile.yml",
+        [
+          "tasks:",
+          "  check:",
+          "    cmds:",
+          "      - golangci-lint --verbose run",
+          "      - go test -race ./...",
+          "      - govulncheck ./...",
+        ].join("\n"),
+      ),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  for (const [name, from, to, id, status] of [
+    ["test-in-variable", "go test", "$(GO) test", "go.test", "pass"],
+    ["test-race-off", " -race", " -race=false", "go.test", "fail"],
+    ["gotestsum", "go test -race", "gotestsum -- -race", "go.test", "pass"],
+    // kubebuilder writes this Makefile for every operator.
+    [
+      "lint-in-variable",
+      "golangci-lint run",
+      '"$(GOLANGCI_LINT)" run --fix',
+      "go.lint",
+      "pass",
+    ],
+    [
+      "lint-with-flags",
+      "golangci-lint run",
+      "golangci-lint --verbose -c .golangci.yml run",
+      "go.lint",
+      "pass",
+    ],
+    [
+      "lint-only-installed",
+      "golangci-lint run",
+      "install golangci-lint and run the tests",
+      "go.lint",
+      "fail",
+    ],
+  ]) {
+    checkGo(
+      name,
+      edit("justfile", from, to),
+      status === "pass" ? 0 : 1,
+      finding(id, status),
+    );
+  }
+  checkGo(
+    "taskfile-description",
+    all(
+      remove("justfile"),
+      write(
+        "Taskfile.yml",
+        "tasks:\n  check:\n    desc: golangci-lint run, go test -race ./..., and govulncheck\n",
+      ),
+    ),
+    1,
+    finding("go.lint", "fail"),
+  );
+  // Go ignores this replacement, because the project uses another version.
+  checkGo(
+    "banned-with-unused-replacement",
+    addToModule(
+      "require github.com/dgrijalva/jwt-go v3.2.0+incompatible\n\nreplace github.com/dgrijalva/jwt-go v3.1.0+incompatible => github.com/golang-jwt/jwt v3.2.2+incompatible",
+    ),
+    1,
+    finding("core.no-banned-packages", "fail"),
+  );
+  checkGo(
+    "older-toolchain-line",
+    edit("go.mod", "go 1.27.5", "go 1.27.5\n\ntoolchain go1.26.1"),
+    0,
+    finding("go.toolchain", "pass"),
+  );
+  checkGo(
+    "checks-in-ci",
+    all(
+      remove("justfile"),
+      write(
+        ".github/workflows/ci.yml",
+        [
+          "- uses: golangci/golangci-lint-action@v10",
+          "- run: go test -race ./...",
+          "- uses: golang/govulncheck-action@v1",
+        ].join("\n"),
+      ),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  checkGo(
+    "workspace",
+    all(
+      write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t./tools // generators\n)\n"),
+      write("tools/go.mod", "module example.com/tools\n\ngo 1.23.0\n"),
+    ),
+    1,
+    /go = 1\.23\.0 \(example\.com\/tools\)/,
+  );
+  // Go ignores a module in the root that the workspace does not use.
+  checkGo(
+    "workspace-without-the-root",
+    all(
+      edit("go.mod", "go 1.27.5", "go 1.24.0"),
+      write("go.work", "go 1.27.5\n\nuse ./worker\n"),
+      write("worker/go.mod", "module example.com/worker\n\ngo 1.27.5\n"),
+    ),
+    0,
+    finding("go.toolchain", "pass"),
+  );
+  check(
+    "frontend-ignores-go",
+    write(
+      "go.mod",
+      "module example.com/tool\n\ngo 1.20\n\nrequire github.com/golang/mock v1.6.0\n",
+    ),
+    0,
+    /"status": "pass"/,
+  );
+
   // A stand-in for cargo, because these cases test the checker, not the crates.
   const fakeCargo = (failing) => (project) => {
     mkdirSync(resolve(project, "bin"));
@@ -1010,6 +1248,60 @@ try {
     flags: ["--run"],
     env: { PATH: temporaryRoot },
   });
+
+  // Stand-ins for go and golangci-lint. They write what they were asked to run, and where.
+  const fakeGo = (failing) => (project) => {
+    mkdirSync(resolve(project, "bin"));
+    for (const name of ["go", "golangci-lint"]) {
+      writeFileSync(
+        resolve(project, "bin", name),
+        `#!/bin/sh\necho "ran ${name} $* in \${PWD##*/}"\n[ "$1" = "${failing}" ] && exit 3\nexit 0\n`,
+        { mode: 0o755 },
+      );
+    }
+  };
+  const withFakeGo = (name) => ({
+    flags: ["--run"],
+    env: {
+      PATH: `${resolve(temporaryRoot, `go-${name}`, "bin")}:${process.env.PATH}`,
+    },
+  });
+  checkGo(
+    "run-pass",
+    fakeGo(),
+    0,
+    /ran go tool govulncheck \.\/\.\.\. in[^]*"checks_passed": 3,\s*"checks_failed": 0/,
+    withFakeGo("run-pass"),
+  );
+  checkGo(
+    "run-fail",
+    fakeGo("test"),
+    1,
+    /"script": "go:test",\s*"command": "go test -race \.\/\.\.\.",\s*"status": "fail",\s*"exit_code": 3/,
+    withFakeGo("run-fail"),
+  );
+  // Without a `tool` line, `go tool govulncheck` does not exist.
+  checkGo(
+    "run-scan-without-tool",
+    all(edit("go.mod", "tool golang.org/x/vuln/cmd/govulncheck", ""), fakeGo()),
+    0,
+    /ran go run golang\.org\/x\/vuln\/cmd\/govulncheck@v[\d.]+ \.\/\.\.\. in/,
+    withFakeGo("run-scan-without-tool"),
+  );
+  checkGo(
+    "run-workspace",
+    all(
+      write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t./worker\n\t./tools\n)\n"),
+      write("worker/go.mod", "module example.com/worker\n\ngo 1.27.5\n"),
+      write("worker/main.go", "package main\n\nfunc main() {}\n"),
+      // This module only lists tools, and has no code to check.
+      write("tools/go.mod", "module example.com/tools\n\ngo 1.27.5\n"),
+      fakeGo(),
+    ),
+    0,
+    /ran go test -race \.\/\.\.\. in worker[^]*"checks_passed": 6/,
+    withFakeGo("run-workspace"),
+  );
 
   await runCases();
 } finally {
