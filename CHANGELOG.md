@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The checker asks nothing new.
+
+### Fixed
+
+- **A text with the character NUL gave the status 500** in the Rust template for [Postgres](templates/rust-postgres.md), and in the one for [SQLite](templates/rust-sqlite.md) when the text started with it. SQLite saved the others. Now both refuse every NUL with 422, as the one in Go does. If you copied one of them, copy the check in `create_note`.
+
 ## [4.6.0] — 2026-12-26
 
 The checker asks nothing new of an existing project. If you copied a template, or have a Go project without a profile, follow [Blueprint 4.5 → 4.6](guides/migration-paths.md#blueprint-45--46).

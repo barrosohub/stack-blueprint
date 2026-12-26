@@ -207,8 +207,11 @@ async fn create_note(
     Json(input): Json<NewNote>,
 ) -> Result<(StatusCode, Json<Note>), ApiError> {
     let text = input.text.trim();
-    if text.is_empty() || text.chars().count() > 500 {
-        return Err(ApiError::Invalid("text must have 1 to 500 characters"));
+    // Postgres cannot store the character NUL in a text.
+    if text.is_empty() || text.chars().count() > 500 || text.contains('\0') {
+        return Err(ApiError::Invalid(
+            "text must have 1 to 500 characters, without NUL",
+        ));
     }
     let key = idempotency_key(&headers)?;
     // The key and the note are one row, so they are saved together. When two equal requests
@@ -451,10 +454,13 @@ async fn a_repeated_request_saves_one_note(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn rejects_an_empty_note(pool: PgPool) {
-    let (status, body) = send(&api::app(pool), create("  ")).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(body["code"], "invalid");
+async fn rejects_a_text_that_it_cannot_save(pool: PgPool) {
+    let app = api::app(pool);
+    for text in ["  ", "\0", "a\0b"] {
+        let (status, body) = send(&app, create(text)).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{text:?}");
+        assert_eq!(body["code"], "invalid");
+    }
 }
 
 #[sqlx::test]
