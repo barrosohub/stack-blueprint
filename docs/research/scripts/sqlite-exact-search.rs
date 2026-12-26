@@ -45,10 +45,19 @@ async fn main() -> anyhow::Result<()> {
                 .into_iter()
                 .flat_map(f32::to_le_bytes)
                 .collect();
-            sqlx::query(
-                "insert into passages (tenant_id, content, embedding) values (?, 'text ' || ?, ?)",
+            let document: i64 = sqlx::query_scalar(
+                "insert into documents (tenant_id, content) values (?, 'text ' || ?) returning id",
             )
             .bind(tenant as i64)
+            .bind(n)
+            .fetch_one(&mut *transaction)
+            .await?;
+            sqlx::query(
+                "insert into passages (tenant_id, document_id, part, content, embedding)
+                 values (?, ?, 0, 'text ' || ?, ?)",
+            )
+            .bind(tenant as i64)
+            .bind(document)
             .bind(n)
             .bind(bytes)
             .execute(&mut *transaction)
