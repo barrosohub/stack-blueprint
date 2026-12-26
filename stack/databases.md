@@ -14,7 +14,7 @@ decision is [ADR-048](../docs/adr/0022-choose-a-database.md). A project that alr
 
 | Need                                                                      | Choice                                                          | Status                |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------- |
-| An API on one server with a disk that stays                               | **SQLite**, in a file next to the API                           | Default for this need |
+| An API on one server with a disk that stays, except in Go (use Postgres)  | **SQLite**, in a file next to the API                           | Default for this need |
 | Code in a Cloudflare Worker                                               | **Cloudflare D1**                                               | Default for this need |
 | Several servers, containers without a disk, or an extension like pgvector | **Postgres**, or Neon if you do not want to run it              | Default for this need |
 | Reports over large files or exports                                       | DuckDB, next to the main database                               | Option, analysis only |
@@ -22,7 +22,7 @@ decision is [ADR-048](../docs/adr/0022-choose-a-database.md). A project that alr
 | [Search by meaning](vector-search.md)                                     | The database that you have: pgvector, or exact search in SQLite | Default for this need |
 
 Templates: [Rust with SQLite](../templates/rust-sqlite.md) and
-[Rust with Postgres](../templates/rust-postgres.md). For TypeScript, see
+[Rust with Postgres](../templates/rust-postgres.md), and [Go with Postgres](../templates/go-postgres.md). For TypeScript, see
 [Data Access](data-access.md), and for Neon and D1, [Managed Services](managed-services.md).
 
 ### Why SQLite can come first

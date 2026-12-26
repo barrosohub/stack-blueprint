@@ -1,13 +1,21 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
 import { globToRegExp } from "./lib/glob.mjs";
+import { readGoProject } from "./lib/go.mjs";
 
 const blueprintRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ajv = new Ajv2020({ allErrors: true, strict: true });
@@ -160,6 +168,8 @@ const automationFiles = [
   "Justfile",
   ".justfile",
   "Makefile",
+  "Taskfile.yml",
+  "Taskfile.yaml",
   "mise.toml",
   "package.json",
 ];
@@ -176,6 +186,8 @@ function executableText(content) {
     .filter(
       (line) =>
         !/^\s*#/.test(line) &&
+        // The description of a task in a Taskfile.
+        !/^\s*(?:desc|summary):/.test(line) &&
         !/^\s*(?:-\s+)?(?:run:\s*)?[@-]?(?:echo|printf)\b[^&|;]*$/.test(line),
     )
     .join("\n");
@@ -269,7 +281,39 @@ function execute(name, program, args, command, cwd) {
   };
 }
 
-function runChecks(roots, profiles, scripts, cargoProject) {
+// Some modules only list tools, and every Go command fails in a module without code.
+function modulesWithCode(modules) {
+  const directories = modules.map(({ directory }) => directory);
+  const found = modules.filter(({ directory }) =>
+    walkProjectFiles(directory).some(
+      (file) =>
+        file.endsWith(".go") &&
+        !directories.some(
+          (other) =>
+            other.startsWith(`${directory}${sep}`) &&
+            resolve(directory, file).startsWith(`${other}${sep}`),
+        ),
+    ),
+  );
+  return found.length > 0 ? found : modules;
+}
+
+// A Go workspace has no command that checks all of its modules, so each one runs its own.
+function goCommands(command, goProject, projectRoot) {
+  const { install } = stack.go.tools.govulncheck;
+  return modulesWithCode(goProject?.modules ?? []).map(
+    ({ directory, tools }) => ({
+      // A project may scan with an action or an installed program, and not with `go tool`.
+      command: tools.includes(install.split("@")[0])
+        ? command
+        : command.replace("go tool govulncheck", `go run ${install}`),
+      cwd: directory,
+      place: relative(projectRoot, directory),
+    }),
+  );
+}
+
+function runChecks(roots, profiles, scripts, { cargoProject, goProject }) {
   const [projectRoot] = roots;
   const lockfile = Object.keys(packageManagerByLockfile).find((name) =>
     roots.some((root) => existsSync(resolve(root, name))),
@@ -278,9 +322,10 @@ function runChecks(roots, profiles, scripts, cargoProject) {
   const names = profiles.flatMap(({ requirements }) =>
     requirements.scripts.filter(({ run }) => run).map(({ name }) => name),
   );
-  const commands = cargoProject
-    ? profiles.flatMap(({ requirements }) => requirements.commands ?? [])
-    : [];
+  const commands =
+    cargoProject || goProject
+      ? profiles.flatMap(({ requirements }) => requirements.commands ?? [])
+      : [];
   return [
     ...[...new Set(names)]
       .filter((name) => scripts[name])
@@ -289,10 +334,18 @@ function runChecks(roots, profiles, scripts, cargoProject) {
       ),
     ...commands
       .filter((command) => appliesTo(command, cargoProject))
-      .map(({ name, command }) => {
-        const [program, ...args] = command.split(" ");
-        return execute(name, program, args, command, projectRoot);
-      }),
+      .flatMap(({ name, command }) =>
+        (name.startsWith("go:")
+          ? goCommands(command, goProject, projectRoot)
+          : [{ command, cwd: projectRoot }]
+        ).map((step) => {
+          const [program, ...args] = step.command.split(" ");
+          const label = step.place
+            ? `${step.command} (in ${step.place})`
+            : step.command;
+          return execute(name, program, args, label, step.cwd);
+        }),
+      ),
   ];
 }
 
@@ -301,8 +354,11 @@ function walkProjectFiles(projectRoot) {
 
   function walk(directory) {
     const entries = readdirSync(directory, { withFileTypes: true });
+    const has = (file) => entries.some(({ name }) => name === file);
     // Build caches, such as Cargo's target directory, mark themselves.
-    if (entries.some(({ name }) => name === "CACHEDIR.TAG")) return;
+    if (has("CACHEDIR.TAG")) return;
+    // The code of other people, which `go mod vendor` copies.
+    if (basename(directory) === "vendor" && has("modules.txt")) return;
     for (const entry of entries) {
       if (entry.name === ".git" || entry.name === "node_modules") continue;
       const absolutePath = resolve(directory, entry.name);
@@ -454,7 +510,13 @@ function valueAt(table, key) {
   return value?.level ?? value;
 }
 
-function settingValues(requirement, roots, cargoProject) {
+function settingValues(requirement, roots, { cargoProject, goProject }) {
+  if (requirement.file === "go.mod") {
+    return (goProject?.modules ?? []).map(({ name, goVersion }) => ({
+      owner: name,
+      value: goVersion,
+    }));
+  }
   if (requirement.file === "Cargo.toml") {
     return (cargoProject?.crates ?? []).map(({ name, manifest }) => ({
       owner: name,
@@ -487,12 +549,27 @@ function describeSettings(key, entries) {
   return [...owners].map(([label, names]) => `${label} (${names.join(", ")})`);
 }
 
+// "axum" => ["0.8.9"], from every crate or module of the project.
+function versionsByName(owners = []) {
+  const found = new Map();
+  for (const { dependencies } of owners) {
+    for (const { name, version } of dependencies) {
+      const versions = found.get(name) ?? [];
+      const value = version ?? "unknown version";
+      if (!versions.includes(value)) versions.push(value);
+      found.set(name, versions);
+    }
+  }
+  return found;
+}
+
 function inspectProject({
   roots,
   repositoryRoot,
   projectFiles,
   packageJson,
   cargoProject,
+  goProject,
   profiles,
   waivers,
   decisions,
@@ -515,15 +592,8 @@ function inspectProject({
       }
     }
   }
-  const crateVersions = new Map();
-  for (const { dependencies } of cargoProject?.crates ?? []) {
-    for (const { name, version } of dependencies) {
-      const versions = crateVersions.get(name) ?? [];
-      const value = version ?? "unknown version";
-      if (!versions.includes(value)) versions.push(value);
-      crateVersions.set(name, versions);
-    }
-  }
+  const crateVersions = versionsByName(cargoProject?.crates);
+  const moduleVersions = versionsByName(goProject?.modules);
   const packageScripts = packageJson?.scripts ?? {};
   const scripts = { ...readRecipes(projectRoot), ...packageScripts };
   const evidenceRoots = [...new Set([...roots, repositoryRoot])].filter(
@@ -588,7 +658,10 @@ function inspectProject({
       }
     }
     for (const requirement of profile.requirements.settings ?? []) {
-      const values = settingValues(requirement, roots, cargoProject);
+      const values = settingValues(requirement, roots, {
+        cargoProject,
+        goProject,
+      });
       const accepted = ({ value }) =>
         requirement.any_of
           ? requirement.any_of.includes(value)
@@ -694,6 +767,7 @@ function inspectProject({
     }
   }
 
+  const bannedModules = new Set(bannedNames("modules"));
   const installedBanned = [
     ...bannedNames("packages")
       .filter((name) => installedVersions.has(name))
@@ -701,6 +775,12 @@ function inspectProject({
     ...bannedNames("crates").flatMap((name) =>
       (crateVersions.get(name) ?? []).map((version) => `${name}@${version}`),
     ),
+    // A module has another name in each major version: `jwt-go/v4`.
+    ...[...moduleVersions]
+      .filter(([name]) => bannedModules.has(name.replace(/\/v\d+$/, "")))
+      .flatMap(([name, versions]) =>
+        versions.map((version) => `${name}@${version}`),
+      ),
   ];
   add(
     "core",
@@ -815,7 +895,7 @@ try {
   const options = argumentsFrom(process.argv.slice(2));
   if (options.help) {
     console.log(
-      "Usage: stack-blueprint check [--project <path>] [--config <path>] [--format json|markdown] [--run]\n\n--run also executes the project's own checks: the typecheck, lint, unit test, and build scripts, and the cargo checks of a Rust project.",
+      "Usage: stack-blueprint check [--project <path>] [--config <path>] [--format json|markdown] [--run]\n\n--run also executes the project's own checks: the typecheck, lint, unit test, and build scripts, and the checks of a Rust or Go project.",
     );
     process.exit(0);
   }
@@ -866,7 +946,7 @@ try {
       .filter(({ activation }) => activation.mode === "stack")
       .map(({ id }) => id);
     throw new Error(
-      `No stack profile selected; add one of: ${stackIds.join(", ")}. If the project uses neither stack, do not add a profile: follow the project's own instructions.`,
+      `No stack profile selected; add one of: ${stackIds.join(", ")}. If the project uses none of these stacks, do not add a profile: follow the project's own instructions.`,
     );
   }
   const waivers = withCurrentIds(config.waivers ?? [], profileCatalog);
@@ -895,6 +975,9 @@ try {
   const cargoProject = usesRust
     ? readCargoProject(projectRoot, cargoRoot, projectFiles)
     : null;
+  const goProject = profiles.some(({ id }) => id === "go")
+    ? readGoProject(projectRoot)
+    : null;
   const roots = [
     ...new Set([
       projectRoot,
@@ -908,12 +991,16 @@ try {
     projectFiles,
     packageJson,
     cargoProject,
+    goProject,
     profiles,
     waivers,
     decisions,
   });
   const checks = options.run
-    ? runChecks(roots, profiles, packageJson?.scripts ?? {}, cargoProject)
+    ? runChecks(roots, profiles, packageJson?.scripts ?? {}, {
+        cargoProject,
+        goProject,
+      })
     : null;
   const report = reportFor(
     projectRoot,

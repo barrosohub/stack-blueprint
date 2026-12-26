@@ -9,6 +9,10 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
+## Next: v4.6.0
+
+- [x] **Go as the second backend language (`ADR-054`):** [when to choose it](../rationale/why-go-second.md), profiles, checker support, a [guide](../stack/go.md), and tested templates for an [API](../templates/go-api.md) and [Postgres](../templates/go-postgres.md)
+
 ## Current: v4.5.1 (2026-12-26)
 
 - [x] **Review of the templates for jobs, databases, and vector search:** lost messages, attempts without a limit, connections that nobody checked, and wrong answers for small customers, corrected with a test for each one
@@ -123,16 +127,17 @@ rather than executable application boilerplate.
 
 ## Planned
 
-### Next — Go
+### Go — What is missing
 
-- [ ] Go as the second language for a backend, after Rust and before Python: first the ADR and the rule for choosing it, then profiles, checker support, a guide, and tested templates
+- [ ] Tested templates for login, background jobs, and an MCP server in Go, when a real project needs one
+- [ ] A check of licenses for Go modules
 
-### v4.6.0 — Python Stack
+### v4.7.0 — Python Stack
 
 - [x] Foundation (`ADR-038`): uv, Ruff, and ty for [tooling](../rationale/why-astral-python-tooling.md); FastAPI, Litestar, and Django Ninja for [APIs](../rationale/why-fastapi.md)
 - [ ] Profiles, checker support, a guide, and tested templates for Python, before any [Python agent framework](../docs/research/2026-12-vector-and-agent-candidates.md#python-for-later)
 
-### v4.7.0 — AI Agents
+### v4.8.0 — AI Agents
 
 - [ ] One default and at most two alternatives for Python, and guidance for Rust and TypeScript, chosen with the [agent framework criteria](../docs/research/2026-12-vector-and-agent-candidates.md#what-an-agent-framework-must-prove)
 - [ ] A rule for when a project needs a framework and when a model SDK is enough

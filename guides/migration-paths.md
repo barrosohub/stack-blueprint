@@ -11,7 +11,7 @@ tier: 2
 
 ## Blueprint 4.5 → 4.6
 
-Configurations for 4.0 to 4.5 stay valid, and the checker asks nothing new of an existing project. The steps below are for
+Configurations for 4.0 to 4.5 stay valid, and the checker asks nothing new of an existing project. Steps 1 to 3 are for
 projects that copied a template.
 
 1. **pgvector:** the old table does not say which document a passage came from, so a job that ran twice or finished late
@@ -39,6 +39,10 @@ projects that copied a template.
 2. **Rust with Postgres or SQLite:** copy the new `connect` in `src/db.rs`, so that the previous version still starts after
    a new migration.
 3. **Rust with SQLite and jobs:** add `--ignore-missing` to `cargo sqlx migrate run`.
+4. **Go projects:** a project that had no profile can now select `go-api` for an HTTP API, or `go` for anything
+   else in Go. Follow [`agents/go.md`](../agents/go.md). Keep the framework that you have. The checker asks for a Go
+   version that still gets security fixes, golangci-lint, `go test -race`, and govulncheck.
+5. **Rust projects:** stay in Rust. Go is the [second choice](../rationale/why-go-second.md), only for new projects.
 
 ## Blueprint 4.5.0 → 4.5.1
 
