@@ -1,6 +1,6 @@
 ---
 title: "Deployment Targets — Overview"
-version: "4.4.1"
+version: "4.6.0"
 updated: "2026-12-26"
 tier: 2
 ---

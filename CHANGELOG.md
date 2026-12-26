@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.6.0] — 2026-12-26
+
 The checker asks nothing new of an existing project. If you copied a template, or have a Go project without a profile, follow [Blueprint 4.5 → 4.6](guides/migration-paths.md#blueprint-45--46).
 
 ### Added
