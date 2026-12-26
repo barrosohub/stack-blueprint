@@ -1,6 +1,6 @@
 ---
 title: "Roadmap"
-version: "4.5.1"
+version: "4.6.0"
 updated: "2026-12-26"
 tier: 4
 ---
@@ -9,11 +9,15 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Next: v4.6.0
+## Current: v4.6.0 (2026-12-26)
 
+- [x] **Manifesto and complete stacks at zero (`ADR-050`):** [seven principles](../MANIFESTO.md) in order, and [four stacks](../guides/cost.md#complete-stacks-at-zero) with their total and their first limit
+- [x] **Your own server as the default host for backends (`ADR-051`):** [Docker Compose and Cloudflare Tunnel](../targets/own-server.md), tested in CI
+- [x] **Contribution rules that grow with the risk (`ADR-052`):** four levels, a failure checklist, an independent review, and a weekly run that opens an issue
+- [x] **Search by meaning in SQLite (`ADR-053`):** [a template](../templates/rust-sqlite-vector-search.md), and a place for LanceDB and Milvus, which are still in test
 - [x] **Go as the second backend language (`ADR-054`):** [when to choose it](../rationale/why-go-second.md), profiles, checker support, a [guide](../stack/go.md), and tested templates for an [API](../templates/go-api.md) and [Postgres](../templates/go-postgres.md)
 
-## Current: v4.5.1 (2026-12-26)
+## Previous: v4.5.1 (2026-12-26)
 
 - [x] **Review of the templates for jobs, databases, and vector search:** lost messages, attempts without a limit, connections that nobody checked, and wrong answers for small customers, corrected with a test for each one
 

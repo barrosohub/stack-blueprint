@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.5.1"
+version: "4.6.0"
 updated: "2026-12-26"
 tier: 2
 ---
@@ -158,7 +158,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.5.1 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.6.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 
