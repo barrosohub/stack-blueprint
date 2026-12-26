@@ -9,6 +9,37 @@ tier: 2
 
 > How to migrate from common legacy setups to the Stack Blueprint.
 
+## Blueprint 4.5 → 4.6
+
+Configurations for 4.0 to 4.5 stay valid, and the checker asks nothing new of an existing project. The steps below are for
+projects that copied a template.
+
+1. **pgvector:** the old table does not say which document a passage came from, so a job that ran twice or finished late
+   left texts that nobody can sort out.
+   - Leave the old migration as it is. Add a new one that starts with these lines, and continues with the two tables and
+     the index of the new
+     [`0004_passages.sql`](../templates/rust-vector-search.md#migrations0004_passagessql):
+
+     ```sql
+     alter table passages rename to passages_old;
+     drop index passages_tenant;
+     ```
+
+   - The new table `documents` is empty. Fill it with your texts, or use the table where your project already has them. That
+     table needs a key for `passages`, before `create table passages`:
+
+     ```sql
+     create unique index documents_id_tenant on documents (id, tenant_id);
+     ```
+
+   - Copy the new `src/passages.rs`, and call `save` and `remove` as the page says. Stop the old worker before the new
+     version starts.
+   - Enqueue a job for every document. The model creates each embedding again, and the search finds only what the jobs
+     have saved so far. Drop `passages_old` at the end, and then create the index of each large tenant again.
+2. **Rust with Postgres or SQLite:** copy the new `connect` in `src/db.rs`, so that the previous version still starts after
+   a new migration.
+3. **Rust with SQLite and jobs:** add `--ignore-missing` to `cargo sqlx migrate run`.
+
 ## Blueprint 4.5.0 → 4.5.1
 
 Configurations stay valid, and the checker asks nothing new. Do these steps when you copied one of the templates:

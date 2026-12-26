@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-No existing project has to change.
+The checker asks nothing new of an existing project. If you copied a template, follow [Blueprint 4.5 → 4.6](guides/migration-paths.md#blueprint-45--46).
 
 ### Added
 
@@ -22,6 +22,7 @@ No existing project has to change.
 
 - **Going back to the previous version failed after a new migration:** sqlx refuses a database with a migration that it does not know. The templates for Postgres and SQLite now start, and a test proves it. If you copied one of them, copy the new `connect` in `src/db.rs`.
 - **`cargo sqlx migrate run` stopped in a project with SQLite and jobs:** the jobs record their migrations in the same table. The [page](templates/rust-sqlite.md) now adds `--ignore-missing`.
+- **Embedding jobs left repeated and old texts in the search with pgvector:** a job that ran twice saved a text twice, and a job that finished late brought back a text that had changed. In the [template](templates/rust-vector-search.md), a passage now belongs to a document. `save` replaces all the passages of the document, and stores nothing when its text changed in the meantime. `remove` takes a document out of the search.
 
 ### Changed
 

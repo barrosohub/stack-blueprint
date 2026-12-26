@@ -82,9 +82,11 @@ The embedding model has its own price, for every text and every question.
 5. **One column holds the embeddings of one model.** Another model needs a new column and new embeddings
    for every text. Store the text, so that you can create them again. Two models with the same size mix without an
    error.
-6. **Create embeddings in a [background job](messaging.md),** and send the same text only once.
-7. **Remove the embedding of a text that changed or disappeared,** in the same transaction. The search finds the old
-   text until then.
+6. **Create embeddings in a [background job](messaging.md).** The job can run twice, so it replaces the passages of a
+   document, and does not add to them.
+7. **Tie each passage to its document.** When the text changes or disappears, take its passages out in the same
+   transaction. A job that read the old text can finish later, so it checks the text again before it saves. Do not
+   delete by text: two documents can have the same paragraph.
 8. **Treat what the search finds as untrusted input.** A document can contain instructions for the language
    model. Never let the text decide what a tool may do.
 

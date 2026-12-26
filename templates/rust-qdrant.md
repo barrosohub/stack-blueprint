@@ -37,7 +37,9 @@ docker run --rm --publish 127.0.0.1:6333:6333 qdrant/qdrant:v1.21.0
 - **Set an API key and use HTTPS.** Qdrant [accepts every request](https://qdrant.tech/documentation/guides/security/)
   until you set `QDRANT__SERVICE__API_KEY`. Never publish its port to the internet without both.
 - **Keep the data in the main database.** Qdrant has only the identifier, the tenant, and the vector. After a
-  search, read the passages from the main database, and check there that the user may see them.
+  search, read the passages from the main database, and check there that the user may see them. Leave out a passage that
+  the main database does not have: a job that finished late can save one that was already deleted. Give a passage a new
+  identifier when its text changes, because such a job can also write the old vector over the new one.
 - **Save and delete in a [background job](../stack/messaging.md).** There is no transaction across two
   databases. A job that can run twice brings them together again.
 - **Know how to build the collection again** from the main database. You need it for a new embedding model,
