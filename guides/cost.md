@@ -1,6 +1,6 @@
 ---
 title: "Choose by Cost"
-updated: "2026-12-26"
+updated: "2026-12-27"
 tier: 2
 ---
 

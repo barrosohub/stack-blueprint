@@ -1,7 +1,7 @@
 ---
 title: "New Frontend Project"
-version: "4.6.0"
-updated: "2026-12-26"
+version: "4.7.0"
+updated: "2026-12-27"
 tier: 2
 ---
 
@@ -64,7 +64,7 @@ validated versions from `stack.yaml`; do not install the whole catalog.
 
 ```bash
 # Oxlint + Prettier
-pnpm add -D oxlint@^1.99.0 oxlint-tsgolint@^7.1.2000 prettier@^3.10.2 "stack-blueprint@github:barrosohub/stack-blueprint#v4.6.0"
+pnpm add -D oxlint@^1.99.0 oxlint-tsgolint@^7.1.2000 prettier@^3.10.2 "stack-blueprint@github:barrosohub/stack-blueprint#v4.7.0"
 
 # Husky + lint-staged. Husky needs the `git init` of step 1.
 pnpm add -D husky@^9.1.7 lint-staged@^17.7.0
