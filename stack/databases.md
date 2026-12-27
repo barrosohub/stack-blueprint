@@ -71,8 +71,8 @@ The templates for [SQLite](../templates/rust-sqlite.md#a-small-graph) and
 almost the same: Postgres needs the type of the parameters.
 
 Look at a graph database only when a measured query misses its target after you add the indexes, or when
-the project needs graph algorithms. The candidates have
-[open questions](../backlog/under-evaluation.md) about their licenses.
+the project needs graph algorithms. We [only watch](../docs/adr/0030-watched-technologies.md) the candidates, and do not
+recommend one.
 
 ## Analysis with DuckDB
 

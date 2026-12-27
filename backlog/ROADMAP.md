@@ -12,6 +12,7 @@ The [manifesto](../MANIFESTO.md) decides what comes first.
 ## Next: v4.7.0
 
 - [x] **Animation without a library first, and 3D (`ADR-055`):** [the steps](../stack/styling.md#animation), [when a page needs 3D](../stack/graphics-3d.md), and tested templates for [animation](../templates/animation.md) and [a scene](../templates/three-scene.md)
+- [x] **What we only watch (`ADR-056`):** SurrealDB, FalkorDB, and Semantica in `watching` of [stack.yaml](../stack.yaml), a warning in the checker, and a weekly check of their versions and licenses
 
 ## Current: v4.6.0 (2026-12-26)
 

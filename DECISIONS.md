@@ -63,6 +63,7 @@ in `docs/adr/` (ADR-027 and later).
 | ADR-053 | Five vector databases, and an exact search in SQLite                          | 2026-12-26 | [0027-five-vector-databases.md](docs/adr/0027-five-vector-databases.md)                                                                     |
 | ADR-054 | Go as the second backend language                                             | 2026-12-26 | [0028-go-second-backend-language.md](docs/adr/0028-go-second-backend-language.md)                                                           |
 | ADR-055 | Animate without a library first, and three.js for 3D                          | 2026-12-26 | [0029-animation-ladder-and-3d.md](docs/adr/0029-animation-ladder-and-3d.md)                                                                 |
+| ADR-056 | Say what we only watch                                                        | 2026-12-26 | [0030-watched-technologies.md](docs/adr/0030-watched-technologies.md)                                                                       |
 
 ## Principles
 

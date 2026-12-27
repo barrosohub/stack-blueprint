@@ -60,9 +60,11 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not install the full catalog by default.
 - Do not place secrets in the repository, a container image, a log, a generated report, or an environment variable that the client can read.
 - Do not install a third-party agent skill before you scan it and read its instructions and scripts; `stack/security.md` has the command. Install a fixed commit or tag.
+- Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
 - Do not add a banned technology: any (type), redux, mobx, styled-components, emotion, css-in-js (any), jest, moment, dayjs, formik, yup, product UI class components, deep relative imports, webpack, rspack, parcel, create-react-app, next.js.
+- Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies
 

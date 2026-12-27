@@ -14,6 +14,7 @@ rules in `agents/` describe consuming projects, not this one.
 | A version, install command, or ban        | `stack.yaml`                                                                                    | `pnpm generate:agents`          |
 | A rule agents must follow                 | `agent-contract.json`                                                                           | `pnpm generate:agents`          |
 | What the checker requires from a project  | `profiles/*.json`                                                                               | `pnpm generate:agents`          |
+| A technology that we only watch           | `watching` in `stack.yaml`                                                                      | `pnpm generate:agents`          |
 | A TypeScript rule that a linter can prove | `eslint/index.js`, `oxlint/index.js`                                                            | `pnpm test:eslint`              |
 | A Rust lint or a banned crate             | `[lints]`, `clippy.toml`, and `deny.toml` in `templates/rust-api.md`; bans also in `stack.yaml` | `pnpm test:rust-templates`      |
 | The explanation of a layer or a decision  | `stack/`, `targets/`, `guides/`, `rationale/`                                                   | `pnpm check`                    |
@@ -48,6 +49,8 @@ Never edit them by hand.
   pinned skill, with a stand-in for the agent. It needs the network.
 - `pnpm check:external-links` looks for pages that no longer exist, and for dates such as "Read on
   2026-12-26" that are older than 90 days. It needs the network. `weekly.yml` runs it each Monday, with every test above.
+- `node scripts/check-watching.mjs` compares `watching` in `stack.yaml` with the registries. It needs the network, and the
+  weekly run has it. After you read a change, update `sources` and `checked`.
 - Add a conformance case in `scripts/test-conformance.mjs` for every checker change,
   and a golden scenario in `evals/scenarios.json` when profile selection changes.
 

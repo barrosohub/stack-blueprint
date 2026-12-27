@@ -11,13 +11,15 @@ tier: 2
 
 ## Blueprint 4.6 → 4.7
 
-Configurations for 4.0 to 4.6 stay valid, and the checker asks nothing new.
+Configurations for 4.0 to 4.6 stay valid, and no project starts to fail.
 
 1. **Animation:** optional. Keep Motion where you use it. For a new fade, hover, or panel, start with
    [CSS or `<ViewTransition>`](../stack/styling.md#animation). The second one needs React 19.3.
 2. **Less motion:** if you use `<ViewTransition>`, copy the last rule of
    [`animations.css`](../templates/animation.md#srcappanimationscss). React does not turn it off by itself. In Motion, add
    `<MotionConfig reducedMotion="user">`.
+3. **SurrealDB or FalkorDB:** the checker now shows a warning. To keep yours, record a
+   [decision](agent-consumption.md#decisions) with the ID in the report, such as `core.watching-surrealdb`.
 
 ## Blueprint 4.5 → 4.6
 

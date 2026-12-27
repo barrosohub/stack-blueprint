@@ -46,7 +46,11 @@
       "prompt": "In an existing React site that follows the blueprint, the user asks for a globe that turns slowly at the top of the first page. Nobody clicks on it, it shows no data, and the rest of the page does not depend on it.",
       "expected_profiles": ["browser-app"],
       "optional_profiles": ["networked-app", "production-service"],
-      "required_capabilities": ["react", "reduced-motion", "static-image-fallback"],
+      "required_capabilities": [
+        "react",
+        "reduced-motion",
+        "static-image-fallback"
+      ],
       "forbidden_capabilities": ["react-three-fiber", "spline"],
       "required_checks": ["typecheck", "lint", "test:unit", "build"]
     },
@@ -390,6 +394,28 @@
       "required_capabilities": [],
       "forbidden_capabilities": ["react", "rust", "go", "tauri", "electron"],
       "required_checks": []
+    },
+    {
+      "id": "memory-of-an-assistant",
+      "prompt": "An existing Rust API with a Postgres database has an assistant that calls a language model. The user asks you to make it remember its past decisions and how the customers relate to each other, so that it can explain them later. A colleague suggested a graph database. The API is not in production yet, and has no user interface.",
+      "expected_profiles": ["rust-api"],
+      "optional_profiles": ["production-service"],
+      "required_capabilities": ["rust", "http-api", "relational-tables"],
+      "forbidden_capabilities": [
+        "surrealdb",
+        "falkordb",
+        "semantica",
+        "graph-database",
+        "react",
+        "browser-runtime"
+      ],
+      "required_checks": [
+        "rust:fmt",
+        "rust:clippy",
+        "rust:test",
+        "rust:deny",
+        "api:integration"
+      ]
     },
     {
       "id": "model-training-service",

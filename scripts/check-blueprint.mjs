@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { anchors, links, parse } from "./lib/markdown.mjs";
 import { documentedVersions, versionDrift } from "./lib/version-drift.mjs";
+import { recommendedPackages } from "./lib/watching.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
@@ -197,6 +198,9 @@ const requiredFiles = [
   ".github/SECURITY.md",
   "targets/own-server.md",
   "docs/adr/0028-go-second-backend-language.md",
+  "docs/adr/0030-watched-technologies.md",
+  "scripts/check-watching.mjs",
+  "scripts/lib/watching.mjs",
   "stack/go.md",
   "templates/go-api.md",
   "templates/go-postgres.md",
@@ -397,6 +401,30 @@ for (const path of [
   }
 }
 
+// What stack.yaml only watches must not come back as a recommendation somewhere else.
+const { watching, ...recommended } = YAML.parse(stackYaml);
+const pagesIn = (...directories) =>
+  directories.flatMap((dir) =>
+    readdirSync(resolve(root, dir)).map((name) => [
+      `${dir}/${name}`,
+      read(`${dir}/${name}`),
+    ]),
+  );
+failures.push(
+  ...recommendedPackages(
+    watching,
+    [
+      ["stack.yaml", YAML.stringify(recommended)],
+      ["agent-contract.json", read("agent-contract.json")],
+      ...pagesIn("profiles", "templates"),
+    ],
+    [
+      ["stack.yaml", stackYaml],
+      ...pagesIn("stack", "targets", "guides", "rationale", "backlog"),
+    ],
+  ),
+);
+
 const checkedExtensions = new Set([".md", ".mdc"]);
 const anchorsOf = new Map();
 
@@ -405,6 +433,16 @@ function hasAnchor(file, anchor) {
     anchorsOf.set(file, anchors(parse(readFileSync(file, "utf8"))));
   }
   return anchorsOf.get(file).has(anchor);
+}
+
+for (const [id, { use_instead: target }] of Object.entries(watching.tools)) {
+  const [path, anchor] = target.split("#");
+  if (
+    !existsSync(resolve(root, path)) ||
+    (anchor && !hasAnchor(resolve(root, path), anchor))
+  ) {
+    failures.push(`stack.yaml: watching.tools.${id} points to ${target}`);
+  }
 }
 
 for (const absolutePath of walk(root)) {
