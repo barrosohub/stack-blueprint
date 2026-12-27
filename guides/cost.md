@@ -99,4 +99,5 @@ pauses uses the 100 hours in about 17 days. On the free plan, use Cloudflare Que
 [Your own server](../targets/own-server.md) is the default. Cloudflare Tunnel publishes the API on every
 plan, including the free one, and the server opens no port. The price is your time: updates, backups, and
 alerts. [Cloudflare Containers](../targets/cloudflare-containers.md) takes most of that work, and needs a
-paid plan. This also applies to a Go API, except that Go does not run on Workers.
+paid plan. This also applies to an API in Go or Python, except that Go does not run on
+Workers, and that we have not tested Python there.

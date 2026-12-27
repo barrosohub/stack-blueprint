@@ -1,0 +1,8 @@
+[project]
+name = "api"
+version = "0.1.0"
+requires-python = "==3.14.*"
+dependencies = ["fastapi>=0.168.3,<0.169", "structlog>=26.1.0,<27"]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0,<10"]

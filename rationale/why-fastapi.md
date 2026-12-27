@@ -1,6 +1,6 @@
 ---
 title: "Why FastAPI, Litestar, and Django Ninja"
-updated: "2026-12-25"
+updated: "2026-12-26"
 tier: 3
 ---
 
@@ -8,8 +8,8 @@ tier: 3
 
 ## Decision
 
-The Python stack, which is [planned](../backlog/ROADMAP.md#planned) and not released, has one default
-for APIs and two alternatives with a clear reason to choose them.
+The [Python stack](../stack/python.md) has one default for APIs, and two alternatives with a clear reason to choose
+them. Only the default has a tested [template](../templates/python-api.md).
 
 | Framework                                 | Version (2026-12-25) | Choose it when                                                                   |
 | ----------------------------------------- | -------------------- | -------------------------------------------------------------------------------- |
@@ -29,7 +29,8 @@ for APIs and two alternatives with a clear reason to choose them.
 ## Trade-offs
 
 - FastAPI is still below 1.0, so pin a range inside one minor.
-- FastAPI does not impose a structure. The guide must define one, with modules by feature.
+- FastAPI does not impose a structure. [Ours](../stack/python.md#structure) has one package for each feature.
+- Its defaults are open: no limit for a request, and errors that repeat the input. The template closes them.
 - Litestar has a smaller community and fewer examples.
 - Django Ninja brings all of Django, which is too much for a small service.
 
@@ -46,5 +47,5 @@ Start with FastAPI. Record a decision when a project uses one of the other two.
 
 ## Status
 
-⭐ FastAPI is the default of the planned Python stack; Litestar and Django Ninja are alternatives
-([ADR-038](../docs/adr/0012-python-stack-foundation.md)).
+⭐ FastAPI is the default of the Python stack; Litestar and Django Ninja are alternatives
+([ADR-038](../docs/adr/0012-python-stack-foundation.md), [ADR-058](../docs/adr/0032-python-stack.md)).

@@ -16,6 +16,8 @@ import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
 import { globToRegExp } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
+import { declaresUvWorkspace, readPythonProject } from "./lib/python.mjs";
+import { pythonCommands } from "./lib/python-commands.mjs";
 import { watchedPackages } from "./lib/watching.mjs";
 
 const blueprintRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -172,7 +174,10 @@ const automationFiles = [
   "Taskfile.yml",
   "Taskfile.yaml",
   "mise.toml",
+  "noxfile.py",
+  "tox.ini",
   "package.json",
+  ".gitlab-ci.yml",
 ];
 const automationDirectories = [
   [".github/workflows", /\.ya?ml$/],
@@ -314,7 +319,12 @@ function goCommands(command, goProject, projectRoot) {
   );
 }
 
-function runChecks(roots, profiles, scripts, { cargoProject, goProject }) {
+function runChecks(
+  roots,
+  profiles,
+  scripts,
+  { cargoProject, goProject, pythonProject },
+) {
   const [projectRoot] = roots;
   const lockfile = Object.keys(packageManagerByLockfile).find((name) =>
     roots.some((root) => existsSync(resolve(root, name))),
@@ -324,7 +334,7 @@ function runChecks(roots, profiles, scripts, { cargoProject, goProject }) {
     requirements.scripts.filter(({ run }) => run).map(({ name }) => name),
   );
   const commands =
-    cargoProject || goProject
+    cargoProject || goProject || pythonProject
       ? profiles.flatMap(({ requirements }) => requirements.commands ?? [])
       : [];
   return [
@@ -358,6 +368,8 @@ function walkProjectFiles(projectRoot) {
     const has = (file) => entries.some(({ name }) => name === file);
     // Build caches, such as Cargo's target directory, mark themselves.
     if (has("CACHEDIR.TAG")) return;
+    // A Python virtual environment.
+    if (has("pyvenv.cfg")) return;
     // The code of other people, which `go mod vendor` copies.
     if (basename(directory) === "vendor" && has("modules.txt")) return;
     for (const entry of entries) {
@@ -386,7 +398,11 @@ function fileMatchesRequirement(absolutePath, contentAnyOf) {
   if (content.trim().length === 0) return false;
   if (!contentAnyOf) return true;
 
-  const normalized = content.toLowerCase();
+  // A comment in Python says what to do, and does nothing.
+  const code = absolutePath.endsWith(".py")
+    ? content.replace(/(^|\s)#.*$/gm, "")
+    : content;
+  const normalized = code.toLowerCase();
   return contentAnyOf.some((expected) =>
     normalized.includes(expected.toLowerCase()),
   );
@@ -514,7 +530,19 @@ function valueAt(table, key) {
   return value?.level ?? value;
 }
 
-function settingValues(requirement, roots, { cargoProject, goProject }) {
+function settingValues(
+  requirement,
+  roots,
+  { cargoProject, goProject, pythonProject },
+) {
+  if (requirement.file === "pyproject.toml") {
+    return (pythonProject?.projects ?? [])
+      .filter(({ isProject }) => isProject)
+      .map(({ name, pythonVersion }) => ({
+        owner: name,
+        value: pythonVersion,
+      }));
+  }
   if (requirement.file === "go.mod") {
     return (goProject?.modules ?? []).map(({ name, goVersion }) => ({
       owner: name,
@@ -574,6 +602,7 @@ function inspectProject({
   packageJson,
   cargoProject,
   goProject,
+  pythonProject,
   profiles,
   waivers,
   decisions,
@@ -598,12 +627,16 @@ function inspectProject({
   }
   const crateVersions = versionsByName(cargoProject?.crates);
   const moduleVersions = versionsByName(goProject?.modules);
+  const pythonVersions = versionsByName(pythonProject?.projects);
   const packageScripts = packageJson?.scripts ?? {};
   const scripts = { ...readRecipes(projectRoot), ...packageScripts };
   const evidenceRoots = [...new Set([...roots, repositoryRoot])].filter(
     Boolean,
   );
   const automation = readAutomation(evidenceRoots);
+  const automationOf = {
+    python: pythonProject ? pythonCommands(evidenceRoots, automation) : [],
+  };
   const decisionById = new Map(
     decisions.map((decision) => [decision.id, decision]),
   );
@@ -665,6 +698,7 @@ function inspectProject({
       const values = settingValues(requirement, roots, {
         cargoProject,
         goProject,
+        pythonProject,
       });
       const accepted = ({ value }) =>
         requirement.any_of
@@ -760,7 +794,9 @@ function inspectProject({
     for (const requirement of profile.requirements.commands ?? []) {
       if (!appliesTo(requirement, cargoProject)) continue;
       const pattern = new RegExp(requirement.pattern);
-      const matches = automation.filter(({ text }) => pattern.test(text));
+      const matches = (automationOf[profile.id] ?? automation).filter(
+        ({ text }) => pattern.test(text),
+      );
       add(
         profile.id,
         "commands",
@@ -784,6 +820,9 @@ function inspectProject({
       .flatMap(([name, versions]) =>
         versions.map((version) => `${name}@${version}`),
       ),
+    ...bannedNames("pypi").flatMap((name) =>
+      (pythonVersions.get(name) ?? []).map((version) => `${name}@${version}`),
+    ),
   ];
   add(
     "core",
@@ -814,6 +853,7 @@ function inspectProject({
           .filter(([module]) => withoutMajor(module) === name)
           .flatMap(([, versions]) => versions),
     ],
+    ["pypi", (name) => pythonVersions.get(name) ?? []],
   ]) {
     for (const { id, tool, name } of watchedPackages(
       stack.watching,
@@ -942,7 +982,7 @@ try {
   const options = argumentsFrom(process.argv.slice(2));
   if (options.help) {
     console.log(
-      "Usage: stack-blueprint check [--project <path>] [--config <path>] [--format json|markdown] [--run]\n\n--run also executes the project's own checks: the typecheck, lint, unit test, and build scripts, and the checks of a Rust or Go project.",
+      "Usage: stack-blueprint check [--project <path>] [--config <path>] [--format json|markdown] [--run]\n\n--run also executes the project's own checks: the typecheck, lint, unit test, and build scripts, and the checks of a Rust, Go, or Python project.",
     );
     process.exit(0);
   }
@@ -1025,11 +1065,19 @@ try {
   const goProject = profiles.some(({ id }) => id === "go")
     ? readGoProject(projectRoot)
     : null;
+  const usesPython = profiles.some(({ id }) => id === "python");
+  const uvRoot = usesPython
+    ? workspaceRootOf(projectRoot, declaresUvWorkspace)
+    : null;
+  const pythonProject = usesPython
+    ? readPythonProject(projectRoot, uvRoot, projectFiles)
+    : null;
   const roots = [
     ...new Set([
       projectRoot,
       workspaceRootOf(projectRoot, declaresPackageWorkspace),
       cargoRoot,
+      uvRoot,
     ]),
   ].filter(Boolean);
   const findings = inspectProject({
@@ -1039,6 +1087,7 @@ try {
     packageJson,
     cargoProject,
     goProject,
+    pythonProject,
     profiles,
     waivers,
     decisions,
@@ -1047,6 +1096,7 @@ try {
     ? runChecks(roots, profiles, packageJson?.scripts ?? {}, {
         cargoProject,
         goProject,
+        pythonProject,
       })
     : null;
   const report = reportFor(

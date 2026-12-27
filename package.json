@@ -48,6 +48,7 @@
     "test:rust-templates": "node scripts/test-rust-templates.mjs",
     "test:animation-templates": "node scripts/test-animation-templates.mjs",
     "test:go-templates": "node scripts/test-go-templates.mjs",
+    "test:python-templates": "node scripts/test-python-templates.mjs",
     "test:security-template": "node scripts/test-security-template.mjs",
     "test:watching": "node scripts/test-watching.mjs",
     "test:templates": "node scripts/test-templates.mjs",

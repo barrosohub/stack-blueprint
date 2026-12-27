@@ -44,19 +44,19 @@
     },
     {
       "id": "activation.stack",
-      "rule": "Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, or `go`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, and `go-api` extends `go`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, select no profile and follow its own instructions."
+      "rule": "Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, select no profile and follow its own instructions."
     },
     {
       "id": "activation.language",
-      "rule": "When a new project names no language, use React with TypeScript for a web UI, and Rust for a backend, worker, command-line tool, or MCP server. Go is the second choice for a backend. Propose it only for a reason that you name: a Kubernetes operator or a Terraform provider, an official SDK that exists in Go and not in Rust, or a team that will maintain the project and knows Go but not Rust. TypeScript also fits the thin layer on Cloudflare Workers that serves the site, forwards `/api`, or consumes a queue. Python fits work that depends on its ecosystem, such as machine learning, but the blueprint does not support it yet: say so. Keep the stack of an existing project, including Angular, Vue, or a server in another language, and do not propose a rewrite for preference alone."
+      "rule": "When a new project names no language, use React with TypeScript for a web UI, and Rust for a backend, worker, command-line tool, or MCP server. Go is the second choice for a backend. Propose it only for a reason that you name: a Kubernetes operator or a Terraform provider, an official SDK that exists in Go and not in Rust, or a team that will maintain the project and knows Go but not Rust. TypeScript also fits the thin layer on Cloudflare Workers that serves the site, forwards `/api`, or consumes a queue. Use Python when the work depends on a library that exists only there, such as for machine learning, data science, the evaluation of models, difficult documents, or an agent framework, or when the team that will maintain the project knows only Python and the traffic is low. A CSV file or a call to a language model is not a reason, because every language can handle them. When only one part needs Python, keep the public API, login, and jobs in Rust, and run that part as a separate service. Keep the stack of an existing project, including Angular, Vue, or a server in another language, and do not propose a rewrite for preference alone."
     },
     {
       "id": "activation.background-jobs",
-      "rule": "Add a queue only when the work cannot finish inside the request. On Cloudflare use Queues for one short step and Workflows for several steps or a wait; with Postgres on a server that is always on, use apalis in Rust, which also works with SQLite, or pg-boss in an existing TypeScript server. In Go, ask: no library is tested yet. Do not add a broker without a real case, and keep a queue that the project already has. Write each job so that it can run twice, limit its attempts and its time, send an identifier instead of the data, and alert on jobs that failed for the last time."
+      "rule": "Add a queue only when the work cannot finish inside the request. On Cloudflare use Queues for one short step and Workflows for several steps or a wait; with Postgres on a server that is always on, use apalis in Rust, which also works with SQLite, or pg-boss in an existing TypeScript server. In Go and Python, ask: no library is tested yet. Do not add a broker without a real case, and keep a queue that the project already has. Write each job so that it can run twice, limit its attempts and its time, send an identifier instead of the data, and alert on jobs that failed for the last time."
     },
     {
       "id": "activation.database",
-      "rule": "Add a database only when data must live longer than the process, and keep the one that the project has. For a new one: SQLite for an API on one server with a disk that stays, except in Go, where the tested choice is Postgres; D1 for code in a Cloudflare Worker; and Postgres for several servers, containers without a disk, or an extension. Use DuckDB only for analysis. Keep a small graph in tables with recursive queries."
+      "rule": "Add a database only when data must live longer than the process, and keep the one that the project has. For a new one: SQLite for an API on one server with a disk that stays, except in Go and Python, where the tested choice is Postgres; D1 for code in a Cloudflare Worker; and Postgres for several servers, containers without a disk, or an extension. Use DuckDB only for analysis. Keep a small graph in tables with recursive queries."
     },
     {
       "id": "activation.vector-search",
@@ -68,7 +68,7 @@
     },
     {
       "id": "activation.optional",
-      "rule": "Browser, networked, production, component-platform, Cloudflare Worker, Electron, Tauri, PWA, design-system, Rust API, and Go API profiles are capability-gated."
+      "rule": "Browser, networked, production, component-platform, Cloudflare Worker, Electron, Tauri, PWA, design-system, Rust API, Go API, and Python API profiles are capability-gated."
     },
     {
       "id": "activation.design",
@@ -236,7 +236,7 @@
       "id": "frontend.rust-api",
       "stack": "frontend",
       "level": "default",
-      "rule": "With a Rust or Go API in the same repository: `apps/web` and `apps/api`, one origin, and Zod schemas that Orval generates from the committed `openapi.json`. Make CI fail when they are stale.",
+      "rule": "With a Rust, Go, or Python API in the same repository: `apps/web` and `apps/api`, one origin, and Zod schemas that Orval generates from the committed `openapi.json`. Make CI fail when they are stale.",
       "verified_by": ["review"]
     },
     {
@@ -581,12 +581,153 @@
       "level": "default",
       "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. Do not propose Workers for Go.",
       "verified_by": ["review"]
+    },
+    {
+      "id": "python.toolchain",
+      "stack": "python",
+      "level": "required",
+      "rule": "In `requires-python`, ask for a Python version that still gets security fixes; a new project uses 3.14. Commit `uv.lock`, and make CI fail when it does not match `pyproject.toml`.",
+      "verified_by": ["checker", "review"]
+    },
+    {
+      "id": "python.checks",
+      "stack": "python",
+      "level": "required",
+      "rule": "Make CI run `ruff check`, `ruff format --check`, `ty check`, `pytest`, and `pip-audit`. An existing project may keep mypy or Pyright.",
+      "verified_by": ["checker", "review"]
+    },
+    {
+      "id": "python.types",
+      "stack": "python",
+      "level": "required",
+      "rule": "Give a type to every parameter and result. Silence a rule only on its line, with its name and a reason.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.tests",
+      "stack": "python",
+      "level": "required",
+      "rule": "Test each feature through its public interface. For an API, send requests with `TestClient`, and check the status and the body.",
+      "verified_by": ["checker", "review"]
+    },
+    {
+      "id": "python.structure",
+      "stack": "python",
+      "level": "required",
+      "rule": "Organize code in packages by feature under `src/<name>/`. Keep `__main__.py` to startup, and do no work when a module is imported.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.errors",
+      "stack": "python",
+      "level": "required",
+      "rule": "Let an unexpected error reach the handler of the application. Never catch `Exception` to continue, and never leave an `except` empty.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.error-responses",
+      "stack": "python",
+      "level": "required",
+      "rule": "Answer with a safe message. Log the cause, and never send it to the client. FastAPI sends the rejected input back by default, so copy `errors.py` from `templates/python-api.md`. Keep the values of a row out of the log too, as in `templates/python-postgres.md`.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.external-data",
+      "stack": "python",
+      "level": "required",
+      "rule": "Read configuration once at startup, and stop when it is invalid. Validate input with Pydantic. Never put a value inside the text of an SQL query, and never load data with `pickle`.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.limits",
+      "stack": "python",
+      "level": "required",
+      "rule": "Limit the size and the time of each request, because FastAPI has neither limit by default. Set a time limit on each call to another service, and finish open requests on `SIGTERM`.",
+      "verified_by": ["checker", "review"]
+    },
+    {
+      "id": "python.async",
+      "stack": "python",
+      "level": "required",
+      "rule": "Never call code that blocks inside `async def`: it stops every request of the process. Write that route with `def`, which runs in a thread. Send long work for the processor to another process.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.transactions",
+      "stack": "python",
+      "level": "required",
+      "rule": "Commit before the answer, inside the route. A FastAPI dependency with `yield` finishes after the client already received the answer, so a failed commit looks like a success.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.sessions",
+      "stack": "python",
+      "level": "required",
+      "rule": "Keep login sessions in `HttpOnly`, `Secure`, `SameSite` cookies, and reject changes that come from another site, as in `guard.py` of `templates/python-api.md`. Never give the browser a token that it must store.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.tls",
+      "stack": "python",
+      "level": "required",
+      "rule": "TLS: use `ssl.create_default_context()`, which verifies the server and offers the post-quantum key exchange with OpenSSL 3.5. Never turn the verification off. Outside your own computer, connect to Postgres with `sslmode=verify-full`, as in `templates/python-postgres.md`.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.new-packages",
+      "stack": "python",
+      "level": "required",
+      "rule": "Ask before you add a package that is not in this guide, and check its name letter by letter. A new release waits seven days, with `exclude-newer`, and `no-build` refuses a package without a wheel. Accept one below 1.0 only with a recorded reason, inside one minor.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.http",
+      "stack": "python",
+      "level": "default",
+      "rule": "HTTP: FastAPI on Uvicorn. Litestar fits a large API that wants more structure, and Django Ninja a product that needs the admin and login of Django. Keep the framework that a project already has.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.data",
+      "stack": "python",
+      "level": "default",
+      "rule": "Relational data: Postgres with async SQLAlchemy, asyncpg, and Alembic, which runs at startup with a lock. Keep the SQLite that a project already has, but do not start with it: this guide has no tested template for SQLite in Python.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.openapi",
+      "stack": "python",
+      "level": "default",
+      "rule": "API contract: generate OpenAPI from the code with FastAPI, commit the file, and make CI fail when it is stale.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.react-app",
+      "stack": "python",
+      "level": "default",
+      "rule": "With a React app in the same repository: `apps/web` and `apps/api`, one origin with the API under `/api`, and one `blueprint.config.json` for each app. Orval turns the committed `openapi.json` into the schemas of the web app.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "python.logs",
+      "stack": "python",
+      "level": "default",
+      "rule": "Logs: structlog, as one line of JSON for each event, without secrets or personal data.",
+      "verified_by": ["checker", "review"]
+    },
+    {
+      "id": "python.hosting",
+      "stack": "python",
+      "level": "default",
+      "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. We have not tested Python on Workers.",
+      "verified_by": ["review"]
     }
   ],
   "references": [
     "agents/frontend.md",
     "agents/rust.md",
     "agents/go.md",
+    "agents/python.md",
     "guides/agent-consumption.md",
     "guides/security-review.md",
     "profiles/README.md",

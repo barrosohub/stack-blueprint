@@ -5,11 +5,12 @@ kinds, declared in `activation.mode`:
 
 - `always`: `core`, the language-neutral rules every project inherits.
 - `stack`: the technology baseline. Every project must resolve to at least one:
-  `frontend`, `rust`, or `go`.
+  `frontend`, `rust`, `go`, or `python`.
 - `capability-gated`: optional. Select one only when repository evidence or product
   requirements activate the capability.
 
-Every UI profile already extends `frontend`, `rust-api` extends `rust`, and `go-api` extends `go`.
+Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`,
+and `python-api` extends `python`.
 `production-service` extends none of them, because
 it is language-neutral, so it cannot be selected alone.
 
@@ -21,6 +22,8 @@ it is language-neutral, so it cannot be selected alone.
 | `rust-api`              | A Rust project serves an HTTP API                                          |
 | `go`                    | A Go command-line tool, operator, or library is built                      |
 | `go-api`                | A Go project serves an HTTP API                                            |
+| `python`                | A model, a data pipeline, a tool, or a library is built in Python          |
+| `python-api`            | A Python project serves an HTTP API                                        |
 | `browser-app`           | An interactive UI runs in browsers                                         |
 | `networked-app`         | The frontend consumes remote data                                          |
 | `production-service`    | Real users or business operations depend on a deployment                   |
@@ -36,10 +39,11 @@ satisfied from the root of the monorepo that contains the project. Scripts marke
 `"run": true` are the ones `--run` executes; never mark a script that deploys,
 publishes, or needs a browser or a device.
 
-Rust and Go profiles use three more fields:
+The profiles of Rust, Go, and Python use three more fields:
 
 - `settings` reads one key of a TOML file. `Cargo.toml` is read for every crate, with
-  workspace inheritance. `go.mod` is not TOML, and has only the key `go`, the Go version of each module.
+  workspace inheritance. `go.mod` is not TOML, and has only the key `go`, the Go version of each module. `pyproject.toml` is read for
+  every project of a uv workspace.
 - `"ecosystem": "cargo"` in `packages` checks crates. Their ranges come from
   `stack.yaml`, so the profile only names them.
 - `commands` finds a command in CI, a task runner file, or `scripts/`, and `--run`

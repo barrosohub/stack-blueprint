@@ -142,12 +142,13 @@ rather than executable application boilerplate.
 - [ ] Tested templates for login, background jobs, and an MCP server in Go, when a real project needs one
 - [ ] A check of licenses for Go modules
 
-### v4.8.0 — Python Stack
+### Python — What is missing
 
-- [x] Foundation (`ADR-038`): uv, Ruff, and ty for [tooling](../rationale/why-astral-python-tooling.md); FastAPI, Litestar, and Django Ninja for [APIs](../rationale/why-fastapi.md)
-- [ ] Profiles, checker support, a guide, and tested templates for Python, before any [Python agent framework](../docs/research/2026-12-vector-and-agent-candidates.md#python-for-later)
+- [ ] Tested templates for login, background jobs, vector search, and an MCP server in Python, when a real project needs one
+- [ ] A test of the Python API on Cloudflare Workers
+- [ ] A check of licenses for Python packages
 
-### v4.9.0 — AI Agents
+### v4.8.0 — AI Agents
 
 - [ ] One default and at most two alternatives for Python, and guidance for Rust and TypeScript, chosen with the [agent framework criteria](../docs/research/2026-12-vector-and-agent-candidates.md#what-an-agent-framework-must-prove)
 - [ ] A rule for when a project needs a framework and when a model SDK is enough

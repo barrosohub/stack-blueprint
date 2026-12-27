@@ -3,6 +3,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -23,6 +24,10 @@ const rustFixture = resolve(
   "tests/fixtures/conformance/compliant-rust-api",
 );
 const goFixture = resolve(root, "tests/fixtures/conformance/compliant-go-api");
+const pythonFixture = resolve(
+  root,
+  "tests/fixtures/conformance/compliant-python-api",
+);
 const { version } = JSON.parse(
   readFileSync(resolve(root, "package.json"), "utf8"),
 );
@@ -90,6 +95,17 @@ function checkGo(name, mutate, expectedStatus, expectedText, options) {
   checkFixture(
     goFixture,
     `go-${name}`,
+    mutate,
+    expectedStatus,
+    expectedText,
+    options,
+  );
+}
+
+function checkPython(name, mutate, expectedStatus, expectedText, options) {
+  checkFixture(
+    pythonFixture,
+    `python-${name}`,
     mutate,
     expectedStatus,
     expectedText,
@@ -1355,6 +1371,497 @@ try {
     0,
     /ran go test -race \.\/\.\.\. in worker[^]*"checks_passed": 6/,
     withFakeGo("run-workspace"),
+  );
+
+  checkPython("compliant", () => {}, 0, /"status": "pass"/);
+  const requires = (range) =>
+    edit("pyproject.toml", '"==3.14.*"', `"${range}"`);
+  for (const [name, mutate, status, observed] of [
+    ["old", requires(">=3.10"), "fail", "3.10.0"],
+    ["upper-first", requires("<4,>=3.12.4"), "pass", "3.12.4"],
+    ["compatible", requires("~=3.9"), "fail", "3.9.0"],
+    // The version that runs counts, and not the oldest one that also works.
+    [
+      "pinned",
+      all(requires(">=3.10"), write(".python-version", "3.14\n")),
+      "pass",
+      "3.14.0",
+    ],
+    [
+      "pinned-old",
+      write(".python-version", "cpython-3.9.21\n"),
+      "fail",
+      "3.9.21",
+    ],
+    [
+      "poetry",
+      write(
+        "pyproject.toml",
+        '[tool.poetry]\nname = "api"\n\n[tool.poetry.dependencies]\npython = "^3.10"\n',
+      ),
+      "fail",
+      "3.10.0",
+    ],
+    [
+      "pinned-with-a-comment",
+      write(".python-version", "# Not 3.9 any more\n3.14\n"),
+      "pass",
+      "3.14.0",
+    ],
+    [
+      "poetry-table",
+      write(
+        "pyproject.toml",
+        '[tool.poetry]\nname = "api"\n\n[tool.poetry.dependencies]\npython = { version = "^3.12" }\n',
+      ),
+      "pass",
+      "3.12.0",
+    ],
+  ]) {
+    checkPython(
+      `version-${name}`,
+      mutate,
+      status === "pass" ? 0 : 1,
+      new RegExp(
+        `${finding("python.toolchain", status).source}[^}]*requires-python = ${observed.replaceAll(".", "\\.")} \\(api\\)`,
+      ),
+    );
+  }
+  checkPython(
+    "without-pyproject",
+    remove("pyproject.toml"),
+    1,
+    finding("python.project", "fail"),
+  );
+  checkPython(
+    "without-lockfile",
+    remove("uv.lock"),
+    1,
+    finding("python.lockfile", "fail"),
+  );
+  checkPython(
+    "lockfile-of-poetry",
+    all(remove("uv.lock"), write("poetry.lock", "package = []\n")),
+    0,
+    finding("python.lockfile", "pass"),
+  );
+  const jose = '[[package]]\nname = "python-jose"\nversion = "3.5.0"\n';
+  const lockJose = edit("uv.lock", "[[package]]", `${jose}\n[[package]]`);
+  const bannedJose = /"observed": "python-jose@3\.5\.0"/;
+  for (const [name, from, to] of [
+    [
+      "dependency",
+      '"structlog',
+      '"Python_Jose[cryptography]>=3.5", "structlog',
+    ],
+    ["group", '"pytest', '"python.jose ; python_version > \'3\'", "pytest'],
+    [
+      "extra",
+      "[dependency-groups]",
+      '[project.optional-dependencies]\nlogin = ["python-jose"]\n\n[dependency-groups]',
+    ],
+    [
+      "poetry",
+      "[dependency-groups]",
+      '[tool.poetry.group.main.dependencies]\npython-jose = "^3.5"\n\n[dependency-groups]',
+    ],
+    [
+      "pdm",
+      "[dependency-groups]",
+      '[tool.pdm.dev-dependencies]\ntest = ["python-jose"]\n\n[dependency-groups]',
+    ],
+    [
+      "hatch",
+      "[dependency-groups]",
+      '[tool.hatch.envs.default]\ndependencies = ["python-jose"]\n\n[dependency-groups]',
+    ],
+  ]) {
+    checkPython(
+      `banned-in-${name}`,
+      all(edit("pyproject.toml", from, to), lockJose),
+      1,
+      bannedJose,
+    );
+  }
+  checkPython(
+    "banned-in-pylock",
+    all(
+      edit("pyproject.toml", '"structlog', '"python-jose", "structlog'),
+      remove("uv.lock"),
+      write("pylock.toml", jose.replace("package", "packages")),
+    ),
+    1,
+    bannedJose,
+  );
+  // The package of another package: the project cannot remove it.
+  checkPython(
+    "banned-only-in-the-lock",
+    lockJose,
+    0,
+    finding("core.no-banned-packages", "pass"),
+  );
+  checkPython(
+    "watched",
+    edit("pyproject.toml", '"structlog', '"semantica", "structlog'),
+    0,
+    /"id": "core\.watching-semantica",\s*"severity": "warning",\s*"status": "fail"/,
+  );
+  for (const [name, from, to, id, status] of [
+    ["mypy", "ty check", "mypy src", "python.types", "pass"],
+    ["ty-is-a-word", "uv run ty check", "party check", "python.types", "fail"],
+    ["format-writes", "format --check", "format", "python.format", "fail"],
+    ["other-linter", "ruff check", "flake8", "python.lint", "fail"],
+    [
+      "uv-audit",
+      "uv run pip-audit --skip-editable",
+      "uv --preview-features audit-command audit",
+      "python.vulnerabilities",
+      "pass",
+    ],
+    [
+      "uv-lock",
+      "uv run pip-audit --skip-editable",
+      "uv lock --check",
+      "python.vulnerabilities",
+      "fail",
+    ],
+  ]) {
+    checkPython(
+      name,
+      edit("justfile", from, to),
+      status === "pass" ? 0 : 1,
+      finding(id, status),
+    );
+  }
+  checkPython(
+    "checks-in-ci",
+    all(
+      remove("justfile"),
+      write(
+        ".github/workflows/ci.yml",
+        [
+          "- uses: astral-sh/ruff-action@v4",
+          "- run: uvx ruff@0.17.8 format --check .",
+          "- run: uv run ty check",
+          "- run: uv run pytest",
+          "- uses: pypa/gh-action-pip-audit@v1",
+        ].join("\n"),
+      ),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  const instead = (...files) =>
+    all(
+      remove("justfile"),
+      ...files.map(([path, lines]) => write(path, lines.join("\n"))),
+    );
+  const audit = "uvx pip-audit";
+  // Each project runs the five checks in its own way.
+  for (const [name, ...files] of [
+    [
+      "nox",
+      [
+        "noxfile.py",
+        [
+          "@nox.session",
+          "def lint(session: nox.Session) -> None:",
+          '    session.install("ruff")',
+          '    session.run("ruff", "check")',
+          "    session.run('ruff', 'format', '--check', '.')",
+          '    session.run("mypy", "src")',
+          '    session.run("python", "-m", "pytest")',
+          "    session.run(",
+          '        "pip-audit",',
+          "    )",
+        ],
+      ],
+    ],
+    [
+      "tox",
+      [
+        "tox.ini",
+        [
+          "[testenv]",
+          "deps = -r requirements.txt",
+          "commands =",
+          "    ruff check",
+          "    ruff format --check",
+          "    mypy src",
+          "    pytest",
+          "    pip-audit",
+        ],
+      ],
+    ],
+    [
+      "tox-toml",
+      [
+        "tox.toml",
+        [
+          "[env_run_base]",
+          'commands = [["pytest", "tests"], ["pip-audit"]]',
+          "[env.lint]",
+          'commands = [["ruff", "check"], ["ruff", "format", "--check"], ["mypy", "src"]]',
+        ],
+      ],
+    ],
+    [
+      "pre-commit",
+      [
+        ".pre-commit-config.yaml",
+        [
+          "repos:",
+          "  - repo: https://github.com/astral-sh/ruff-pre-commit",
+          "    hooks:",
+          "      - id: ruff-check",
+          "      - id: ruff-format",
+          "  - repo: local",
+          "    hooks:",
+          "      - id: types",
+          "        entry: uv run mypy src",
+        ],
+      ],
+      [
+        ".github/workflows/ci.yml",
+        [
+          "- run: uvx pre-commit run --all-files",
+          "- run: uv run pytest",
+          `- run: ${audit}`,
+        ],
+      ],
+    ],
+    [
+      "gitlab",
+      [
+        ".gitlab-ci.yml",
+        [
+          "check:",
+          "  script:",
+          "    - ruff check && ruff format --check",
+          "    - pip install mypy && mypy src",
+          "    - python manage.py test",
+          `    - ${audit}`,
+        ],
+      ],
+    ],
+    [
+      "ruff-action",
+      [
+        ".github/workflows/ci.yml",
+        [
+          "- uses: astral-sh/ruff-action@v4",
+          "- uses: astral-sh/ruff-action@v4",
+          "  with:",
+          "    args: 'format --check'",
+          "- run: mypy src",
+          "- run: pytest",
+          `- run: ${audit}`,
+        ],
+      ],
+    ],
+  ]) {
+    checkPython(`checks-in-${name}`, instead(...files), 0, /"status": "pass"/);
+  }
+  checkPython(
+    "checks-in-poe",
+    all(
+      remove("justfile"),
+      edit(
+        "pyproject.toml",
+        "[dependency-groups]",
+        [
+          "[tool.poe.tasks]",
+          'lint = "ruff check"',
+          'format.cmd = "ruff format --check"',
+          'types = ["mypy", "src"]',
+          'test.sequence = [{ cmd = "pytest" }, { cmd = "pip-audit" }]',
+          "",
+          "[dependency-groups]",
+        ].join("\n"),
+      ),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  // These name a tool, and do not run it.
+  for (const [name, ...files] of [
+    [
+      "installation",
+      [
+        ".github/workflows/ci.yml",
+        [
+          "- run: pip install ruff mypy pytest pip-audit",
+          "- run: uv tool install mypy",
+        ],
+      ],
+    ],
+    [
+      "step-name",
+      [
+        ".github/workflows/ci.yml",
+        ["mypy:", "  steps:", "    - name: Run mypy", "      run: make all"],
+      ],
+    ],
+    [
+      "comment",
+      [".github/workflows/ci.yml", ["- run: make all # ruff check, mypy"]],
+    ],
+    ["tox-deps", ["tox.ini", ["[testenv:mypy]", "deps =", "    mypy"]]],
+    ["nox-install", ["noxfile.py", ['    session.install("mypy")']]],
+    [
+      "pre-commit-that-nobody-runs",
+      [".pre-commit-config.yaml", ["- id: mypy"]],
+      [".github/workflows/ci.yml", ["- run: make all"]],
+    ],
+  ]) {
+    checkPython(
+      `types-in-${name}`,
+      instead(...files),
+      1,
+      finding("python.types", "fail"),
+    );
+  }
+  checkPython(
+    "types-in-a-help-text",
+    all(
+      edit("justfile", "uv run ty check", "true"),
+      edit(
+        "pyproject.toml",
+        "[dependency-groups]",
+        '[tool.poe.tasks]\nall = { cmd = "make", help = "Run mypy" }\n\n[dependency-groups]',
+      ),
+    ),
+    1,
+    finding("python.types", "fail"),
+  );
+  // A project that exists keeps its framework.
+  for (const [name, app, test] of [
+    [
+      "flask",
+      'app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024',
+      "client = create_app().test_client()",
+    ],
+    [
+      "aiohttp",
+      "app = web.Application()",
+      "async def test_health(aiohttp_client):",
+    ],
+    [
+      "django",
+      "from django.urls import path",
+      "@pytest.mark.django_db\ndef test_health(client):",
+    ],
+  ]) {
+    checkPython(
+      `framework-${name}`,
+      all(
+        write("src/api/app.py", `import structlog\n${app}\n`),
+        write("tests/test_app.py", `${test}\n`),
+      ),
+      0,
+      /"status": "pass"/,
+    );
+  }
+  checkPython(
+    "body-limit-in-a-comment",
+    edit(
+      "src/api/app.py",
+      "max_body_size",
+      "title='a')  # TODO: max_body_size",
+    ),
+    1,
+    finding("python-api.body-limit", "fail"),
+  );
+  checkPython(
+    "without-body-limit",
+    edit("src/api/app.py", "max_body_size=1024 * 1024", ""),
+    1,
+    finding("python-api.body-limit", "fail"),
+  );
+  // The packages in a virtual environment prove nothing about the project.
+  checkPython(
+    "environment-is-not-evidence",
+    all(
+      edit("src/api/app.py", "max_body_size=1024 * 1024", ""),
+      write("env/pyvenv.cfg", "home = /usr/bin\n"),
+      write("env/lib/fastapi/applications.py", "max_body_size = None\n"),
+    ),
+    1,
+    finding("python-api.body-limit", "fail"),
+  );
+  // The lockfile of a workspace is in its root, and each member has its own Python.
+  const member =
+    '[project]\nname = "worker"\nversion = "0.1.0"\nrequires-python = ">=3.10"\n';
+  checkPython(
+    "workspace",
+    all(
+      edit(
+        "pyproject.toml",
+        "[dependency-groups]",
+        '[tool.uv.workspace]\nmembers = ["packages/*"]\nexclude = ["packages/old"]\n\n[dependency-groups]',
+      ),
+      write("packages/worker/pyproject.toml", member),
+      write("packages/old/pyproject.toml", member.replace("worker", "old")),
+    ),
+    1,
+    /"observed": "project\.requires-python = 3\.10\.0 \(worker\)"/,
+  );
+  checkPython(
+    "workspace-member",
+    (project) => {
+      const api = resolve(project, "apps/api");
+      mkdirSync(api, { recursive: true });
+      for (const name of readdirSync(project)) {
+        if (name === "apps" || name === "uv.lock") continue;
+        renameSync(resolve(project, name), resolve(api, name));
+      }
+      mkdirSync(resolve(project, ".git"));
+      writeFileSync(
+        resolve(project, "pyproject.toml"),
+        '[tool.uv.workspace]\nmembers = ["apps/*"]\n',
+      );
+    },
+    0,
+    finding("python.lockfile", "pass"),
+    { project: "apps/api" },
+  );
+  check(
+    "frontend-ignores-python",
+    write(
+      "pyproject.toml",
+      '[project]\nname = "scripts"\nrequires-python = ">=3.8"\ndependencies = ["python-jose"]\n',
+    ),
+    0,
+    /"status": "pass"/,
+  );
+
+  const fakeUv = (failing) => (project) => {
+    mkdirSync(resolve(project, "bin"));
+    writeFileSync(
+      resolve(project, "bin/uv"),
+      `#!/bin/sh\n[ "$3" = "${failing}" ] && exit 3\nexit 0\n`,
+      { mode: 0o755 },
+    );
+  };
+  const withFakeUv = (name) => ({
+    flags: ["--run"],
+    env: {
+      PATH: `${resolve(temporaryRoot, `python-${name}`, "bin")}:${process.env.PATH}`,
+    },
+  });
+  checkPython(
+    "run-pass",
+    fakeUv(),
+    0,
+    /"checks_passed": 5,\s*"checks_failed": 0/,
+    withFakeUv("run-pass"),
+  );
+  checkPython(
+    "run-fail",
+    fakeUv("ty"),
+    1,
+    /"script": "python:types",\s*"command": "uv run --locked ty check",\s*"status": "fail",\s*"exit_code": 3/,
+    withFakeUv("run-fail"),
   );
 
   await runCases();

@@ -1,5 +1,5 @@
 ---
-title: "Your Own Server (Rust and Go APIs)"
+title: "Your Own Server (Rust, Go, and Python APIs)"
 version: "4.6.0"
 updated: "2026-12-26"
 tier: 2
@@ -7,7 +7,8 @@ tier: 2
 
 # Your Own Server
 
-The default host for an API in Rust or [Go](../templates/go-api.md#where-to-run-it). Docker Compose runs the image of the
+The default host for an API in Rust, [Go](../templates/go-api.md#where-to-run-it), or
+[Python](../templates/python-api.md#where-to-run-it). Docker Compose runs the image of the
 [template](../templates/rust-api.md#your-own-server), and
 [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) publishes it. The facts on this page were read
 on 2026-12-26.

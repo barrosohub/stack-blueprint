@@ -14,23 +14,25 @@ This skill works on its own, without a clone of the blueprint:
   profiles. Read it before step 3:
   [references/frontend.md](references/frontend.md) for a web or desktop UI,
   [references/rust.md](references/rust.md) for a Rust API, tool, or library,
-  [references/go.md](references/go.md) for a Go one.
+  [references/go.md](references/go.md) for a Go one,
+  [references/python.md](references/python.md) for a Python one.
 - The checker runs with `npx`. It needs Node.js 22.22 or later and network access.
 - Details and templates for one layer are at
   <https://github.com/barrosohub/stack-blueprint>, in `stack/` and `templates/`. Open
   only the page for the layer you are changing.
 
-- A repository with a web app and a Rust or Go API has two projects. Follow the workflow for each
+- A repository with a web app and an API in Rust, Go, or Python has two projects. Follow the workflow for each
   folder, such as `apps/web` and `apps/api`, with its own reference and configuration.
 
 ## Workflow
 
 1. Inspect the target repository without writing. Read its agent instructions,
-   manifest (`package.json`, `Cargo.toml`, or `go.mod`), lockfile, build and test configs, CI,
+   manifest (`package.json`, `Cargo.toml`, `go.mod`, or `pyproject.toml`), lockfile, build and test configs, CI,
    targets, and product docs.
 2. If the project has no supported stack, say so and stop instead of forcing one.
 3. Select profiles from the "Profiles" table in the reference. `core` is implicit, and
-   every UI profile already includes `frontend`, `rust-api` includes `rust`, and `go-api` includes `go`; list a
+   every UI profile already includes `frontend`, `rust-api` includes `rust`, `go-api` includes `go`, and
+   `python-api` includes `python`; list a
    stack profile only when no such profile applies. Activate an optional profile only when product requirements or
    repository evidence support it. Ask first when an ambiguous profile would change
    the architecture or the installed capabilities. A TypeScript Worker with no page uses `frontend`, with a
@@ -53,7 +55,7 @@ This skill works on its own, without a clone of the blueprint:
 8. Run the project's own typecheck, lint, unit, build, browser, security,
    accessibility, and release checks that apply.
 9. Run the checker again with `--run`, which also executes the project's typecheck,
-   lint, unit test, and build scripts, or the checks of a Rust or Go project. Use it only on a project you trust. An evidence
+   lint, unit test, and build scripts, or the checks of a project in Rust, Go, or Python. Use it only on a project you trust. An evidence
    score without executed checks does not prove that the project works.
 
 ## Configuration Format

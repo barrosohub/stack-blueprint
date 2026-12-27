@@ -7,7 +7,7 @@ tier: 1
 
 # Observability
 
-> The packages on this page are for the web interface. A backend writes its own logs, with `tracing` in Rust and `log/slog` in Go, as JSON
+> The packages on this page are for the web interface. A backend writes its own logs, with `tracing` in Rust, `log/slog` in Go, and structlog in Python, as JSON
 > on standard output: see [Backend](#backend).
 
 ## Sentry

@@ -10,6 +10,7 @@ import {
 } from "./lib/profile-graph.mjs";
 import {
   goContractFailures,
+  pythonContractFailures,
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
 
@@ -85,6 +86,7 @@ failures.push(
   ...requirementIdFailures(profileDocuments),
   ...rustContractFailures(stack, profileDocuments),
   ...goContractFailures(stack, profileDocuments),
+  ...pythonContractFailures(stack, profileDocuments),
 );
 
 if (failures.length > 0) {

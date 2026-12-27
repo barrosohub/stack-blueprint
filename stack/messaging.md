@@ -92,7 +92,7 @@ These hold for every choice:
 | Technology              | Why                                                                                                                                                                                                              |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Temporal                | A server to run or a paid service. Look at it when a long process outside Cloudflare proves the need                                                                                                             |
-| DBOS                    | A candidate for several steps in Postgres. Its Rust crate is below 1.0, and Python comes in 4.7                                                                                                                  |
+| DBOS                    | A candidate for several steps in Postgres. Its Rust crate is below 1.0. In Python it is above 1.0, but we have not tested it                                                                                     |
 | Graphile Worker, BullMQ | They do the same work as pg-boss. BullMQ also needs Redis                                                                                                                                                        |
 | NATS JetStream          | A good first candidate for a broker. By default it confirms a message before it is safe on disk: [Jepsen lost confirmed messages](https://jepsen.io/analyses/nats-2.12.1). Read its `sync_interval` option first |
 

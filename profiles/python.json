@@ -1,0 +1,98 @@
+{
+  "$schema": "../schemas/profile.schema.json",
+  "schema_version": "1.0",
+  "id": "python",
+  "title": "Python stack",
+  "description": "Python baseline shared by APIs, model training, data work, and libraries: supported Python, a lockfile, lint, formatting, types, tests, and a vulnerability scan.",
+  "extends": ["core"],
+  "activation": {
+    "mode": "stack",
+    "when": "The project builds a Python API, model, data pipeline, tool, or library."
+  },
+  "capabilities": [
+    "python",
+    "pinned-toolchain",
+    "static-types",
+    "vulnerability-scan"
+  ],
+  "requirements": {
+    "files": [
+      {
+        "id": "python.project",
+        "description": "The project has a pyproject.toml.",
+        "any_of": ["pyproject.toml"],
+        "severity": "error"
+      },
+      {
+        "id": "python.lockfile",
+        "description": "A lockfile fixes the version of every package.",
+        "any_of": ["uv.lock", "pylock.toml", "poetry.lock", "pdm.lock"],
+        "severity": "error",
+        "scope": "workspace"
+      }
+    ],
+    "packages": [],
+    "scripts": [],
+    "evidence": [],
+    "settings": [
+      {
+        "id": "python.toolchain",
+        "description": "The project uses a Python version that still receives security fixes: the one in .python-version, or else the oldest one that requires-python accepts.",
+        "file": "pyproject.toml",
+        "key": "project.requires-python",
+        "min_version": ">=3.11.0 <4.0.0",
+        "severity": "error"
+      }
+    ],
+    "commands": [
+      {
+        "id": "python.lint",
+        "description": "CI or a task runner runs the linter of Ruff.",
+        "name": "python:lint",
+        "command": "uv run --locked ruff check",
+        "pattern": "\\bruff(?:@\\S+)?\\s+check\\b|\\bruff-action\\b",
+        "severity": "error"
+      },
+      {
+        "id": "python.format",
+        "description": "CI or a task runner fails when the code is not formatted.",
+        "name": "python:format",
+        "command": "uv run --locked ruff format --check",
+        "pattern": "\\bruff(?:@\\S+)?\\s+format\\b.*\\s--(?:check|diff)\\b",
+        "severity": "error"
+      },
+      {
+        "id": "python.types",
+        "description": "CI or a task runner checks the types.",
+        "name": "python:types",
+        "command": "uv run --locked ty check",
+        "pattern": "\\bty(?:@\\S+)?\\s+check\\b|\\b(?:mypy|dmypy|basedpyright|pyright)\\b|\\bpyrefly(?:@\\S+)?\\s+check\\b",
+        "severity": "error"
+      },
+      {
+        "id": "python.test",
+        "description": "CI or a task runner runs the tests with pytest, or with the test command of Django.",
+        "name": "python:test",
+        "command": "uv run --locked pytest",
+        "pattern": "\\bpytest\\b|\\bmanage\\.py\\s+test\\b",
+        "severity": "error"
+      },
+      {
+        "id": "python.vulnerabilities",
+        "description": "CI or a task runner looks for known vulnerabilities in the installed packages.",
+        "name": "python:vulnerabilities",
+        "command": "uv run --locked pip-audit --skip-editable",
+        "pattern": "\\bpip-audit\\b|\\buv\\s+(?:--?[\\w-]+(?:[= ][^\\s-]\\S*)?\\s+)*audit\\b",
+        "severity": "error"
+      }
+    ]
+  },
+  "required_checks": [
+    "python:lint",
+    "python:format",
+    "python:types",
+    "python:test",
+    "python:vulnerabilities"
+  ],
+  "references": ["stack/python.md", "docs/adr/0032-python-stack.md"]
+}

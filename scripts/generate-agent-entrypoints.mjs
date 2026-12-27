@@ -84,7 +84,9 @@ const guides = {
   frontend: {
     title: "Stack Blueprint: Frontend Guide",
     technologies: frontendTechnologies,
-    bans: stack.banned.filter(({ crates, modules }) => !crates && !modules),
+    bans: stack.banned.filter(
+      ({ crates, modules, pypi }) => !crates && !modules && !pypi,
+    ),
     details: `Details and examples for each layer: ${repository}/tree/main/stack`,
     run: `Add \`--run\` to also execute the project's typecheck, lint, unit test, and build
 scripts. Without it, the score only shows that files, versions, and scripts exist.`,
@@ -115,6 +117,22 @@ sqlc are release binaries.
 - When to choose Go: ${repository}/blob/main/rationale/why-go-second.md`,
     run: `The checker needs Node.js, but not Go. Add \`--run\` to also execute golangci-lint, the
 tests, and govulncheck. Without it, the score only shows that files, versions, and
+commands exist.`,
+  },
+  python: {
+    title: "Stack Blueprint: Python Guide",
+    technologies: backendTechnologies("Python", "python", [
+      "packages",
+      "tools",
+    ]),
+    bans: stack.banned.filter(({ pypi }) => pypi),
+    details: `Add a package with \`uv add\`, and a tool with \`uv add --dev\`. uv is a release binary.
+Packages marked "alternative" replace FastAPI; do not add them next to it.
+
+- When to choose Python, reasons, and examples: ${repository}/blob/main/stack/python.md
+- A complete API to start from: ${repository}/blob/main/templates/python-api.md`,
+    run: `The checker needs Node.js, but not Python. Add \`--run\` to also execute Ruff, ty, the
+tests, and pip-audit with uv. Without it, the score only shows that files, versions, and
 commands exist.`,
   },
 };
@@ -265,6 +283,11 @@ const audiences = {
     "templates/rust-vector-search.md",
   ],
   Go: ["stack/go.md", "templates/go-api.md", "templates/go-postgres.md"],
+  Python: [
+    "stack/python.md",
+    "templates/python-api.md",
+    "templates/python-postgres.md",
+  ],
   "Every stack": [
     "stack/agent-records.md",
     "stack/databases.md",
@@ -326,7 +349,7 @@ ${generated.map(([, text]) => text).join("\n")}`,
     `# Stack Blueprint
 
 > Technology decisions, rules, and checks for coding agents. Version ${stack.blueprint_version}
-> (${stack.updated}). It covers frontends in React, and backends and tools in Rust or Go. ${notice}
+> (${stack.updated}). It covers frontends in React, and backends and tools in Rust, Go, or Python. ${notice}
 
 Using the blueprint in a project? Read only the guide for its stack first, then open the
 page for the layer you are changing.
@@ -336,6 +359,7 @@ page for the layer you are changing.
 - [Frontend guide](agents/frontend.md): rules, defaults, versions, and profiles
 - [Rust guide](agents/rust.md): the same for Rust APIs, tools, and libraries
 - [Go guide](agents/go.md): the same for Go, the second choice for a backend
+- [Python guide](agents/python.md): the same for Python, for work that depends on its libraries
 - [stack.yaml](stack.yaml): versions and install commands, the source of truth
 - [Apply the blueprint](skills/apply-stack-blueprint/SKILL.md): agent skill
 - [Changing this repository](AGENTS.md): for maintainers only

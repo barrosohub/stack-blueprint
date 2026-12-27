@@ -34,6 +34,7 @@
     "agent_contracts",
     "rust",
     "go",
+    "python",
     "watching",
     "banned"
   ],
@@ -562,7 +563,9 @@
           "additionalProperties": false,
           "required": ["three"],
           "properties": {
-            "three": { "$ref": "#/$defs/packageSpec" }
+            "three": {
+              "$ref": "#/$defs/packageSpec"
+            }
           }
         },
         "code_editor": {
@@ -871,6 +874,39 @@
         }
       }
     },
+    "python": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["toolchain", "packages", "tools"],
+      "properties": {
+        "toolchain": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "current", "evaluated", "note"],
+          "properties": {
+            "min": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "current": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "evaluated": {
+              "type": "string",
+              "format": "date"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "packages": {
+          "$ref": "#/$defs/crateSpecs"
+        },
+        "tools": {
+          "$ref": "#/$defs/crateSpecs"
+        }
+      }
+    },
     "watching": {
       "type": "object",
       "additionalProperties": false,
@@ -922,6 +958,15 @@
             }
           },
           "modules": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "pypi": {
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,

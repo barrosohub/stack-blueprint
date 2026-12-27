@@ -9,7 +9,7 @@ tokens: "~3000"
 # Frontend Stack: Complete Reference
 
 > This document is the **complete reference** for the frontend stack, with React and
-> TypeScript. Backends and tools in Rust have [their own page](rust.md).
+> TypeScript. Backends and tools have their own pages: [Rust](rust.md), [Go](go.md), and [Python](python.md).
 > It combines all layers into a single document. For individual layers,
 > see the dedicated files in this directory. The [manifesto](../MANIFESTO.md) has the principles behind it.
 
@@ -62,7 +62,7 @@ What this stack **does NOT define** (project-dependent):
 
 Those are **deployment targets** in `targets/`; hosting a web front-end always
 defaults to Cloudflare Workers Static Assets.
-A new backend uses [Rust](rust.md) first
+A new backend uses [Rust](rust.md) first, [Go](go.md) for a named reason, and [Python](python.md) when it needs its libraries
 ([ADR-044](../docs/adr/0018-choose-a-stack.md)). The server-side rows below are for
 a thin layer on Workers and for servers that are already in TypeScript.
 Every new web front-end deploys to Cloudflare Workers Static Assets by default

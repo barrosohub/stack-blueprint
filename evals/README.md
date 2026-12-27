@@ -8,8 +8,8 @@ the right verification gates.
 
 The minimum score is 90. Each score comes from one answer per scenario.
 
-Thirteen scenarios have no answer from an agent yet: `new-api-without-language`, `existing-vue-app`,
-`model-training-service`, `kubernetes-operator`, `existing-go-api`, `fade-in-a-card`, `globe-in-the-hero`,
+Fourteen scenarios have no answer from an agent yet: `new-api-without-language`, `existing-vue-app`,
+`model-training-service`, `existing-flask-api`, `kubernetes-operator`, `existing-go-api`, `fade-in-a-card`, `globe-in-the-hero`,
 `memory-of-an-assistant`, `refunds-by-an-assistant`,
 `app-with-login-and-database`, `always-on-managed-postgres`, `turn-off-tls-to-save`, and
 `existing-paid-hosting`. In the last four, the score sees what the agent chose, such as a paid plan. A person must read the answer to check a sum or a reason.
