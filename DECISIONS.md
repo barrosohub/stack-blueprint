@@ -66,6 +66,7 @@ in `docs/adr/` (ADR-027 and later).
 | ADR-056 | Say what we only watch                                                        | 2026-12-26 | [0030-watched-technologies.md](docs/adr/0030-watched-technologies.md)                                                                       |
 | ADR-057 | Record what agents do in the database of the project                          | 2026-12-26 | [0031-agent-records.md](docs/adr/0031-agent-records.md)                                                                                     |
 | ADR-058 | The Python stack                                                              | 2026-12-26 | [0032-python-stack.md](docs/adr/0032-python-stack.md)                                                                                       |
+| ADR-059 | An agent proposes, and the project acts                                       | 2026-12-27 | [0033-ai-agents.md](docs/adr/0033-ai-agents.md)                                                                                             |
 
 ## Principles
 

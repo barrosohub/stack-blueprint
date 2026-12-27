@@ -65,6 +65,8 @@ A Rust framework below 1.0 needs a recorded reason and a range inside one minor,
 
 ## What an agent framework must prove
 
+**Since `2026-12-27`,** the [comparison](2026-12-agent-frameworks.md) has the answer for six of them.
+
 Choose one default and at most two alternatives for each language. A candidate must:
 
 1. be at 1.0 or later, or meet the rule for Rust crates below 1.0;

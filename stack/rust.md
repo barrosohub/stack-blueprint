@@ -160,6 +160,11 @@ features. They bring chrono, which the template's `deny.toml` rejects. For a ser
 rmcp = { version = "3.17.0", default-features = false, features = ["server", "macros", "transport-io"] }
 ```
 
+## AI Agents
+
+[AI agents](agents.md) says when a project needs one. The [template](../templates/rust-agent.md) has a loop of its own, with
+the official SDK of Claude or a model on your own machine, and no framework.
+
 ## Security
 
 `unsafe` is forbidden and cargo-deny covers known advisories, but neither sees a missing

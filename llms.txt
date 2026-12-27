@@ -55,6 +55,7 @@ page for the layer you are changing.
 ### Every stack
 
 - [What an Agent Did (optional)](stack/agent-records.md)
+- [AI Agents (optional)](stack/agents.md)
 - [Choose a Database (optional)](stack/databases.md)
 - [Email (optional)](stack/email.md)
 - [Managed Services (optional)](stack/managed-services.md)
@@ -117,6 +118,7 @@ page for the layer you are changing.
 ### Rust
 
 - [Template: Records of an Agent in Postgres](templates/rust-agent-records.md)
+- [Template: An AI Agent in Rust](templates/rust-agent.md)
 - [Template: Rust API](templates/rust-api.md)
 - [Template: Background Jobs in Rust](templates/rust-jobs.md)
 - [Template: MCP Server in Rust](templates/rust-mcp.md)

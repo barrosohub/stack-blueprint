@@ -1,12 +1,13 @@
 // Builds the Rust project documented in templates/, runs the checker on it with
 // --run, and starts its image, so a template that does not work fails CI.
-// Each part is one project: "api" adds Postgres, the records of an agent, jobs, and vector
+// Each part is one project: "api" adds Postgres, an agent and its records, jobs, and vector
 // search, "sqlite" does the same with SQLite, "mcp" is a tool, and "optional" compiles the crates that
 // stack/rust.md documents without a template. Name parts to run only those.
 // Docker, DATABASE_URL, and QDRANT_URL are optional on a workstation and required in CI.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
@@ -263,6 +264,7 @@ function testPostgres() {
 function testRecordsJobsAndSearch() {
   for (const name of [
     "rust-agent-records",
+    "rust-agent",
     "rust-jobs",
     "rust-vector-search",
     "rust-qdrant",
@@ -274,6 +276,7 @@ function testRecordsJobsAndSearch() {
     "0004_passages",
     "0005_agent_records",
     "0006_credits",
+    "0007_conversations",
   ]) {
     migrate(`migrations/${name}.sql`);
   }
@@ -294,9 +297,67 @@ function testRecordsJobsAndSearch() {
 }
 
 // The API and the worker log in as `app`, and only `api migrate` as the owner of the tables.
+// The example of rust-agent.md, with a server that answers as a model on your own machine does.
+async function testAgent(env, sql) {
+  const model = createHttpServer(async (request, response) => {
+    let body = "";
+    for await (const part of request) body += part;
+    const { messages } = JSON.parse(body);
+    const { role, content } = messages.at(-1);
+    const call = {
+      id: "call_1",
+      type: "function",
+      function: {
+        name: "give_credit",
+        arguments: '{"cents":500,"reason":"The order was late"}',
+      },
+    };
+    const asks = role === "user" && content.includes("late");
+    const message = asks
+      ? { role: "assistant", content: null, tool_calls: [call] }
+      : { role: "assistant", content: `answer to ${role}` };
+    const finish_reason = asks ? "tool_calls" : "stop";
+    response.setHeader("content-type", "application/json");
+    const choices = [{ message, finish_reason }];
+    response.end(JSON.stringify({ model: "local", choices }));
+  }).listen(0, "127.0.0.1");
+  await once(model, "listening");
+  const url = `http://127.0.0.1:${model.address().port}/v1`;
+  const chat = spawn(builtProgram("examples/chat"), {
+    env: { ...env, MODEL_URL: url, MODEL: "local" },
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  try {
+    const credits = "select coalesce(sum(cents), 0) from credits";
+    const output = [];
+    chat.stdout.setEncoding("utf8").on("data", (text) => output.push(text));
+    const say = async (line, expected) => {
+      output.length = 0;
+      chat.stdin.write(`${line}\n`);
+      for (let attempt = 0; !output.join("").includes(expected); attempt += 1) {
+        if (attempt === 80) {
+          throw new Error(`${line}: no "${expected}" in "${output.join("")}"`);
+        }
+        await setTimeout(250);
+      }
+    };
+    // The code adds the customer. The model did not send one.
+    const waits = '[waits: give_credit {"customer_id":7,"cents":500}]';
+    await say("My order was late", waits);
+    if (sql(credits) !== "0") throw new Error("a credit without an approval");
+    chat.stdin.write("/allow\n");
+    await say("Thank you", "answer to user");
+    if (output.join("").includes("waits")) throw new Error("it still waits");
+    if (sql(credits) !== "500") throw new Error("no credit after the approval");
+  } finally {
+    chat.kill("SIGKILL");
+    model.close();
+  }
+}
+
 async function testRoles() {
   applyDocumentedChanges("rust-agent-records", project, "####");
-  run("cargo", ["build"]);
+  run("cargo", ["build", "--bins", "--examples"]);
   const [api, worker] = [builtProgram("api"), builtProgram("worker")];
   const database = `blueprint_${process.pid}`;
   const address = (user) => {
@@ -364,6 +425,7 @@ async function testRoles() {
       if (attempt === 40) throw new Error("the worker did not finish the job");
       await setTimeout(250);
     }
+    await testAgent(settings(address("app")), (text) => sql(address(), text));
   } finally {
     for (const program of programs) program.kill("SIGKILL");
     sql(databaseUrl, `drop database ${database} with (force)`);

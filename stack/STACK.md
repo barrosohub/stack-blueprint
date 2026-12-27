@@ -152,6 +152,7 @@ Each layer has its own document:
 - [Email](email.md) — Resend, Brevo, SMTP2GO, and Cloudflare Email Sending
 - [Choose a Database](databases.md) — SQLite, Cloudflare D1, Postgres, small graphs, and DuckDB for analysis
 - [Vector Search](vector-search.md) — pgvector, SQLite, Cloudflare Vectorize, and Qdrant
+- [AI Agents](agents.md) — Optional: when a project needs one, which framework if any, and the rules
 - [What an Agent Did](agent-records.md) — Optional: a record of what an AI agent did, and who allowed it
 - [Queues and Background Jobs](messaging.md) — Cloudflare Queues, Workflows, and jobs in Postgres or SQLite
 - [Styling & Animation](styling.md) — Tailwind, cn(), and the steps for animation

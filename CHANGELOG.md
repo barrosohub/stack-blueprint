@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **[AI agents](stack/agents.md)** (`ADR-059`): when a project needs one, whether it needs a framework, twelve rules, and what a model costs. The rule `activation.agents` is in the contract of every stack.
+- **[An agent in Rust](templates/rust-agent.md),** without a framework: it answers customers, and proposes an action that an employee approves. It has a route for the browser, which needs your login, and a limit of cost for each person. It works with Claude, or with an open model on your own machine at $0. CI tests it without a real model.
+- **[A comparison of six agent frameworks](docs/research/2026-12-agent-frameworks.md),** with the scripts. In none of them is the approval enough: the same one could run a tool more than once.
+
+### Changed
+
+- **`agent_records::propose` in the [Rust template with Postgres](templates/rust-agent-records.md)** takes a connection, and not the pool, so that a proposal can be saved together with other rows. The new function `waiting` lists the proposals without a decision. A project that copied the page can keep its version.
+- **Vercel AI SDK and Pydantic AI** are decided for TypeScript and Python, and in test: there is no template for them yet.
+
 ## [4.7.0] — 2026-12-27
 
 The checker asks nothing new. It shows a warning, and does not fail, for a project that uses SurrealDB or FalkorDB. A project that uses Motion for simple effects still conforms. If you copied a template, or have a Python project without a profile, follow [Blueprint 4.6 → 4.7](guides/migration-paths.md#blueprint-46--47).

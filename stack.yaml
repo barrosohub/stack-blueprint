@@ -785,6 +785,15 @@ rust:
       install: "pgvector@0.4 --features halfvec,sqlx"
       note: "Needs the Postgres extension pgvector 0.8 or 1.0. Neon offers 0.8.7."
       pre_1_0: "The official Rust client of pgvector; there is no 1.0 equivalent."
+    anthropic:
+      role: "Official SDK of Claude"
+      status: "optional"
+      min: ">=0.5.0 <0.6.0"
+      current: "0.5.0"
+      evaluated: "2026-12-27"
+      install: "anthropic@=0.5.0 --no-default-features --features rustls"
+      note: "Only for a project that calls Claude: templates/rust-agent.md. A public beta, so the version is exact and one file uses it. Review it on 2027-03-31."
+      pre_1_0: "The official SDK; there is no 1.0 equivalent."
     reqwest:
       role: "HTTP client"
       status: "optional"

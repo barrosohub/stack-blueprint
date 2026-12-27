@@ -224,7 +224,7 @@ create table credits (
 use anyhow::{Context, ensure};
 use jiff::{Timestamp, civil::Date};
 use sha2::{Digest, Sha256};
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 use uuid::Uuid;
 
 /// An action that an agent wants to do.
@@ -263,6 +263,17 @@ pub struct Approved {
     pub arguments: String,
 }
 
+/// A proposal that nobody decided yet.
+pub struct Waiting {
+    pub id: Uuid,
+    pub on_behalf_of: String,
+    pub action: String,
+    /// What somebody approves or denies.
+    pub arguments: String,
+    pub stated_reason: Option<String>,
+    pub proposed_at: Timestamp,
+}
+
 /// An allowed action without an outcome. It may have happened: ask the other service.
 pub struct Unfinished {
     pub id: Uuid,
@@ -298,11 +309,14 @@ fn digest(salt: &[u8], arguments: &str) -> [u8; 32] {
 }
 
 /// Saves what the agent asked for, and returns the identifier of the decision.
-pub async fn propose(pool: &PgPool, proposal: &Proposal<'_>) -> anyhow::Result<Uuid> {
+pub async fn propose(
+    connection: &mut PgConnection,
+    proposal: &Proposal<'_>,
+) -> anyhow::Result<Uuid> {
     let id = Uuid::now_v7();
     let mut salt = [0; 32];
     getrandom::fill(&mut salt).context("make a salt")?;
-    let mut transaction = pool.begin().await.context("begin")?;
+    let mut transaction = connection.begin().await.context("begin")?;
     sqlx::query!(
         "insert into agent_record_details (decision_id, salt, arguments, stated_reason, delete_after)
          values ($1, $2, $3, $4, $5)",
@@ -333,6 +347,40 @@ pub async fn propose(pool: &PgPool, proposal: &Proposal<'_>) -> anyhow::Result<U
     .context("insert proposal")?;
     transaction.commit().await.context("commit")?;
     Ok(id)
+}
+
+/// The proposals that wait for a decision, from the oldest: all of them, or only those of a person.
+pub async fn waiting(
+    connection: &mut PgConnection,
+    on_behalf_of: Option<&str>,
+) -> anyhow::Result<Vec<Waiting>> {
+    let rows = sqlx::query!(
+        r#"select decision_id, on_behalf_of, action, arguments, stated_reason,
+               recorded_at as "recorded_at: jiff_sqlx::Timestamp"
+           from agent_records proposed join agent_record_details using (decision_id)
+           where kind = 'proposed'
+               and ($1::text is null or on_behalf_of = $1)
+               and delete_after >= current_date
+               and not exists (
+                   select from agent_records
+                   where decision_id = proposed.decision_id and kind in ('allowed', 'denied')
+               )
+           order by seq
+           limit 100"#,
+        on_behalf_of,
+    )
+    .fetch_all(connection)
+    .await
+    .context("select proposals")?;
+    let waiting = rows.into_iter().map(|row| Waiting {
+        id: row.decision_id,
+        on_behalf_of: row.on_behalf_of,
+        action: row.action,
+        arguments: row.arguments,
+        stated_reason: row.stated_reason,
+        proposed_at: row.recorded_at.to_jiff(),
+    });
+    Ok(waiting.collect())
 }
 
 /// Saves the decision about a proposal. There is only one for each proposal.
@@ -749,7 +797,10 @@ async fn propose_until(pool: &PgPool, action: &str, last_day: Date) -> Uuid {
         trace_id: None,
         delete_details_after: last_day,
     };
-    agent_records::propose(pool, &proposal).await.unwrap()
+    let mut connection = pool.acquire().await.unwrap();
+    agent_records::propose(&mut connection, &proposal)
+        .await
+        .unwrap()
 }
 
 async fn decide(pool: &PgPool, id: Uuid, verdict: Verdict) -> anyhow::Result<()> {
@@ -821,6 +872,30 @@ async fn create_payments(owner: &PgConnectOptions) {
         .execute(&owner)
         .await
         .unwrap();
+}
+
+#[sqlx::test]
+async fn a_proposal_waits_until_somebody_decides(options: PgPoolOptions, owner: PgConnectOptions) {
+    let pool = connect_as_app(options, owner).await;
+    let open = propose(&pool, REFUND).await;
+    for verdict in [Verdict::Allowed, Verdict::Denied] {
+        let id = propose(&pool, REFUND).await;
+        decide(&pool, id, verdict).await.unwrap();
+    }
+    // Nobody can allow this one anymore.
+    propose_until(&pool, REFUND, date(2020, 1, 1)).await;
+    let mut connection = pool.acquire().await.unwrap();
+    for person in [None, Some("customer-7")] {
+        let waiting = agent_records::waiting(&mut connection, person).await;
+        let ids: Vec<_> = waiting
+            .unwrap()
+            .iter()
+            .map(|proposal| proposal.id)
+            .collect();
+        assert_eq!(ids, [open]);
+    }
+    let waiting = agent_records::waiting(&mut connection, Some("customer-8")).await;
+    assert!(waiting.unwrap().is_empty());
 }
 
 #[sqlx::test]
