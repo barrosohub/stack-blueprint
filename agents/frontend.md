@@ -46,7 +46,9 @@ works and suggest recording it as a decision, instead of migrating without being
 - With a Rust or Go API in the same repository: `apps/web` and `apps/api`, one origin, and Zod schemas that Orval generates from the committed `openapi.json`. Make CI fail when they are stale.
 - Forms with two or more fields: React Hook Form with Zod.
 - UI: Base UI through shadcn/ui before a custom component. Radix UI and React Aria are supported alternatives.
-- Styling: Tailwind CSS, with `cn()` for conditional classes. Animation: Motion, imported from `motion/react`.
+- Styling: Tailwind CSS, with `cn()` for conditional classes.
+- Animation: stop at the first step that does the job. CSS with Tailwind, then `<ViewTransition>` of React 19.3 or later, then Motion, imported from `motion/react`. Do not add a library for a fade or a hover. Every animation respects `prefers-reduced-motion`.
+- 3D is optional. Use an image, a video, or CSS when it is enough, a small effect library for only a globe or a background, and three.js for a real scene. Load it on demand, keep an image as the fallback, give it a button to pause, and stop drawing off the screen.
 - Dates: date-fns, with `@date-fns/tz` for time zones.
 - Relational data: Prisma 7. Login: Better Auth. Both only in a server that is already TypeScript, or in a Worker. A new backend follows the Rust guide.
 - Managed services, only when needed: Neon Postgres, Cloudflare (D1, R2, KV, Hyperdrive, Turnstile, Images, Stream, AI Gateway), and Resend for email. Brevo, SMTP2GO, and Cloudflare Email Sending (beta) are supported options.
@@ -87,7 +89,7 @@ was verified with, not necessarily the newest one.
 | React Hook Form    | `>=7.55.0 <8.0.0`   | 7.93.0  | Forms                               | `react-hook-form`                                                              |
 | Base UI            | any                 | 1.9.0   | UI primitives, default              | `@base-ui/react`                                                               |
 | Tailwind CSS       | `>=4.0.0 <5.0.0`    | 4.3.5   | Styling                             | `tailwindcss @tailwindcss/vite`                                                |
-| Motion             | `>=15.0.0 <16.0.0`  | 15.0.2  | Animation                           | `motion`                                                                       |
+| Motion             | `>=15.0.0 <16.0.0`  | 15.0.2  | Drag, gestures, and springs         | `motion`                                                                       |
 | date-fns           | `>=4.1.0 <5.0.0`    | 4.4.0   | Dates                               | `date-fns`                                                                     |
 | Lucide             | any                 | 1.90.0  | Icons, default                      | `lucide-react`                                                                 |
 | react-intl         | `>=12.0.0 <13.0.0`  | 12.2.3  | Translation                         | `react-intl@^12.2.3`                                                           |

@@ -18,6 +18,7 @@ rules in `agents/` describe consuming projects, not this one.
 | A Rust lint or a banned crate             | `[lints]`, `clippy.toml`, and `deny.toml` in `templates/rust-api.md`; bans also in `stack.yaml` | `pnpm test:rust-templates`      |
 | The explanation of a layer or a decision  | `stack/`, `targets/`, `guides/`, `rationale/`                                                   | `pnpm check`                    |
 | A frontend template                       | `templates/`                                                                                    | `pnpm test:templates`           |
+| The animation or 3D template              | `templates/animation.md`, `templates/three-scene.md`                                            | `pnpm test:animation-templates` |
 | A Rust template                           | `templates/rust-*.md`                                                                           | `pnpm test:rust-templates`      |
 | A Go template, or a banned Go module      | `templates/go-*.md`; bans in `stack.yaml`                                                       | `pnpm test:go-templates`        |
 | The template with React and Rust          | `templates/react-rust.md`                                                                       | `pnpm test:full-stack-template` |
@@ -30,6 +31,8 @@ Never edit them by hand.
 
 - `pnpm check` runs everything that works offline. Run it before every commit.
 - `pnpm test:templates` builds a real project from the templates. It needs the network.
+- `pnpm test:animation-templates` opens a page from the animation and 3D templates in Chromium. It needs
+  the network.
 - `pnpm test:full-stack-template` builds the repository with React and Rust. It needs Rust and
   the network, and ports 8080, 4173, and 4174 free.
 - `pnpm test:rust-templates` does the same for Rust. It needs Rust, cargo-nextest, and

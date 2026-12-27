@@ -493,6 +493,7 @@
         "data_table",
         "charts",
         "diagrams",
+        "graphics_3d",
         "code_editor",
         "terminal",
         "collaboration",
@@ -553,6 +554,14 @@
             "mermaid": {
               "$ref": "#/$defs/packageSpec"
             }
+          }
+        },
+        "graphics_3d": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["three"],
+          "properties": {
+            "three": { "$ref": "#/$defs/packageSpec" }
           }
         },
         "code_editor": {

@@ -101,58 +101,61 @@ validation, and stability rules.
 
 ---
 
-## Motion (formerly Framer Motion)
+## Animation
 
-| Attribute   | Value                                   |
-| ----------- | --------------------------------------- |
-| Role        | Declarative animations and gestures     |
-| Min Version | ≥15.0 (`15.0.2`)                        |
-| Status      | ✅ Core                                 |
-| Package     | `motion` (successor to `framer-motion`) |
-| Install     | `pnpm add motion@^15.0.2`               |
+Most animations need no library. **Stop at the first step that does the job** ([ADR-055](../docs/adr/0029-animation-ladder-and-3d.md)):
 
-> **Migration note:** The official package was renamed from `framer-motion`
-> to `motion`. New projects should use `motion` with imports from
-> `motion/react`. In Motion 15, SVG attributes such as `cx`, `r`, and
-> `strokeWidth` are written as CSS styles where supported, and `layout`/`drag`
-> features load on demand (`preloadFeatures()` in tests or `motion/react-sync`
-> for single-file bundles). See [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide).
+| Step                         | Use it for                                                                | Adds to the page |
+| ---------------------------- | ------------------------------------------------------------------------- | ---------------- |
+| 1. **CSS, with Tailwind**    | Hover, focus, a fade when something appears, an effect that follows a scroll | Nothing          |
+| 2. **`<ViewTransition>`**    | Something that enters, leaves, or changes place; a change of screen       | 0.1 kB           |
+| 3. **Motion**                | Drag, gestures, springs, and a layout that moves with them                | 35 to 56 kB      |
 
-### When to Use
+The [animation template](../templates/animation.md) has one small file for each step. The sizes are gzip, from
+[our measurement](../docs/research/2026-12-animation-and-3d.md).
 
-- Page transitions
-- Component enter/exit animations
-- Gesture-based interactions (drag, swipe)
-- Layout animations
-- Scroll-linked animations
-
-### Pattern
-
-```typescript
-import { motion } from "motion/react";
-
-export function FadeIn({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      transition={{ duration: 0.3 }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-```
+For 3D, a globe, or an animated background, read [3D in the browser](graphics-3d.md).
 
 ### Rules
 
-- Use Motion for ALL animations — no raw CSS animations for
-  complex interactions
-- Simple hover/focus states → Tailwind transitions are fine
-- Complex enter/exit, layout shifts, gestures → Motion
-- Import from `motion/react`, NOT from `framer-motion`
+- **Respect a person who asked for less motion.** Use `motion-reduce:` in Tailwind and `reducedMotion="user"` in Motion.
+  React does not turn off `<ViewTransition>` by itself, so copy the last rule of
+  [`animations.css`](../templates/animation.md#srcappanimationscss).
+- **Animate `transform` and `opacity`.** The browser can draw them without a new layout. Avoid `width`, `height`, `top`,
+  and `left`.
+- **An animation never carries the information alone.** The page works before it, after it, and without it.
+- **`<ViewTransition>` needs React 19.3,** and animates only an update inside `startTransition`, `useDeferredValue`, or
+  `<Suspense>`. The blueprint also accepts React 19.2: use CSS there.
+- **Dragging needs another way to do the same thing,** such as a button.
+- **A movement that starts by itself and lasts more than five seconds needs a [button to stop
+  it](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html).**
+- **One animation library for each project.** A second one needs a recorded reason.
+
+### Motion (formerly Framer Motion)
+
+| Attribute   | Value                                         |
+| ----------- | --------------------------------------------- |
+| Role        | Drag, gestures, springs, and layout animation |
+| Min Version | ≥15.0 (`15.0.2`)                              |
+| Status      | ✅ Core, when steps 1 and 2 are not enough    |
+| Package     | `motion` (successor to `framer-motion`)       |
+| Install     | `pnpm add motion@^15.0.2`                     |
+
+- Import from `motion/react`, not from `framer-motion`.
+- Load the component with `lazy()` when it is not on the first screen, inside an Error Boundary. `LazyMotion` saved only
+  2.3 kB in our measurement, because the animation needs its features anyway.
+- In Motion 15, SVG attributes such as `cx`, `r`, and `strokeWidth` are written as CSS styles where supported. The
+  features for `layout` and `drag` load on demand: call `preloadFeatures()` in tests, or import from `motion/react-sync`
+  for a bundle in one file. See the [upgrade guide](https://motion.dev/docs/react-upgrade-guide).
+- **A project that already uses Motion for simple effects keeps them.** Change one when you touch it for another reason.
+
+### Other libraries, only with a recorded reason
+
+We measured these, and have no template for them:
+
+| Library      | Reason that can justify it                                 | Know this first                                                                                                                              |
+| ------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| AutoAnimate  | Lists that add, remove, and sort, with no other animation  | It is below 1.0                                                                                                                              |
+| anime.js     | Long sequences outside React                               |                                                                                                                                              |
+| GSAP         | A page with a complex choreography                         | Free, but [its license](https://gsap.com/community/standard-license/) is not MIT. It forbids a visual animation builder that competes with Webflow |
+| dotLottie    | An animation that a designer exports as a file             | About 500 kB of WebAssembly, from another domain by default. Serve it from your own                                                          |

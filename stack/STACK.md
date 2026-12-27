@@ -98,7 +98,8 @@ non-fit, without making any cloud provider part of the mandatory core stack.
 | UI (pre-styled)                            | shadcn/ui CLI                                                            | 4.24.1                 | ⭐ Recommended                                                 |
 | Styling                                    | Tailwind CSS                                                             | ≥4.0 (`4.3.5`)         | ✅ Core                                                        |
 | Styling                                    | clsx + tailwind-merge                                                    | 2.1.1 / 3.7.3          | ✅ Core                                                        |
-| Animation                                  | Motion (`motion`)                                                        | ≥15.0 (`15.0.2`)       | ✅ Core                                                        |
+| Animation                                  | CSS, then `<ViewTransition>`, then Motion (`motion`)                     | ≥15.0 (`15.0.2`)       | ✅ Core, one step at a time                                    |
+| 3D (optional)                              | three.js                                                                 | `0.188.x`              | ✅ Optional, for a real scene                                  |
 | Design contract (optional)                 | DESIGN.md                                                                | pre-1.0 / CLI 0.5.0    | 🧪 Provisional                                                 |
 | Forms                                      | React Hook Form                                                          | ≥7.55 (`7.93.0`)       | ✅ Core                                                        |
 | Validation                                 | Zod                                                                      | ≥4.6.6 (`4.6.7`)       | ✅ Core                                                        |
@@ -152,7 +153,8 @@ Each layer has its own document:
 - [Choose a Database](databases.md) — SQLite, Cloudflare D1, Postgres, small graphs, and DuckDB for analysis
 - [Vector Search](vector-search.md) — pgvector, SQLite, Cloudflare Vectorize, and Qdrant
 - [Queues and Background Jobs](messaging.md) — Cloudflare Queues, Workflows, and jobs in Postgres or SQLite
-- [Styling](styling.md) — Tailwind, cn(), Motion
+- [Styling & Animation](styling.md) — Tailwind, cn(), and the steps for animation
+- [3D in the Browser](graphics-3d.md) — Optional: three.js, and what to try before it
 - [DESIGN.md Design Contract](design-system.md) — Optional visual intent and token source
 - [State & Data](state-and-data.md) — Zustand + TanStack Query
 - [Dates](dates.md) — date-fns + timezone handling

@@ -267,7 +267,7 @@ styling:
     min: ">=15.0.0 <16.0.0"
     current: "15.0.2"
     install: "motion"
-    note: "Successor to framer-motion. Import from 'motion/react' (or 'motion/react-sync' for single-file bundles; call preloadFeatures() in tests exercising drag/layout)."
+    note: "The third step for animation, after CSS and <ViewTransition>. Successor to framer-motion. Import from 'motion/react' (or 'motion/react-sync' for single-file bundles; call preloadFeatures() in tests exercising drag/layout)."
 
 design_system:
   design_md:
@@ -481,6 +481,12 @@ advanced_capabilities:
       current: "12.4.1"
       install: "mermaid@^12.4.1"
       note: "Pin major 12: npm mermaid@latest is 13, which removed securityLevel sandbox and treats it as strict."
+  graphics_3d:
+    three:
+      min: ">=0.188.0 <0.189.0"
+      current: "0.188.0"
+      install: "three@^0.188.0"
+      note: "Optional, for a real scene only. Below 1.0, and most releases break something: read the migration guide before an update. Use WebGLRenderer, and load the scene on demand."
   code_editor:
     codemirror:
       min: ">=6.0.0 <7.0.0"

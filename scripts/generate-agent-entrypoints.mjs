@@ -54,7 +54,7 @@ const frontendTechnologies = [
   ["React Hook Form", "forms.react_hook_form", "Forms"],
   ["Base UI", "ui.base_ui", "UI primitives, default"],
   ["Tailwind CSS", "styling.tailwind", "Styling"],
-  ["Motion", "styling.motion", "Animation"],
+  ["Motion", "styling.motion", "Drag, gestures, and springs"],
   ["date-fns", "dates.date_fns", "Dates"],
   ["Lucide", "icons.lucide", "Icons, default"],
   ["react-intl", "i18n.formatjs", "Translation"],

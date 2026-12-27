@@ -249,7 +249,21 @@
       "id": "frontend.styling",
       "stack": "frontend",
       "level": "default",
-      "rule": "Styling: Tailwind CSS, with `cn()` for conditional classes. Animation: Motion, imported from `motion/react`.",
+      "rule": "Styling: Tailwind CSS, with `cn()` for conditional classes.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "frontend.animation",
+      "stack": "frontend",
+      "level": "default",
+      "rule": "Animation: stop at the first step that does the job. CSS with Tailwind, then `<ViewTransition>` of React 19.3 or later, then Motion, imported from `motion/react`. Do not add a library for a fade or a hover. Every animation respects `prefers-reduced-motion`.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "frontend.graphics-3d",
+      "stack": "frontend",
+      "level": "default",
+      "rule": "3D is optional. Use an image, a video, or CSS when it is enough, a small effect library for only a globe or a background, and three.js for a real scene. Load it on demand, keep an image as the fallback, give it a button to pause, and stop drawing off the screen.",
       "verified_by": ["review"]
     },
     {

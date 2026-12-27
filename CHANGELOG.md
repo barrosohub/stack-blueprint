@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The checker asks nothing new.
+The checker asks nothing new. A project that uses Motion for simple effects still conforms.
+
+### Added
+
+- **[3D in the browser](stack/graphics-3d.md)** (`ADR-055`): when a page needs it, and a tested [template](templates/three-scene.md) with three.js. It downloads the scene on demand, keeps an image when WebGL does not work, has a button to pause, and draws nothing off the screen.
+- **[Animation template](templates/animation.md):** one small file for CSS, for `<ViewTransition>`, and for Motion. CI opens them in Chromium, with and without less motion.
+- **[What each library downloads](docs/research/2026-12-animation-and-3d.md),** measured in the same page, with the script.
+
+### Changed
+
+- **[Animation](stack/styling.md#animation) starts without a library:** CSS with Tailwind, then `<ViewTransition>` (React 19.3), then Motion. Before, the rule was Motion for every animation, and a fade cost 35 kB.
+- **Roadmap:** the Python stack moves to 4.8, and AI agents move to 4.9.
 
 ### Fixed
 

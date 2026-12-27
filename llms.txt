@@ -31,6 +31,7 @@ page for the layer you are changing.
 - [Dates & Time](stack/dates.md)
 - [DESIGN.md Design Contract](stack/design-system.md)
 - [Forms & Validation](stack/forms.md)
+- [3D in the Browser (optional)](stack/graphics-3d.md)
 - [Internationalization](stack/i18n.md)
 - [Icons](stack/icons.md)
 - [State & Data](stack/state-and-data.md)
@@ -86,6 +87,7 @@ page for the layer you are changing.
 ### React and TypeScript
 
 - [Replace With Product Design System](templates/DESIGN.example.md)
+- [Template: Animation](templates/animation.md)
 - [Template: Typed Fetch Boundary](templates/api-client.md)
 - [Template: Cloudflare Queues and Workflows](templates/cloudflare-queues.md)
 - [Template: cn() Utility](templates/cn-utility.md)
@@ -99,6 +101,7 @@ page for the layer you are changing.
 - [Template: Background Jobs in TypeScript](templates/postgres-jobs.md)
 - [Template: Frontend Project Structure](templates/project-structure.md)
 - [Template: Tailwind CSS v4](templates/tailwind.config.md)
+- [Template: 3D Scene](templates/three-scene.md)
 - [Template: TypeScript 7 project references](templates/tsconfig.json.md)
 - [Template: Vite 8 configuration](templates/vite.config.md)
 - [Template: vitest.config.ts](templates/vitest.config.md)

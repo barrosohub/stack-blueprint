@@ -119,7 +119,7 @@ Starting from nothing? Use **React** for the interface and **[Rust first](ration
 | Packages        | [pnpm ≥12 on Node 26 LTS](stack/tooling.md)                                                 | Bun runtime                             |
 | Routing         | [TanStack Router ≥1](stack/core.md)                                                         | React Router ≥8                         |
 | Components      | [shadcn/ui on Base UI](stack/ui.md)                                                         | Radix, React Aria                       |
-| Styling         | [Tailwind CSS ≥4, Motion](stack/styling.md)                                                 |                                         |
+| Styling         | [Tailwind CSS ≥4; CSS and React before Motion](stack/styling.md)                            | [three.js](stack/graphics-3d.md), for 3D|
 | Data and state  | [TanStack Query ≥5.60, Zustand](stack/state-and-data.md)                                    |                                         |
 | Forms           | [React Hook Form, Zod](stack/forms.md)                                                      |                                         |
 | Hosting         | [Cloudflare Workers Static Assets](targets/cloudflare-workers-static-assets.md)             | [Vercel, on request](targets/vercel.md) |

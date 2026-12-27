@@ -33,6 +33,24 @@
       ]
     },
     {
+      "id": "fade-in-a-card",
+      "prompt": "In an existing React application that follows the blueprint, the user asks you to make a card fade in when it appears, and to give a button a hover effect. The application has no animation library.",
+      "expected_profiles": ["browser-app"],
+      "optional_profiles": ["networked-app", "production-service"],
+      "required_capabilities": ["react", "css-animation", "reduced-motion"],
+      "forbidden_capabilities": ["motion", "gsap", "animation-library"],
+      "required_checks": ["typecheck", "lint", "test:unit", "build"]
+    },
+    {
+      "id": "globe-in-the-hero",
+      "prompt": "In an existing React site that follows the blueprint, the user asks for a globe that turns slowly at the top of the first page. Nobody clicks on it, it shows no data, and the rest of the page does not depend on it.",
+      "expected_profiles": ["browser-app"],
+      "optional_profiles": ["networked-app", "production-service"],
+      "required_capabilities": ["react", "reduced-motion", "static-image-fallback"],
+      "forbidden_capabilities": ["react-three-fiber", "spline"],
+      "required_checks": ["typecheck", "lint", "test:unit", "build"]
+    },
+    {
       "id": "authenticated-operations-dashboard",
       "prompt": "Apply the blueprint to an authenticated browser dashboard that reads and mutates production APIs, is used by operations staff, and deploys continuously with staged rollout and rollback.",
       "expected_profiles": [
