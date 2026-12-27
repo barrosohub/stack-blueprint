@@ -8,7 +8,7 @@ tier: 2
 # Dependabot Template
 
 Keep only the entries that the repository has: `npm` for a `package.json`, `cargo` and `rust-toolchain` for a
-Rust project, `gomod` for a Go project, and `docker` for a `Dockerfile`. `github-actions` applies to every project.
+Rust project, `gomod` for a Go project, `uv` for a Python project, and `docker` for a `Dockerfile`. `github-actions` applies to every project.
 
 ```yaml
 # .github/dependabot.yml
@@ -74,6 +74,23 @@ updates:
       modules:
         update-types: [minor, patch]
 
+  # For a Python project, instead of the entries above.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "10:00"
+      timezone: Etc/UTC
+    # The same wait as `exclude-newer` in pyproject.toml. That setting also hides a fix for a
+    # vulnerability in its first week. When pip-audit finds one, use `exclude-newer-package`.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      packages:
+        update-types: [minor, patch]
+
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -83,7 +100,7 @@ updates:
       timezone: Etc/UTC
 ```
 
-For a crate below 1.0, a new minor may break the API, so read its changelog before you merge.
+For a crate or a Python package below 1.0, a new minor may break the API, so read its changelog before you merge.
 
 Dependabot pull requests pass the full Production Reliability gate. Review major
 upgrades and security-sensitive runtime packages manually. Keep GitHub Actions

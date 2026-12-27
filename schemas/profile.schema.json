@@ -278,7 +278,7 @@
             "enum": ["error", "warning"]
           },
           "file": {
-            "description": "A TOML file in the project or in its workspace root. Cargo.toml is read for every crate, with workspace inheritance. go.mod is read for every module of the project, and has one key, `go`.",
+            "description": "A TOML file in the project or in its workspace root. Cargo.toml is read for every crate, with workspace inheritance. go.mod is read for every module of the project, and has one key, `go`. pyproject.toml has one key, `project.requires-python`, for the project and the members of its uv workspace.",
             "type": "string",
             "pattern": "\\.toml$|^go\\.mod$"
           },

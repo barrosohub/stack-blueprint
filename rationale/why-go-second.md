@@ -13,15 +13,15 @@ tier: 3
 
 ## When Go is the better choice
 
-| Situation                                                               | Choice                                  |
-| ----------------------------------------------------------------------- | --------------------------------------- |
-| New API, worker, command-line tool, or MCP server, with no other reason | Rust                                    |
-| Kubernetes operator, or Terraform provider                              | **Go:** their official tools are in Go  |
-| A required official SDK exists in Go, and not in Rust                   | **Go**                                  |
-| The team that will maintain it knows Go, and not Rust                   | **Go,** with the reason recorded        |
-| The project already has a server in Go                                  | **Go:** keep it, with its framework     |
-| Machine learning, or a library that exists only in Python               | Python, which is not supported here yet |
-| A free host on Cloudflare Workers is a requirement                      | Rust or TypeScript                      |
+| Situation                                                               | Choice                                 |
+| ----------------------------------------------------------------------- | -------------------------------------- |
+| New API, worker, command-line tool, or MCP server, with no other reason | Rust                                   |
+| Kubernetes operator, or Terraform provider                              | **Go:** their official tools are in Go |
+| A required official SDK exists in Go, and not in Rust                   | **Go**                                 |
+| The team that will maintain it knows Go, and not Rust                   | **Go,** with the reason recorded       |
+| The project already has a server in Go                                  | **Go:** keep it, with its framework    |
+| Machine learning, or a library that exists only in Python               | [Python](../stack/python.md)           |
+| A free host on Cloudflare Workers is a requirement                      | Rust or TypeScript                     |
 
 ## Reasons
 

@@ -20,6 +20,10 @@ Configurations for 4.0 to 4.6 stay valid, and no project starts to fail.
    `<MotionConfig reducedMotion="user">`.
 3. **SurrealDB or FalkorDB:** the checker now shows a warning. To keep yours, record a
    [decision](agent-consumption.md#decisions) with the ID in the report, such as `core.watching-surrealdb`.
+4. **Python projects:** a project that had no profile can now select `python-api` for an HTTP API, or `python` for anything
+   else in Python. Follow [`agents/python.md`](../agents/python.md). Keep the framework that you have. The checker asks for a
+   Python version that still gets security fixes, a lockfile, Ruff, a type checker, pytest, and pip-audit.
+5. **Rust and Go projects:** stay as they are. Python is only for [work that needs its libraries](../stack/python.md#when-to-use-it).
 
 ## Blueprint 4.5 → 4.6
 

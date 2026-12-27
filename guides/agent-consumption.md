@@ -38,11 +38,11 @@ Create `blueprint.config.json` in the root of the project. For a React app:
 ```
 
 For a Rust API, use `"profiles": ["rust-api"]`, and for a Rust tool or library, `"profiles": ["rust"]`. For Go,
-use `go-api` and `go`.
+use `go-api` and `go`, and for Python, `python-api` and `python`.
 
 Select only profiles supported by product requirements or repository evidence
 (`core` is inherited automatically, and every UI profile inherits the `frontend`
-stack profile, `rust-api` inherits `rust`, and `go-api` inherits `go`; `networked-app` and `cloudflare-worker-app` are for React apps only; optional profiles include `browser-app`, `networked-app`, `production-service`, `component-platform`, `cloudflare-worker-app`,
+stack profile, `rust-api` inherits `rust`, `go-api` inherits `go`, and `python-api` inherits `python`; `networked-app` and `cloudflare-worker-app` are for React apps only; optional profiles include `browser-app`, `networked-app`, `production-service`, `component-platform`, `cloudflare-worker-app`,
 `electron-app`, `pwa`, `tauri-app`, and `design-system`). Then run:
 
 ```sh
@@ -88,7 +88,8 @@ Rust installed unless you add `--run`. It checks every member of a Cargo workspa
 takes each version from the lockfile.
 
 Cargo has no `scripts` field, so a check counts as evidence when a CI workflow, a
-`justfile`, a `Makefile`, `mise.toml`, or a script in `scripts/` runs it. The `ci` command of
+`justfile`, a `Makefile`, `mise.toml`, or a script in `scripts/` runs it. A CI workflow is a file of
+GitHub Actions, or `.gitlab-ci.yml`. The `ci` command of
 `production-service` may be a recipe or a task too. Commented or
 printed commands do not count.
 
@@ -98,6 +99,16 @@ The checker reads `go.mod`, and every module that a `go.work` in the project use
 unless you add `--run`, which runs golangci-lint, the tests with the race detector, and govulncheck. Commands
 count as evidence in the same files as in a Rust project. Only modules that the project asks for itself count as
 banned, not the ones marked `// indirect`.
+
+## Python Projects
+
+The checker reads `pyproject.toml`, the lockfile, and every project of a uv workspace. It does not need Python installed
+unless you add `--run`, which runs Ruff, ty, pytest, and pip-audit through uv. Commands count as evidence in the same files
+as in a Rust project. They also count in nox, in tox, in the tasks of poe, PDM, and Hatch, and in the hooks of pre-commit when CI
+runs them. The name of a step, a comment, or the installation of a tool does not count. A project may keep Poetry or PDM, mypy or
+Pyright, and its framework.
+`--run` needs uv and the tools of the [template](../templates/python-api.md). With other tools, leave `--run` out, and run
+the commands of the project.
 
 ## Code Rules
 
@@ -116,7 +127,7 @@ the nearest parent `Cargo.toml` with a `[workspace]` table. CI workflows and run
 root of the Git repository, because GitHub runs only the workflows there.
 
 With React and a backend in one repository, each app has its own `blueprint.config.json` and is checked on
-its own: `apps/web` with the frontend profiles, `apps/api` with `rust-api` or `go-api`. The
+its own: `apps/web` with the frontend profiles, `apps/api` with `rust-api`, `go-api`, or `python-api`. The
 [template](../templates/react-rust.md) has the whole layout.
 
 ## Decisions
@@ -142,7 +153,8 @@ Reports count decisions separately, so they stay visible. `core.no-banned-packag
 does not accept decisions, only expiring waivers. A requirement cannot have both.
 
 A technology that the blueprint [only watches](../docs/adr/0030-watched-technologies.md) gives a warning, such as
-`core.watching-surrealdb`. A decision with that ID keeps it. The checker reads npm, Cargo, and Go. It does not read Python yet.
+`core.watching-surrealdb`. A decision with that ID keeps it. The checker reads npm, Cargo, Go, and
+Python projects.
 
 ## Waivers
 
@@ -161,8 +173,8 @@ npx skills add barrosohub/stack-blueprint --skill apply-stack-blueprint
 ```
 
 It includes a copy of the guide and needs no clone. Otherwise give the agent
-the guide of the stack, [`agents/frontend.md`](../agents/frontend.md), [`agents/rust.md`](../agents/rust.md), or
-[`agents/go.md`](../agents/go.md),
+the guide of the stack, [`agents/frontend.md`](../agents/frontend.md), [`agents/rust.md`](../agents/rust.md),
+[`agents/go.md`](../agents/go.md), or [`agents/python.md`](../agents/python.md),
 the selected profiles, and this page. In both cases the
 agent must inspect first, present Impact Preflight, preserve project-local rules,
 apply only authorized changes, and rerun both project checks and conformance.

@@ -83,9 +83,10 @@ optional.
 - [ ] What it changes in accessibility, performance, privacy, observability, and recovery. Skip what does not
       apply.
 - [ ] Dependencies pass the `deny.toml` of the template, or the exception has a reason.
-- [ ] It is version 1.0 or later. A Rust crate below that needs its reason in `pre_1_0` in `stack.yaml`, and a
-      range inside one minor. Anything else stays [under evaluation](../backlog/under-evaluation.md), or has a
-      reason and an exact version in the ADR. Both have a date to look at it again.
+- [ ] It is version 1.0 or later. A Rust crate, a Go module, or a Python package below that needs its reason
+      in `pre_1_0` in `stack.yaml`, and a range inside one minor. Anything else stays
+      [under evaluation](../backlog/under-evaluation.md), or has a reason and an exact version in the ADR.
+      Both have a date to look at it again.
 - [ ] An agent that has only our page and the official documentation writes code that passes the tests.
 - [ ] No security control was removed to save money.
 - [ ] How to leave it, and what would make us change our mind.

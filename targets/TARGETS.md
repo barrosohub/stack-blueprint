@@ -17,7 +17,7 @@ project says otherwise. A backend or a tool uses the
 ## Agent Instructions
 
 ```
-1. ALWAYS start with the stack of the project: frontend, Rust, Go, or a frontend with one of them
+1. ALWAYS start with the stack of the project: frontend, Rust, Go, Python, or a frontend with one of the others
 2. ONLY consult targets/ if the project requires it
 3. Web interface doesn't specify where it runs → use the Browser target and document support policy
 4. Every target inherits the applicable Production Reliability profile
@@ -35,6 +35,7 @@ project says otherwise. A backend or a tool uses the
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Rust API, or MCP server over HTTP     | [Your own server](own-server.md). Next step: [Cloudflare Containers](cloudflare-containers.md) (paid plan). Workers when every crate compiles to WebAssembly |
 | Go API                                | [Your own server](own-server.md). Next step: [Cloudflare Containers](cloudflare-containers.md) (paid plan). Not Workers                                      |
+| Python API                            | [Your own server](own-server.md). Next step: [Cloudflare Containers](cloudflare-containers.md) (paid plan). Workers run Python, but we have not tested it    |
 | Worker that reads Cloudflare Queues   | Cloudflare Workers, with no page: see the [template](../templates/cloudflare-queues.md)                                                                      |
 | Process that takes jobs from Postgres | A server that is always on. A container that sleeps runs no jobs                                                                                             |
 | Command-line tool, or MCP over stdio  | The computer of the person who uses it. There is no host: publish a binary                                                                                   |

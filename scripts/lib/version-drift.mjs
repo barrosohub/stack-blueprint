@@ -24,6 +24,8 @@ const proseNames = {
   sqlx: "rust.crates.sqlx",
   jiff: "rust.crates.jiff",
   Go: "go.toolchain",
+  Python: "python.toolchain",
+  FastAPI: "python.packages.fastapi",
 };
 
 function packageName(specifier) {
@@ -60,16 +62,30 @@ export function documentedVersions(stack) {
   allow("rust", stack.rust.toolchain.current);
   allow("go", stack.go.toolchain.current);
   allow("golang", stack.go.toolchain.current);
+  allow("python", stack.python.toolchain.current);
+  allow("ghcr.io/astral-sh/uv", stack.python.tools.uv.current);
+
+  // A Python project names the lowest version that it accepts: "fastapi>=0.168.3,<0.169".
+  const python = new Map(
+    Object.entries({
+      ...stack.python.packages,
+      ...stack.python.tools,
+      uv_build: stack.python.tools.uv,
+    }).map(([name, { min, current }]) => [
+      name,
+      [min.match(/^>=(\S+)/)[1], current],
+    ]),
+  );
 
   const minimums = new Map();
   for (const [name, path] of Object.entries(proseNames)) {
     const spec = path.split(".").reduce((node, key) => node[key], stack);
     minimums.set(name, spec.min.match(/^>=(\d+\.\d+\.\d+)/)[1]);
   }
-  return { packages, minimums };
+  return { packages, python, minimums };
 }
 
-export function versionDrift(content, { packages, minimums }) {
+export function versionDrift(content, { packages, python, minimums }) {
   const drift = [];
 
   for (const [, name, version] of content.matchAll(
@@ -97,14 +113,30 @@ export function versionDrift(content, { packages, minimums }) {
   }
 
   // "go 1.27.5" and "require example.com/a v1.2.3" in go.mod, "go mod edit -go=1.27.5",
-  // and the image "golang:1.27.5-trixie".
+  // and the images "golang:1.27.5-trixie" and "ghcr.io/astral-sh/uv:0.14.0".
   for (const [, name, version] of content.matchAll(
-    /(?:^|[\s-])(go|golang|[a-z][\w.-]*\.[a-z]+\/[\w./-]+)(?: v?|=|:)(\d+\.\d+\.\d+)\b/gm,
+    /(?:^|[\s-])(go|golang|python|[a-z][\w.-]*\.[a-z]+\/[\w./-]+)(?: v?|=|:)(\d+\.\d+\.\d+)\b/gm,
   )) {
     const allowed = packages.get(name);
     if (allowed && !allowed.has(version)) {
       drift.push(
         `${name} ${version} disagrees with stack.yaml (${[...allowed].join(", ")})`,
+      );
+    }
+  }
+
+  for (const [, name, version] of content.matchAll(
+    /(?<![\w.-])([a-z][\w-]*)(?:\[[\w,]+\])?(?:>=|==)(\d+(?:\.\d+)+)/g,
+  )) {
+    const allowed = python.get(name);
+    if (
+      allowed &&
+      !allowed.some(
+        (known) => known === version || known.startsWith(`${version}.`),
+      )
+    ) {
+      drift.push(
+        `${name} ${version} disagrees with stack.yaml (${allowed.join(", ")})`,
       );
     }
   }

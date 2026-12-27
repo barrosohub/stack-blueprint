@@ -4,14 +4,14 @@
 
 Stack Blueprint 4.x (formerly Frontend Stack Blueprint) is a
 documentation-and-contract repository, not an application starter. It covers
-frontends in React, and backends, tools, and libraries in Rust or Go. `stack.yaml` and
+frontends in React, and backends, tools, and libraries in Rust, Go, or Python. `stack.yaml` and
 `agent-contract.json` are canonical machine surfaces; the generated agent files must remain
 synchronized.
 
 ## Active Decisions
 
 - Profiles (ADR-032): `core` is language-neutral; a **stack profile** holds the
-  technology baseline of one stack (`frontend`, `rust`, or `go`) and every supported project must resolve
+  technology baseline of one stack (`frontend`, `rust`, `go`, or `python`) and every supported project must resolve
   to at least one; the remaining profiles are capability-gated.
 - Node.js 26 LTS is the new-project default; Node.js 24 LTS and Node.js 22.22+
   remain supported while maintained.
@@ -22,8 +22,8 @@ synchronized.
 - Cost (ADR-043): **lowest total cost, starting at zero** is a required criterion for new
   recommendations, and never fails an existing project. See `guides/cost.md`.
 - Stack choice (ADR-044, ADR-054): React for the web. For the backend, Rust first, Go for a named reason, and
-  Python when the work depends on its ecosystem. Python is not supported yet. Existing projects keep their stack.
-- Databases (ADR-048): SQLite on one server (Postgres in Go, ADR-054), D1 in a Worker, Postgres for several servers. A small
+  Python when the work depends on its ecosystem. Existing projects keep their stack.
+- Databases (ADR-048): SQLite on one server (Postgres in Go and Python), D1 in a Worker, Postgres for several servers. A small
   graph lives in tables, and DuckDB is only for analysis. See `stack/databases.md`.
 - Vector search (ADR-049, ADR-053): pgvector by default, an exact search in SQLite, Vectorize in Workers, and Qdrant after a measured
   limit. A project needs a real reason to add it. See `stack/vector-search.md`.
@@ -32,6 +32,8 @@ synchronized.
   default host, and Cloudflare Containers the next step (ADR-051). CI compiles and runs the templates (`pnpm test:rust-templates`).
 - Go (ADR-054): the standard library first, then Huma, pgx, sqlc, and goose. Login, jobs, and SQLite have
   no tested template. CI compiles and runs the templates (`pnpm test:go-templates`).
+- Python (ADR-038, ADR-058): uv, Ruff, and ty; FastAPI, SQLAlchemy, asyncpg, and Alembic. Login, jobs, SQLite, and agent
+  frameworks have no tested template. CI runs the templates (`pnpm test:python-templates`).
 - Security review (ADR-036): Cloudflare's `security-audit` skill is referenced at a pinned
   commit, never copied. A missing **threat model** (`THREAT-MODEL.md`) is a warning in
   `production-service`.

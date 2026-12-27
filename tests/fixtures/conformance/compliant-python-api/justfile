@@ -1,0 +1,14 @@
+ci: lint types test vulnerabilities
+
+lint:
+    uv run ruff check
+    uv run ruff format --check
+
+types:
+    uv run ty check
+
+test:
+    uv run pytest
+
+vulnerabilities:
+    uv run pip-audit --skip-editable

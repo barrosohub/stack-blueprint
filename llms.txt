@@ -1,7 +1,7 @@
 # Stack Blueprint
 
 > Technology decisions, rules, and checks for coding agents. Version 4.6.0
-> (2026-12-26). It covers frontends in React, and backends and tools in Rust or Go. Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents.
+> (2026-12-26). It covers frontends in React, and backends and tools in Rust, Go, or Python. Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents.
 
 Using the blueprint in a project? Read only the guide for its stack first, then open the
 page for the layer you are changing.
@@ -11,6 +11,7 @@ page for the layer you are changing.
 - [Frontend guide](agents/frontend.md): rules, defaults, versions, and profiles
 - [Rust guide](agents/rust.md): the same for Rust APIs, tools, and libraries
 - [Go guide](agents/go.md): the same for Go, the second choice for a backend
+- [Python guide](agents/python.md): the same for Python, for work that depends on its libraries
 - [stack.yaml](stack.yaml): versions and install commands, the source of truth
 - [Apply the blueprint](skills/apply-stack-blueprint/SKILL.md): agent skill
 - [Changing this repository](AGENTS.md): for maintainers only
@@ -47,6 +48,10 @@ page for the layer you are changing.
 
 - [Backend and Tools in Go](stack/go.md)
 
+### Python
+
+- [APIs, Data, and Models in Python](stack/python.md)
+
 ### Every stack
 
 - [What an Agent Did (optional)](stack/agent-records.md)
@@ -68,7 +73,7 @@ page for the layer you are changing.
 - [Cloudflare Platform Capabilities (optional)](targets/cloudflare-platform-capabilities.md)
 - [Cloudflare Workers Static Assets Target](targets/cloudflare-workers-static-assets.md)
 - [Electron Target](targets/electron.md)
-- [Your Own Server (Rust and Go APIs)](targets/own-server.md)
+- [Your Own Server (Rust, Go, and Python APIs)](targets/own-server.md)
 - [PWA Target](targets/pwa.md)
 - [Tauri Target](targets/tauri.md)
 - [Vercel Target](targets/vercel.md)
@@ -127,6 +132,11 @@ page for the layer you are changing.
 
 - [Template: Go API](templates/go-api.md)
 - [Template: Go with Postgres](templates/go-postgres.md)
+
+### Python
+
+- [Template: Python API](templates/python-api.md)
+- [Template: Python with Postgres](templates/python-postgres.md)
 
 ### Every stack
 

@@ -1,6 +1,6 @@
 ---
 title: "Why Astral for Python Tooling"
-updated: "2026-12-25"
+updated: "2026-12-26"
 tier: 3
 ---
 
@@ -8,8 +8,7 @@ tier: 3
 
 ## Decision
 
-Use uv, Ruff, and ty as the tooling of the Python stack. The stack itself is
-[planned](../backlog/ROADMAP.md#planned), not released.
+Use uv, Ruff, and ty as the tooling of the [Python stack](../stack/python.md).
 
 | Tool                                 | Version (2026-12-25) | Job                                                 | Replaces                                        |
 | ------------------------------------ | -------------------- | --------------------------------------------------- | ----------------------------------------------- |
@@ -39,7 +38,8 @@ Use uv, Ruff, and ty as the tooling of the Python stack. The stack itself is
 - **uv and Ruff are below 1.0.** Minor versions can break, so pin a range inside one minor.
 - **ty reached 1.0 this month.** Its minor versions can report new type errors. Pin the exact
   version in CI.
-- **Preview commands.** `uv audit`, `uv format`, and `uv check` are not stable yet.
+- **Preview commands.** `uv audit`, `uv format`, and `uv check` are not stable yet, so the templates run pip-audit, Ruff, and
+  ty themselves.
 
 ## Alternatives Considered
 
@@ -57,4 +57,5 @@ can keep it as a recorded decision.
 
 ## Status
 
-⭐ Default tooling of the planned Python stack ([ADR-038](../docs/adr/0012-python-stack-foundation.md)).
+⭐ Default tooling of the Python stack ([ADR-038](../docs/adr/0012-python-stack-foundation.md),
+[ADR-058](../docs/adr/0032-python-stack.md)).

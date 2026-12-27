@@ -1,4 +1,4 @@
-// Rules for the `rust` and `go` sections of stack.yaml and for the profiles that use them.
+// Rules for the `rust`, `go`, and `python` sections of stack.yaml and for the profiles that use them.
 
 function preReleaseFailures(section, specs) {
   return Object.entries(specs).flatMap(([name, { min, current, pre_1_0 }]) => {
@@ -40,6 +40,16 @@ export function goContractFailures({ go }, profileDocuments) {
     ...preReleaseFailures("go.modules", go.modules),
     ...preReleaseFailures("go.tools", go.tools),
     ...settingFailures(profileDocuments, { "go.mod: go": go.toolchain.min }),
+  ];
+}
+
+export function pythonContractFailures({ python }, profileDocuments) {
+  return [
+    ...preReleaseFailures("python.packages", python.packages),
+    ...preReleaseFailures("python.tools", python.tools),
+    ...settingFailures(profileDocuments, {
+      "pyproject.toml: project.requires-python": python.toolchain.min,
+    }),
   ];
 }
 

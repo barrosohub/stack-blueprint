@@ -65,6 +65,7 @@ in `docs/adr/` (ADR-027 and later).
 | ADR-055 | Animate without a library first, and three.js for 3D                          | 2026-12-26 | [0029-animation-ladder-and-3d.md](docs/adr/0029-animation-ladder-and-3d.md)                                                                 |
 | ADR-056 | Say what we only watch                                                        | 2026-12-26 | [0030-watched-technologies.md](docs/adr/0030-watched-technologies.md)                                                                       |
 | ADR-057 | Record what agents do in the database of the project                          | 2026-12-26 | [0031-agent-records.md](docs/adr/0031-agent-records.md)                                                                                     |
+| ADR-058 | The Python stack                                                              | 2026-12-26 | [0032-python-stack.md](docs/adr/0032-python-stack.md)                                                                                       |
 
 ## Principles
 

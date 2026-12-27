@@ -5,6 +5,7 @@ import {
 } from "./lib/profile-graph.mjs";
 import {
   goContractFailures,
+  pythonContractFailures,
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
 import { versionDrift } from "./lib/version-drift.mjs";
@@ -162,6 +163,53 @@ assert.match(
   /but stack\.yaml says >=1\.26\.12 <2\.0\.0/,
 );
 
+const python = { min: ">=3.11.0 <4.0.0" };
+const pythonFailures = ({ fastapi = {}, minimum = python.min } = {}) =>
+  pythonContractFailures(
+    {
+      python: {
+        toolchain: python,
+        packages: {
+          fastapi: {
+            min: ">=0.168.3 <0.169.0",
+            current: "0.168.5",
+            pre_1_0: "The reason.",
+            ...fastapi,
+          },
+        },
+        tools: {},
+      },
+    },
+    [
+      [
+        "profiles/python.json",
+        {
+          requirements: {
+            packages: [],
+            settings: [
+              {
+                id: "python.toolchain",
+                file: "pyproject.toml",
+                key: "project.requires-python",
+                min_version: minimum,
+              },
+            ],
+          },
+        },
+      ],
+    ],
+  ).join("\n");
+
+assert.equal(pythonFailures(), "");
+assert.match(
+  pythonFailures({ fastapi: { pre_1_0: undefined } }),
+  /python\.packages\.fastapi is below 1\.0 and needs a reason/,
+);
+assert.match(
+  pythonFailures({ minimum: ">=3.10.0 <4.0.0" }),
+  /but stack\.yaml says >=3\.11\.0 <4\.0\.0/,
+);
+
 const versions = {
   packages: new Map([
     ["vite", new Set(["8.4.2"])],
@@ -171,6 +219,12 @@ const versions = {
     ["golang", new Set(["1.27.5"])],
     ["example.com/web/v2", new Set(["2.4.0"])],
     ["rust", new Set(["1.101.0"])],
+    ["python", new Set(["3.14.11"])],
+    ["ghcr.io/astral-sh/uv", new Set(["0.14.0"])],
+  ]),
+  python: new Map([
+    ["fastapi", ["0.168.3", "0.168.5"]],
+    ["ty", ["1.5.0", "1.5.0"]],
   ]),
   minimums: new Map([
     ["React", "19.2.9"],
@@ -191,6 +245,9 @@ for (const text of [
   "go get example.com/web/v2@v2.4.0\ngo mod edit -go=1.27.5",
   "FROM golang:1.27.5-trixie AS build",
   "go 1.27.5\nrequire example.com/web/v2 v2.4.0",
+  "FROM python:3.14.11-slim-trixie\nFROM ghcr.io/astral-sh/uv:0.14.0 AS uv",
+  '"fastapi>=0.168.3,<0.169"\n"ty==1.5.0"\n"other>=1.2.3"',
+  '"fastapi[standard]>=0.168,<0.169"',
 ]) {
   assert.deepEqual(versionDrift(text, versions), [], text);
 }
@@ -208,10 +265,15 @@ for (const text of [
   "go mod edit -go=1.26.0",
   "FROM golang:1.26.0-trixie AS build",
   "\texample.com/web/v2 v2.3.9",
+  "FROM python:3.13.1-slim",
+  "FROM ghcr.io/astral-sh/uv:0.13.7 AS uv",
+  '"fastapi>=0.167.0,<0.168"',
+  '"fastapi[standard]>=0.167"',
+  '"ty==1.4.0"',
 ]) {
   assert.equal(versionDrift(text, versions).length, 1, text);
 }
 
 console.log(
-  "Machine-contract graph tests OK: valid, cycle, parent, duplicate, requirement ids, Rust and Go versions, version drift.",
+  "Machine-contract graph tests OK: valid, cycle, parent, duplicate, requirement ids, versions of Rust, Go, and Python, version drift.",
 );

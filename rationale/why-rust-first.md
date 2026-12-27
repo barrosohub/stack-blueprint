@@ -24,8 +24,8 @@ reason that you can name. Use Python when the work depends on its ecosystem
 4. **It is already tested here.** The [Rust stack](../stack/rust.md) has a checker, templates, and CI.
 
 [Our measurement against Go](why-go-second.md#what-we-measured) is small. Our Rust template used less memory than
-the one in Go, and about the same processor time for a request that reads the database, when both log each request. We
-have not measured other languages. When a decision depends on speed, measure your own service.
+the one in Go, and about the same processor time for a request that reads the database, when both log each request. [Python](../stack/python.md#what-it-costs) used
+much more of both. When a decision depends on speed, measure your own service.
 
 ## Choose by the work
 
@@ -48,8 +48,8 @@ have not measured other languages. When a decision depends on speed, measure you
 When only one part needs Python, keep the public API, login, and queues in Rust, and run that part as a
 separate service that can stop when idle.
 
-**The blueprint does not support Python yet.** Its [foundation](../docs/adr/0012-python-stack-foundation.md)
-is decided, but it has no profile, checker support, guide, or template.
+The [Python stack](../stack/python.md) has its own templates and profiles. It uses more of the machine: see
+[the measurement](../stack/python.md#what-it-costs).
 
 ## Trade-offs
 

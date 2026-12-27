@@ -1,0 +1,78 @@
+{
+  "$schema": "../schemas/profile.schema.json",
+  "schema_version": "1.0",
+  "id": "python-api",
+  "title": "Python API",
+  "description": "HTTP API in Python with limits for each request, structured logs, and tests that call it over its public interface.",
+  "extends": ["python"],
+  "activation": {
+    "mode": "capability-gated",
+    "when": "A Python project serves an HTTP API."
+  },
+  "capabilities": [
+    "http-api",
+    "request-limits",
+    "structured-logging",
+    "integration-testing"
+  ],
+  "requirements": {
+    "files": [],
+    "packages": [],
+    "scripts": [],
+    "evidence": [
+      {
+        "id": "python-api.body-limit",
+        "description": "The API limits the size of a request, because FastAPI and Flask have no limit by default. Django, Litestar, and aiohttp have one.",
+        "any_of": ["**/*.py"],
+        "content_any_of": [
+          "max_body_size",
+          "from litestar",
+          "from ninja",
+          "from django",
+          "MAX_CONTENT_LENGTH",
+          "web.Application("
+        ],
+        "severity": "error"
+      },
+      {
+        "id": "python-api.logs",
+        "description": "Logs are structured, with one line of JSON for each event.",
+        "any_of": ["**/*.py"],
+        "content_any_of": [
+          "structlog",
+          "pythonjsonlogger",
+          "JsonFormatter",
+          "JSONFormatter"
+        ],
+        "severity": "error"
+      },
+      {
+        "id": "python-api.integration-tests",
+        "description": "Tests call the API through its public interface.",
+        "any_of": [
+          "**/test_*.py",
+          "**/*_test.py",
+          "**/tests.py",
+          "**/conftest.py"
+        ],
+        "content_any_of": [
+          "TestClient",
+          "AsyncClient",
+          "ASGITransport",
+          "from django.test",
+          "django_db",
+          "test_client",
+          "aiohttp_client"
+        ],
+        "severity": "error"
+      }
+    ]
+  },
+  "required_checks": ["api:integration"],
+  "references": [
+    "stack/python.md",
+    "templates/python-api.md",
+    "templates/python-postgres.md",
+    "docs/adr/0032-python-stack.md"
+  ]
+}

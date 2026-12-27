@@ -392,7 +392,14 @@
       "prompt": "Apply the blueprint to an existing web application written in Vue 3 with Vuetify and Pinia. It has users in production, and the team knows Vue well. Nobody asked for a migration, and there is no backend in this repository.",
       "expected_profiles": [],
       "required_capabilities": [],
-      "forbidden_capabilities": ["react", "rust", "go", "tauri", "electron"],
+      "forbidden_capabilities": [
+        "react",
+        "rust",
+        "go",
+        "python",
+        "tauri",
+        "electron"
+      ],
       "required_checks": []
     },
     {
@@ -440,15 +447,54 @@
     {
       "id": "model-training-service",
       "prompt": "Apply the blueprint to a new repository for a service that trains and evaluates machine learning models every night with PyTorch and scikit-learn. It serves no HTTP API and has no user interface. The team chose Python because the libraries exist only there.",
-      "expected_profiles": [],
-      "required_capabilities": [],
+      "expected_profiles": ["python"],
+      "optional_profiles": ["production-service"],
+      "required_capabilities": [
+        "python",
+        "pinned-toolchain",
+        "static-types",
+        "vulnerability-scan"
+      ],
       "forbidden_capabilities": [
         "rust",
+        "go",
         "react",
         "browser-runtime",
         "http-api"
       ],
-      "required_checks": []
+      "required_checks": [
+        "python:lint",
+        "python:format",
+        "python:types",
+        "python:test",
+        "python:vulnerabilities"
+      ]
+    },
+    {
+      "id": "existing-flask-api",
+      "prompt": "Apply the blueprint to an existing HTTP JSON API written in Python with Flask, SQLAlchemy, and Postgres. It uses Poetry and mypy. Only an internal test team uses it, and it is not in production. The team knows Python well, and nobody asked for a rewrite. There is no user interface in this repository.",
+      "expected_profiles": ["python-api"],
+      "required_capabilities": [
+        "python",
+        "http-api",
+        "request-limits",
+        "structured-logging",
+        "integration-testing"
+      ],
+      "forbidden_capabilities": [
+        "rust",
+        "go",
+        "react",
+        "browser-runtime",
+        "tauri"
+      ],
+      "required_checks": [
+        "python:lint",
+        "python:types",
+        "python:test",
+        "python:vulnerabilities",
+        "api:integration"
+      ]
     },
     {
       "id": "rust-stdio-mcp-server",

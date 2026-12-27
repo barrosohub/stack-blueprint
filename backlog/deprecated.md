@@ -8,7 +8,7 @@ tier: 4
 # Deprecated / Decided Against
 
 Technologies that were evaluated and explicitly rejected from the stack. The checker reads its list from
-`stack.yaml`, which also has the banned Rust crates and Go modules.
+`stack.yaml`, which also has the banned Rust crates, Go modules, and Python packages.
 
 | Technology                | Reason                                                                     | Use Instead                               |
 | ------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
@@ -28,6 +28,9 @@ Technologies that were evaluated and explicitly rejected from the stack. The che
 | **Next.js**               | Non-Vite meta-framework (Turbopack/webpack)                                | Vite SPA or React Router 8 framework mode |
 | **chrono** (Rust)         | Unmaintained (RUSTSEC-2026-0543)                                           | jiff                                      |
 | **dgrijalva/jwt-go** (Go) | Archived, with an authorization bypass (GO-2020-0017)                      | golang-jwt/jwt                            |
+| **python-jose** (Python)  | Accepts forged tokens, with no fix (GHSA-3qf3-8w2g-rqmx)                   | PyJWT                                     |
+| **pycrypto** (Python)     | Archived, with vulnerabilities that have no fix (CVE-2013-7459)            | cryptography                              |
+| **aioredis** (Python)     | Archived; it moved into redis                                              | redis                                     |
 | **golang/mock** (Go)      | Archived                                                                   | go.uber.org/mock                          |
 | **golang/protobuf** (Go)  | Superseded                                                                 | google.golang.org/protobuf                |
 

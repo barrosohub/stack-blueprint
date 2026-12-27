@@ -16,11 +16,14 @@ The checker asks nothing new. It shows a warning, and does not fail, for a proje
 - **[What each library downloads](docs/research/2026-12-animation-and-3d.md),** measured in the same page, with the script.
 - **[What we only watch](docs/adr/0030-watched-technologies.md)** (`ADR-056`): `watching` in `stack.yaml` has SurrealDB, FalkorDB, and Semantica, with what stops each one and what to use instead. Agents do not propose them, and a weekly check follows their versions and licenses.
 - **[What an agent did](stack/agent-records.md)** (`ADR-057`): when a model can cause an effect, the project records what was asked, who allowed it, and what came out, in its own database. Tested templates in Rust for [Postgres](templates/rust-agent-records.md) and [SQLite](templates/rust-sqlite-agent-records.md). It adds no tool and costs $0.
+- **[Python](stack/python.md)** (`ADR-058`), for work that needs its libraries, such as machine learning. The profiles `python` and `python-api`, a [guide for agents](agents/python.md), and tested templates for [an API](templates/python-api.md) and [Postgres](templates/python-postgres.md). The checker reads `pyproject.toml` and the lockfile of uv, Poetry, or PDM.
+- **Three banned Python packages:** `python-jose`, `pycrypto`, and `aioredis`.
 
 ### Changed
 
 - **[Animation](stack/styling.md#animation) starts without a library:** CSS with Tailwind, then `<ViewTransition>` (React 19.3), then Motion. Before, the rule was Motion for every animation, and a fade cost 35 kB.
-- **Roadmap:** the Python stack moves to 4.8, and AI agents move to 4.9.
+- **Roadmap:** AI agents are the next step, in 4.8.
+- **The checker also reads `.gitlab-ci.yml`,** for every backend language.
 
 ### Fixed
 

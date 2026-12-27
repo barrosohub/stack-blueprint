@@ -28,6 +28,7 @@ runs Rust in two ways, and they support different crates. Limits and prices on t
 - Use **Workers** for a small API when every crate compiles to `wasm32-unknown-unknown`.
   axum can route requests there, but the Worker receives them, not a TCP listener.
 - A [Go API](../stack/go.md#hosting) runs here from its own image too, but not on Workers.
+- A [Python API](../stack/python.md#hosting) also runs here from its own image. We have not tested it on Workers.
 
 ### Start for free
 

@@ -10,7 +10,7 @@ labels: ["enhancement"]
 
 ## Stack
 
-<!-- Frontend (React and TypeScript), backend and tools (Rust or Go), both, or a new one -->
+<!-- Frontend (React and TypeScript), backend, data, and tools (Rust, Go, or Python), both, or a new one -->
 
 ## Category
 
@@ -36,7 +36,7 @@ reason, the exact version, and when to look at it again. Stars and downloads pro
 ## License and Security
 
 <!-- License, open advisories, install scripts, and what it adds to the dependency tree. For a crate:
-does `cargo deny check` pass with the policy of the template? Does it remove a security control? -->
+does `cargo deny check` pass with the policy of the template? For a Python package, what does pip-audit say? Does it remove a security control? -->
 
 ## Ecosystem Compatibility
 
