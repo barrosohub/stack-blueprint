@@ -1,6 +1,6 @@
 ---
 title: "Why Astral for Python Tooling"
-updated: "2026-12-26"
+updated: "2026-12-27"
 tier: 3
 ---
 

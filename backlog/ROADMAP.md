@@ -1,7 +1,7 @@
 ---
 title: "Roadmap"
-version: "4.6.0"
-updated: "2026-12-26"
+version: "4.7.0"
+updated: "2026-12-27"
 tier: 4
 ---
 
@@ -9,13 +9,14 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Next: v4.7.0
+## Current: v4.7.0 (2026-12-27)
 
 - [x] **Animation without a library first, and 3D (`ADR-055`):** [the steps](../stack/styling.md#animation), [when a page needs 3D](../stack/graphics-3d.md), and tested templates for [animation](../templates/animation.md) and [a scene](../templates/three-scene.md)
 - [x] **What we only watch (`ADR-056`):** SurrealDB, FalkorDB, and Semantica in `watching` of [stack.yaml](../stack.yaml), a warning in the checker, and a weekly check of their versions and licenses
 - [x] **A record of what an AI agent did (`ADR-057`):** [the rules](../stack/agent-records.md), and tested templates for [Postgres](../templates/rust-agent-records.md) and [SQLite](../templates/rust-sqlite-agent-records.md)
+- [x] **Python for work that needs its libraries (`ADR-058`):** [when to use it](../stack/python.md#when-to-use-it), profiles, checker support, and tested templates for an [API](../templates/python-api.md) and [Postgres](../templates/python-postgres.md)
 
-## Current: v4.6.0 (2026-12-26)
+## Previous: v4.6.0 (2026-12-26)
 
 - [x] **Manifesto and complete stacks at zero (`ADR-050`):** [seven principles](../MANIFESTO.md) in order, and [four stacks](../guides/cost.md#complete-stacks-at-zero) with their total and their first limit
 - [x] **Your own server as the default host for backends (`ADR-051`):** [Docker Compose and Cloudflare Tunnel](../targets/own-server.md), tested in CI

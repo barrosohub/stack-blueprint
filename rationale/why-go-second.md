@@ -1,6 +1,6 @@
 ---
 title: "Why Go Second for the Backend"
-updated: "2026-12-26"
+updated: "2026-12-27"
 tier: 3
 ---
 

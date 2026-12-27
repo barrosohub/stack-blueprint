@@ -1,7 +1,7 @@
 ---
 title: "Styling & Animation"
-version: "4.4.1"
-updated: "2026-12-26"
+version: "4.7.0"
+updated: "2026-12-27"
 tier: 1
 ---
 

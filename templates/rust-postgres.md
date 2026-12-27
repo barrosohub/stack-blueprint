@@ -1,7 +1,7 @@
 ---
 title: "Template: Rust with Postgres"
-version: "4.6.0"
-updated: "2026-12-26"
+version: "4.7.0"
+updated: "2026-12-27"
 tier: 2
 ---
 

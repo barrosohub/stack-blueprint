@@ -1,7 +1,7 @@
 ---
 title: "Migration Paths"
-version: "4.6.0"
-updated: "2026-12-26"
+version: "4.7.0"
+updated: "2026-12-27"
 tier: 2
 ---
 
@@ -23,7 +23,10 @@ Configurations for 4.0 to 4.6 stay valid, and no project starts to fail.
 4. **Python projects:** a project that had no profile can now select `python-api` for an HTTP API, or `python` for anything
    else in Python. Follow [`agents/python.md`](../agents/python.md). Keep the framework that you have. The checker asks for a
    Python version that still gets security fixes, a lockfile, Ruff, a type checker, pytest, and pip-audit.
-5. **Rust and Go projects:** stay as they are. Python is only for [work that needs its libraries](../stack/python.md#when-to-use-it).
+5. **Rust with Postgres or SQLite:** if you copied one of the templates, copy the check for the character NUL in
+   `create_note` too, from [Postgres](../templates/rust-postgres.md) or [SQLite](../templates/rust-sqlite.md). Without it,
+   a text with that character can give the status 500.
+6. **Rust and Go projects:** stay in their language. Python is only for [work that needs its libraries](../stack/python.md#when-to-use-it).
 
 ## Blueprint 4.5 → 4.6
 
@@ -174,7 +177,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.6.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.7.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 
