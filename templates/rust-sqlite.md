@@ -263,8 +263,11 @@ async fn create_note(
     Json(input): Json<NewNote>,
 ) -> Result<(StatusCode, Json<Note>), ApiError> {
     let text = input.text.trim();
-    if text.is_empty() || text.chars().count() > 500 {
-        return Err(ApiError::Invalid("text must have 1 to 500 characters"));
+    // SQLite counts the characters only up to the first NUL.
+    if text.is_empty() || text.chars().count() > 500 || text.contains('\0') {
+        return Err(ApiError::Invalid(
+            "text must have 1 to 500 characters, without NUL",
+        ));
     }
     // sqlx has no jiff support of its own, so the query names the jiff-sqlx type.
     let row = sqlx::query!(
@@ -602,10 +605,13 @@ async fn reads_back_a_created_note(pool: SqlitePool) {
 }
 
 #[sqlx::test]
-async fn rejects_an_empty_note(pool: SqlitePool) {
-    let (status, body) = send(&api::app(pool), create("  ")).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(body["code"], "invalid");
+async fn rejects_a_text_that_it_cannot_save(pool: SqlitePool) {
+    let app = api::app(pool);
+    for text in ["  ", "\0", "a\0b"] {
+        let (status, body) = send(&app, create(text)).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{text:?}");
+        assert_eq!(body["code"], "invalid");
+    }
 }
 
 #[sqlx::test]
