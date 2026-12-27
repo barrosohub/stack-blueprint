@@ -49,6 +49,7 @@ page for the layer you are changing.
 
 ### Every stack
 
+- [What an Agent Did (optional)](stack/agent-records.md)
 - [Choose a Database (optional)](stack/databases.md)
 - [Email (optional)](stack/email.md)
 - [Managed Services (optional)](stack/managed-services.md)
@@ -110,12 +111,14 @@ page for the layer you are changing.
 
 ### Rust
 
+- [Template: Records of an Agent in Postgres](templates/rust-agent-records.md)
 - [Template: Rust API](templates/rust-api.md)
 - [Template: Background Jobs in Rust](templates/rust-jobs.md)
 - [Template: MCP Server in Rust](templates/rust-mcp.md)
 - [Template: Rust with Postgres](templates/rust-postgres.md)
 - [Template: Vector Search in Rust with Qdrant](templates/rust-qdrant.md)
 - [Template: Rust with SQLite](templates/rust-sqlite.md)
+- [Template: Records of an Agent in SQLite](templates/rust-sqlite-agent-records.md)
 - [Template: Background Jobs in Rust with SQLite](templates/rust-sqlite-jobs.md)
 - [Template: Vector Search in Rust with SQLite](templates/rust-sqlite-vector-search.md)
 - [Template: Vector Search in Rust with Postgres](templates/rust-vector-search.md)

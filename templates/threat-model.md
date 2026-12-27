@@ -1,6 +1,6 @@
 ---
 title: "Template: Threat Model"
-version: "4.4.1"
+version: "4.6.0"
 updated: "2026-12-26"
 tier: 2
 ---
@@ -18,6 +18,8 @@ want. The [security review](../guides/security-review.md) reads it.
   later, so a long time needs the
   [post-quantum key exchange](../stack/security.md#post-quantum-key-exchange) on every connection that
   carries it.
+- When a model can cause an effect, such as a refund or a message, make it a surface. Write which effects it can
+  cause, who allows each one, and [where they are recorded](../stack/agent-records.md).
 - Do not write open defects, secrets, internal hostnames, or customer names in the file.
 - Keep it under 250 lines, and update it in the pull request that changes a surface.
 

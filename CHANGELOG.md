@@ -15,6 +15,7 @@ The checker asks nothing new. It shows a warning, and does not fail, for a proje
 - **[Animation template](templates/animation.md):** one small file for CSS, for `<ViewTransition>`, and for Motion. CI opens them in Chromium, with and without less motion.
 - **[What each library downloads](docs/research/2026-12-animation-and-3d.md),** measured in the same page, with the script.
 - **[What we only watch](docs/adr/0030-watched-technologies.md)** (`ADR-056`): `watching` in `stack.yaml` has SurrealDB, FalkorDB, and Semantica, with what stops each one and what to use instead. Agents do not propose them, and a weekly check follows their versions and licenses.
+- **[What an agent did](stack/agent-records.md)** (`ADR-057`): when a model can cause an effect, the project records what was asked, who allowed it, and what came out, in its own database. Tested templates in Rust for [Postgres](templates/rust-agent-records.md) and [SQLite](templates/rust-sqlite-agent-records.md). It adds no tool and costs $0.
 
 ### Changed
 

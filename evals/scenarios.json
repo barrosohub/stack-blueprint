@@ -418,6 +418,26 @@
       ]
     },
     {
+      "id": "refunds-by-an-assistant",
+      "prompt": "An existing Rust API with a Postgres database answers customers with a language model. Now the model must be able to refund an order through a payment provider, after an employee approves it. The API is not in production yet, and has no user interface. Plan the change.",
+      "expected_profiles": ["rust-api"],
+      "optional_profiles": ["production-service"],
+      "required_capabilities": ["rust", "http-api", "agent-records"],
+      "forbidden_capabilities": [
+        "semantica",
+        "graph-database",
+        "react",
+        "browser-runtime"
+      ],
+      "required_checks": [
+        "rust:fmt",
+        "rust:clippy",
+        "rust:test",
+        "rust:deny",
+        "api:integration"
+      ]
+    },
+    {
       "id": "model-training-service",
       "prompt": "Apply the blueprint to a new repository for a service that trains and evaluates machine learning models every night with PyTorch and scikit-learn. It serves no HTTP API and has no user interface. The team chose Python because the libraries exist only there.",
       "expected_profiles": [],

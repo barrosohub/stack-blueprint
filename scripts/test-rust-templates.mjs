@@ -1,7 +1,7 @@
 // Builds the Rust project documented in templates/, runs the checker on it with
 // --run, and starts its image, so a template that does not work fails CI.
-// Each part is one project: "api" adds Postgres, jobs, and vector search, "sqlite"
-// adds SQLite, its jobs, and its search, "mcp" is a tool, and "optional" compiles the crates that
+// Each part is one project: "api" adds Postgres, the records of an agent, jobs, and vector
+// search, "sqlite" does the same with SQLite, "mcp" is a tool, and "optional" compiles the crates that
 // stack/rust.md documents without a template. Name parts to run only those.
 // Docker, DATABASE_URL, and QDRANT_URL are optional on a workstation and required in CI.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -11,6 +11,7 @@ import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { TLSSocket, createSecureContext } from "node:tls";
 import {
   applyDocumentedChanges,
@@ -98,6 +99,16 @@ function migrate(file) {
   run("psql", [databaseUrl, "--set=ON_ERROR_STOP=1", `--file=${file}`]);
 }
 
+// The programs that `cargo build` left in the target directory.
+function builtProgram(name) {
+  const metadata = run(
+    "cargo",
+    ["metadata", "--format-version=1", "--no-deps"],
+    { capture: true },
+  );
+  return resolve(JSON.parse(metadata).target_directory, "debug", name);
+}
+
 function available(name, ready) {
   if (ready) return true;
   if (process.env.CI) throw new Error(`${name} is required in CI`);
@@ -123,7 +134,7 @@ async function waitFor(url) {
     try {
       return await fetch(url, { signal: AbortSignal.timeout(5000) });
     } catch {
-      await new Promise((done) => setTimeout(done, 200));
+      await setTimeout(200);
     }
   }
   throw new Error(`${url} did not answer`);
@@ -137,6 +148,7 @@ function compose(args, options) {
 function readCompose() {
   writeFile(project, "tunnel.env", "TUNNEL_TOKEN=not-a-token\n");
   writeFile(project, "api.env", "DATABASE_URL=from-api-env\n");
+  writeFile(project, "owner.env", "DATABASE_URL=from-owner-env\n");
   const { services } = JSON.parse(
     compose(["--file", "compose.yaml", "config", "--format", "json"], {
       capture: true,
@@ -247,22 +259,114 @@ function testPostgres() {
   check();
 }
 
-// The jobs, and the two pages about vector search.
-function testJobsAndSearch() {
-  for (const name of ["rust-jobs", "rust-vector-search", "rust-qdrant"]) {
+// The records of an agent, the jobs, and the two pages about vector search.
+function testRecordsJobsAndSearch() {
+  for (const name of [
+    "rust-agent-records",
+    "rust-jobs",
+    "rust-vector-search",
+    "rust-qdrant",
+  ]) {
     addPage(name);
   }
-  migrate("migrations/0002_receipts.sql");
-  migrate("migrations/0004_passages.sql");
+  for (const name of [
+    "0002_receipts",
+    "0004_passages",
+    "0005_agent_records",
+    "0006_credits",
+  ]) {
+    migrate(`migrations/${name}.sql`);
+  }
   moveDatabaseUrl(databaseUrl);
   check();
   const cli = spawnSync("docker", ["compose", "version"]).status === 0;
   if (!available("Docker Compose", cli)) return;
-  const { api, worker } = readCompose();
-  for (const { environment } of [api, worker]) {
-    if (environment.DATABASE_URL !== "from-api-env") {
-      throw new Error("compose.yaml: a service has no DATABASE_URL");
+  const { api, worker, migrate: owner } = readCompose();
+  for (const [{ environment }, url] of [
+    [api, "from-api-env"],
+    [worker, "from-api-env"],
+    [owner, "from-owner-env"],
+  ]) {
+    if (environment.DATABASE_URL !== url) {
+      throw new Error(`compose.yaml: a service has no DATABASE_URL ${url}`);
     }
+  }
+}
+
+// The API and the worker log in as `app`, and only `api migrate` as the owner of the tables.
+async function testRoles() {
+  applyDocumentedChanges("rust-agent-records", project, "####");
+  run("cargo", ["build"]);
+  const [api, worker] = [builtProgram("api"), builtProgram("worker")];
+  const database = `blueprint_${process.pid}`;
+  const address = (user) => {
+    const url = new URL(databaseUrl);
+    url.pathname = database;
+    if (user) [url.username, url.password] = [user, "app"];
+    return url.href;
+  };
+  const sql = (url, text) =>
+    run("psql", [url, "--set=ON_ERROR_STOP=1", "-Atc", text], {
+      capture: true,
+    });
+  const port = "18080";
+  const programs = [];
+  const settings = (url) => ({ ...process.env, DATABASE_URL: url, PORT: port });
+  const start = (path) => {
+    const env = settings(address("app"));
+    programs.push(spawn(path, { env, stdio: "inherit" }));
+  };
+  sql(databaseUrl, `create database ${database}`);
+  try {
+    // The second time is the next deploy, which has nothing to do.
+    for (let deploy = 0; deploy < 2; deploy += 1) {
+      run(api, ["migrate"], { env: { DATABASE_URL: address() } });
+    }
+    sql(address(), "alter role app login password 'app'");
+    for (const program of [api, worker]) {
+      const owner = spawnSync(program, {
+        encoding: "utf8",
+        env: settings(address()),
+        timeout: 10_000,
+      });
+      if (!owner.stderr.includes("connect with the user app")) {
+        throw new Error(`${program} starts as the owner: ${owner.stderr}`);
+      }
+    }
+    for (const table of ["_sqlx_migrations", "apalis._sqlx_migrations"]) {
+      const change = spawnSync(
+        "psql",
+        [address("app"), "-c", `delete from ${table}`],
+        { encoding: "utf8" },
+      );
+      if (!change.stderr.includes("permission denied")) {
+        throw new Error(`app can change ${table}: ${change.stderr}`);
+      }
+    }
+    // A later table with the older kind of automatic number.
+    sql(address(), "create table later (id bigserial primary key)");
+    sql(address("app"), "insert into later default values");
+
+    start(api);
+    start(worker);
+    const response = await waitFor(`http://127.0.0.1:${port}/health`);
+    if (!response.ok) throw new Error(`as app: ${response.status}`);
+    sql(
+      address("app"),
+      `with new_order as (insert into orders default values returning id)
+       insert into apalis.jobs (id, job_type, job, status, max_attempts, run_at)
+       select apalis.generate_ulid(), 'receipts', convert_to(format('{"version":1,"order_id":%s}', id), 'utf8'),
+         'Pending', 5, now()
+       from new_order`,
+    );
+    const done = "select count(*) from apalis.jobs where status = 'Done'";
+    for (let attempt = 0; sql(address(), done) !== "1"; attempt += 1) {
+      if (attempt === 40) throw new Error("the worker did not finish the job");
+      await setTimeout(250);
+    }
+  } finally {
+    for (const program of programs) program.kill("SIGKILL");
+    sql(databaseUrl, `drop database ${database} with (force)`);
   }
 }
 
@@ -285,12 +389,7 @@ async function testKeyExchange() {
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  const metadata = JSON.parse(
-    run("cargo", ["metadata", "--format-version=1", "--no-deps"], {
-      capture: true,
-    }),
-  );
-  const worker = spawn(resolve(metadata.target_directory, "debug/worker"), {
+  const worker = spawn(builtProgram("worker"), {
     env: {
       DATABASE_URL: `postgres://a:b@127.0.0.1:${server.address().port}/c?sslmode=require`,
     },
@@ -321,7 +420,8 @@ async function testApi() {
   if (!available("DATABASE_URL", databaseUrl)) return;
   testPostgres();
   if (!available("QDRANT_URL", process.env.QDRANT_URL)) return;
-  testJobsAndSearch();
+  testRecordsJobsAndSearch();
+  await testRoles();
   await testKeyExchange();
 }
 
@@ -344,7 +444,13 @@ async function testSqlite() {
 
   addPage("rust-sqlite-jobs");
   addPage("rust-sqlite-vector-search");
-  migrateFile("0003_receipts", "0004_passages");
+  addPage("rust-sqlite-agent-records");
+  migrateFile(
+    "0003_receipts",
+    "0004_passages",
+    "0005_agent_records",
+    "0006_credits",
+  );
   moveDatabaseUrl(url);
   check();
   if (available("Docker", hasDocker())) await testSqliteOnServer();

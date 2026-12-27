@@ -73,10 +73,11 @@ export function writeDocumentedFiles(name, directory, { skip = [] } = {}) {
 }
 
 // For a template that changes files of another one. Every "### Change `path`" heading
-// is followed by a diff block, whose parts are separated by "@@" lines.
-export function applyDocumentedChanges(name, directory) {
+// is followed by a diff block, whose parts are separated by "@@" lines. A page can have
+// more changes for another case, under a deeper heading.
+export function applyDocumentedChanges(name, directory, heading = "###") {
   const changes = template(name)
-    .split(/^### Change `/m)
+    .split(new RegExp(`^${heading} Change \``, "m"))
     .slice(1);
   if (changes.length === 0) throw new Error(`templates/${name}.md: no changes`);
   for (const change of changes) {

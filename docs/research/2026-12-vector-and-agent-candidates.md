@@ -10,6 +10,9 @@ tier: 3
 > **Updated by [ADR-044](../adr/0018-choose-a-stack.md):** Rust comes first for a backend, and the Python stack comes before
 > the agents, in 4.7 and 4.8. The text below is the original plan.
 
+> **Updated by [ADR-057](../adr/0031-agent-records.md):** for criterion 5, a framework must let the code of the project act before and after
+> each tool. The project writes [the record](../../stack/agent-records.md), and not the framework.
+
 ## Decision and scope
 
 The blueprint will cover vector search and AI agents, after [queues and messaging](2026-12-messaging-and-queues.md), in **TypeScript and Rust first**.
