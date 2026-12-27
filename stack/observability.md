@@ -139,6 +139,8 @@ will operate.
 
 ## Backend
 
+- **Not a record of what an AI agent did:** a span can be dropped, and sampling keeps only some of them. For an action with
+  an effect, [the database of the project keeps the record](agent-records.md).
 - **Logs:** the [Rust API template](../templates/rust-api.md) writes JSON to standard output with
   `tracing`. On Cloudflare Containers, the dashboard keeps them for
   [seven days](https://developers.cloudflare.com/containers/faq/). On your own server, the log driver

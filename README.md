@@ -125,7 +125,7 @@ Starting from nothing? Use **React** for the interface and **[Rust first](ration
 | Hosting         | [Cloudflare Workers Static Assets](targets/cloudflare-workers-static-assets.md)             | [Vercel, on request](targets/vercel.md) |
 | Desktop and PWA | Optional: [Electron](targets/electron.md), [Tauri](targets/tauri.md), [PWA](targets/pwa.md) |                                         |
 
-Also covered: [login](stack/auth.md), [databases](stack/databases.md), [database access](stack/data-access.md), [translations](stack/i18n.md), [dates](stack/dates.md), [icons](stack/icons.md), [rich text](stack/content.md), [charts, tables, and editors](stack/advanced-capabilities.md), [email](stack/email.md), [background jobs](stack/messaging.md), and [monitoring](stack/observability.md). See [the full frontend stack](stack/STACK.md).
+Also covered: [login](stack/auth.md), [databases](stack/databases.md), [database access](stack/data-access.md), [translations](stack/i18n.md), [dates](stack/dates.md), [icons](stack/icons.md), [rich text](stack/content.md), [charts, tables, and editors](stack/advanced-capabilities.md), [email](stack/email.md), [background jobs](stack/messaging.md), [records of what an AI agent did](stack/agent-records.md), and [monitoring](stack/observability.md). See [the full frontend stack](stack/STACK.md).
 
 ### Backend and tools: Rust
 

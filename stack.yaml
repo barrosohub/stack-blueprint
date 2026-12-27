@@ -753,6 +753,29 @@ rust:
       evaluated: "2026-12-26"
       install: "apalis-sqlite@1 --no-default-features --features json,migrate,tokio"
       note: "Do not call SqliteStorage::setup: it turns synchronous off. It ignores RetryAfterError and tries again at once, so set run_at in the handler, as in templates/rust-sqlite-jobs.md."
+    uuid:
+      role: "Identifiers of decisions, and idempotency keys"
+      status: "optional"
+      min: ">=1.30.0 <2.0.0"
+      current: "1.30.0"
+      evaluated: "2026-12-26"
+      install: "uuid@1 --features v7"
+    sha2:
+      role: "SHA-256 of what somebody approved"
+      status: "optional"
+      min: ">=0.11.0 <0.12.0"
+      current: "0.11.3"
+      evaluated: "2026-12-26"
+      install: "sha2@0.11"
+      pre_1_0: "From the RustCrypto project, and sqlx already brings it; there is no 1.0 equivalent."
+    getrandom:
+      role: "Random bytes from the operating system"
+      status: "optional"
+      min: ">=0.4.0 <0.5.0"
+      current: "0.4.4"
+      evaluated: "2026-12-26"
+      install: "getrandom@0.4"
+      pre_1_0: "The crate that rand and uuid use for the same job; there is no 1.0 equivalent."
     pgvector:
       role: "Vectors in sqlx queries"
       status: "optional"
@@ -1072,7 +1095,7 @@ watching:
       name: "Semantica"
       status: "watching"
       need: "A context graph and a log of the decisions of an AI agent"
-      use_instead: "stack/databases.md#graphs"
+      use_instead: "stack/agent-records.md"
       packages: { pypi: ["semantica"] }
       license: "MIT"
       blockers:

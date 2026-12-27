@@ -252,18 +252,21 @@ function titles(directory, skip = []) {
 const audiences = {
   Rust: [
     "stack/rust.md",
+    "templates/rust-agent-records.md",
     "templates/rust-api.md",
     "templates/rust-jobs.md",
     "templates/rust-mcp.md",
     "templates/rust-postgres.md",
     "templates/rust-qdrant.md",
     "templates/rust-sqlite.md",
+    "templates/rust-sqlite-agent-records.md",
     "templates/rust-sqlite-jobs.md",
     "templates/rust-sqlite-vector-search.md",
     "templates/rust-vector-search.md",
   ],
   Go: ["stack/go.md", "templates/go-api.md", "templates/go-postgres.md"],
   "Every stack": [
+    "stack/agent-records.md",
     "stack/databases.md",
     "stack/email.md",
     "stack/managed-services.md",

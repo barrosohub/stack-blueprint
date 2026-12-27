@@ -13,6 +13,7 @@ The [manifesto](../MANIFESTO.md) decides what comes first.
 
 - [x] **Animation without a library first, and 3D (`ADR-055`):** [the steps](../stack/styling.md#animation), [when a page needs 3D](../stack/graphics-3d.md), and tested templates for [animation](../templates/animation.md) and [a scene](../templates/three-scene.md)
 - [x] **What we only watch (`ADR-056`):** SurrealDB, FalkorDB, and Semantica in `watching` of [stack.yaml](../stack.yaml), a warning in the checker, and a weekly check of their versions and licenses
+- [x] **A record of what an AI agent did (`ADR-057`):** [the rules](../stack/agent-records.md), and tested templates for [Postgres](../templates/rust-agent-records.md) and [SQLite](../templates/rust-sqlite-agent-records.md)
 
 ## Current: v4.6.0 (2026-12-26)
 
