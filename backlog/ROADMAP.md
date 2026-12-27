@@ -9,6 +9,10 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
+## Next: v4.7.0
+
+- [x] **Animation without a library first, and 3D (`ADR-055`):** [the steps](../stack/styling.md#animation), [when a page needs 3D](../stack/graphics-3d.md), and tested templates for [animation](../templates/animation.md) and [a scene](../templates/three-scene.md)
+
 ## Current: v4.6.0 (2026-12-26)
 
 - [x] **Manifesto and complete stacks at zero (`ADR-050`):** [seven principles](../MANIFESTO.md) in order, and [four stacks](../guides/cost.md#complete-stacks-at-zero) with their total and their first limit
@@ -136,12 +140,12 @@ rather than executable application boilerplate.
 - [ ] Tested templates for login, background jobs, and an MCP server in Go, when a real project needs one
 - [ ] A check of licenses for Go modules
 
-### v4.7.0 — Python Stack
+### v4.8.0 — Python Stack
 
 - [x] Foundation (`ADR-038`): uv, Ruff, and ty for [tooling](../rationale/why-astral-python-tooling.md); FastAPI, Litestar, and Django Ninja for [APIs](../rationale/why-fastapi.md)
 - [ ] Profiles, checker support, a guide, and tested templates for Python, before any [Python agent framework](../docs/research/2026-12-vector-and-agent-candidates.md#python-for-later)
 
-### v4.8.0 — AI Agents
+### v4.9.0 — AI Agents
 
 - [ ] One default and at most two alternatives for Python, and guidance for Rust and TypeScript, chosen with the [agent framework criteria](../docs/research/2026-12-vector-and-agent-candidates.md#what-an-agent-framework-must-prove)
 - [ ] A rule for when a project needs a framework and when a model SDK is enough

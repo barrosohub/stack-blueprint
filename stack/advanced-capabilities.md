@@ -36,6 +36,7 @@ Before installation:
 | Data tables           | `@tanstack/react-table`         | Sorting, filtering, selection, pagination, or virtualization is needed      |
 | Business charts       | `recharts`                      | Numeric comparisons or trends materially improve comprehension              |
 | Technical diagrams    | `mermaid`                       | Text-defined flow, sequence, state, ER, or architecture diagrams are needed |
+| 3D scene              | [`three`](graphics-3d.md)       | A product to turn, a model, or a map. A globe or a background needs less    |
 | Code editor           | CodeMirror 6 (`@codemirror/*`)  | Users need to edit code or structured text interactively                    |
 | Terminal UI           | `@xterm/xterm`                  | A product exposes a real terminal session                                   |
 | PTY host              | `node-pty`                      | A trusted desktop/server runtime must back an xterm session                 |

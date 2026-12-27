@@ -9,6 +9,16 @@ tier: 2
 
 > How to migrate from common legacy setups to the Stack Blueprint.
 
+## Blueprint 4.6 → 4.7
+
+Configurations for 4.0 to 4.6 stay valid, and the checker asks nothing new.
+
+1. **Animation:** optional. Keep Motion where you use it. For a new fade, hover, or panel, start with
+   [CSS or `<ViewTransition>`](../stack/styling.md#animation). The second one needs React 19.3.
+2. **Less motion:** if you use `<ViewTransition>`, copy the last rule of
+   [`animations.css`](../templates/animation.md#srcappanimationscss). React does not turn it off by itself. In Motion, add
+   `<MotionConfig reducedMotion="user">`.
+
 ## Blueprint 4.5 → 4.6
 
 Configurations for 4.0 to 4.5 stay valid, and the checker asks nothing new of an existing project. Steps 1 to 3 are for
