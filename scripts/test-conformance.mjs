@@ -545,6 +545,60 @@ try {
     /accepts only an expiring waiver/,
   );
 
+  // A watched technology is only a warning, and a decision silences it.
+  const withSurrealdb = (pkg) => (pkg.dependencies.surrealdb = "2.2.2");
+  const watched = (warnings, status) =>
+    new RegExp(
+      `"status": "pass"[\\s\\S]*"score": 100[\\s\\S]*"warnings": ${warnings},[\\s\\S]*` +
+        `"id": "core\\.watching-surrealdb",\\s*"severity": "warning",\\s*"status": "${status}"` +
+        `[\\s\\S]*"observed": "surrealdb@[^"]*The license of the server forbids[^"]*See stack/databases\\.md`,
+    );
+  check(
+    "watched-package-warns",
+    withConfig({}, withSurrealdb),
+    0,
+    watched(1, "fail"),
+  );
+  check(
+    "watched-package-decided",
+    withConfig(
+      { decisions: [decision("core.watching-surrealdb")] },
+      withSurrealdb,
+    ),
+    0,
+    watched(0, "decided"),
+  );
+  checkRust(
+    "watched-crate-warns",
+    (project) => {
+      const path = resolve(project, "Cargo.toml");
+      const text = readFileSync(path, "utf8");
+      writeFileSync(
+        path,
+        text.replace("[dependencies]\n", '[dependencies]\nsurrealdb = "4"\n'),
+      );
+    },
+    0,
+    watched(1, "fail"),
+  );
+  checkGo(
+    "watched-module-warns",
+    (project) => {
+      const path = resolve(project, "go.mod");
+      const line = "\nrequire github.com/surrealdb/surrealdb.go/v2 v2.0.0\n";
+      writeFileSync(path, `${readFileSync(path, "utf8")}${line}`);
+    },
+    0,
+    /"warnings": 1,[\s\S]*"observed": "github\.com\/surrealdb\/surrealdb\.go@2/,
+  );
+  check(
+    "watched-alias-warns",
+    withConfig({}, (pkg) => (pkg.dependencies.db = "npm:surrealdb")),
+    0,
+    /"warnings": 1,[\s\S]*"id": "core\.watching-surrealdb"/,
+  );
+  check("nothing-watched", () => {}, 0, /^(?![\s\S]*core\.watching)/);
+
   for (const command of ["echo ok", "true", "exit 0", "echo 'no tests yet'"]) {
     check(
       `placeholder-script-${command.replaceAll(/\W+/g, "-")}`,

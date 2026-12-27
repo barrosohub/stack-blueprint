@@ -158,6 +158,10 @@ function rulesFor(stackId, level) {
   );
 }
 
+const watched = Object.values(stack.watching.tools)
+  .map(({ name }) => name)
+  .join(", ");
+
 function guide(stackId) {
   const { title, technologies, bans, details, run } = guides[stackId];
   return `# ${title}
@@ -185,6 +189,7 @@ ${bullets(rulesFor(stackId, "default"))}
 
 ${bullets(contract.prohibited)}
 - Do not add a banned technology: ${bans.map(({ name }) => name).join(", ")}.
+- Only watched today: ${watched}. The reasons, and what to use instead: ${repository}/blob/main/stack.yaml
 
 ## Technologies
 

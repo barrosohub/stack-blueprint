@@ -34,6 +34,7 @@
     "agent_contracts",
     "rust",
     "go",
+    "watching",
     "banned"
   ],
   "properties": {
@@ -870,6 +871,22 @@
         }
       }
     },
+    "watching": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy", "tools"],
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "tools": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/watchedTool"
+          }
+        }
+      }
+    },
     "banned": {
       "type": "array",
       "minItems": 1,
@@ -921,6 +938,109 @@
     "nonEmptyString": {
       "type": "string",
       "minLength": 1
+    },
+    "names": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "watchedTool": {
+      "description": "It has no install command and no version to use, so nobody reads it as a recommendation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "status",
+        "need",
+        "use_instead",
+        "packages",
+        "license",
+        "blockers",
+        "promote_when",
+        "checked",
+        "sources"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "const": "watching"
+        },
+        "need": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "use_instead": {
+          "description": "A page of this repository.",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "packages": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "npm": {
+              "$ref": "#/$defs/names"
+            },
+            "crates": {
+              "$ref": "#/$defs/names"
+            },
+            "go": {
+              "$ref": "#/$defs/names"
+            },
+            "pypi": {
+              "$ref": "#/$defs/names"
+            }
+          }
+        },
+        "license": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "blockers": {
+          "$ref": "#/$defs/names"
+        },
+        "promote_when": {
+          "$ref": "#/$defs/names"
+        },
+        "checked": {
+          "type": "string",
+          "format": "date"
+        },
+        "sources": {
+          "description": "What the weekly check compares. `license_file` is the Git hash of the license in that version.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["registry", "name", "version"],
+            "properties": {
+              "registry": {
+                "enum": ["crates", "github", "pypi"]
+              },
+              "name": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "version": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "license": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "license_file": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "python": {
+                "$ref": "#/$defs/nonEmptyString"
+              }
+            }
+          }
+        }
+      }
     },
     "section": {
       "type": "object",

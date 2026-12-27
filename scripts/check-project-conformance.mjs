@@ -16,6 +16,7 @@ import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
 import { globToRegExp } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
+import { watchedPackages } from "./lib/watching.mjs";
 
 const blueprintRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ajv = new Ajv2020({ allErrors: true, strict: true });
@@ -499,6 +500,9 @@ function requirementSatisfied(requirement, matches) {
     : matches.length === requirement.match_count;
 }
 
+// A Go module has another name in each major version: `jwt-go/v4`.
+const withoutMajor = (module) => module.replace(/\/v\d+$/, "");
+
 function observedMatches(matches) {
   if (matches.length === 0) return null;
   return matches.length === 1 ? matches[0] : matches;
@@ -775,9 +779,8 @@ function inspectProject({
     ...bannedNames("crates").flatMap((name) =>
       (crateVersions.get(name) ?? []).map((version) => `${name}@${version}`),
     ),
-    // A module has another name in each major version: `jwt-go/v4`.
     ...[...moduleVersions]
-      .filter(([name]) => bannedModules.has(name.replace(/\/v\d+$/, "")))
+      .filter(([name]) => bannedModules.has(withoutMajor(name)))
       .flatMap(([name, versions]) =>
         versions.map((version) => `${name}@${version}`),
       ),
@@ -794,6 +797,50 @@ function inspectProject({
     installedBanned.length === 0,
     observedMatches(installedBanned),
   );
+
+  // Only a warning, and only for a project that has one: the choice may be a good one there.
+  const watched = new Map();
+  for (const [registry, versionsOf] of [
+    [
+      "npm",
+      (name) =>
+        installedVersions.has(name) ? [installedVersions.get(name)] : [],
+    ],
+    ["crates", (name) => crateVersions.get(name) ?? []],
+    [
+      "go",
+      (name) =>
+        [...moduleVersions]
+          .filter(([module]) => withoutMajor(module) === name)
+          .flatMap(([, versions]) => versions),
+    ],
+  ]) {
+    for (const { id, tool, name } of watchedPackages(
+      stack.watching,
+      registry,
+    )) {
+      const found = versionsOf(name).map((version) => `${name}@${version}`);
+      if (found.length === 0) continue;
+      watched.set(id, {
+        tool,
+        found: [...(watched.get(id)?.found ?? []), ...found],
+      });
+    }
+  }
+  for (const [id, { tool, found }] of watched) {
+    add(
+      "core",
+      "packages",
+      {
+        id: `core.watching-${id}`,
+        description: `The blueprint does not recommend ${tool.name}. Record a decision to keep it.`,
+        severity: "warning",
+        expected: [tool.use_instead],
+      },
+      false,
+      `${found.join(", ")}. ${tool.blockers.join(" ")} See ${tool.use_instead}`,
+    );
+  }
 
   return findings;
 }

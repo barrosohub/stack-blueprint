@@ -141,6 +141,9 @@ and it never expires:
 Reports count decisions separately, so they stay visible. `core.no-banned-packages`
 does not accept decisions, only expiring waivers. A requirement cannot have both.
 
+A technology that the blueprint [only watches](../docs/adr/0030-watched-technologies.md) gives a warning, such as
+`core.watching-surrealdb`. A decision with that ID keeps it. The checker reads npm, Cargo, and Go. It does not read Python yet.
+
 ## Waivers
 
 Waivers are for debt the project intends to pay, not deletion of requirements. Each waiver must name

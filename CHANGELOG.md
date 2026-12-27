@@ -7,13 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The checker asks nothing new. A project that uses Motion for simple effects still conforms.
+The checker asks nothing new. It shows a warning, and does not fail, for a project that uses SurrealDB or FalkorDB. A project that uses Motion for simple effects still conforms.
 
 ### Added
 
 - **[3D in the browser](stack/graphics-3d.md)** (`ADR-055`): when a page needs it, and a tested [template](templates/three-scene.md) with three.js. It downloads the scene on demand, keeps an image when WebGL does not work, has a button to pause, and draws nothing off the screen.
 - **[Animation template](templates/animation.md):** one small file for CSS, for `<ViewTransition>`, and for Motion. CI opens them in Chromium, with and without less motion.
 - **[What each library downloads](docs/research/2026-12-animation-and-3d.md),** measured in the same page, with the script.
+- **[What we only watch](docs/adr/0030-watched-technologies.md)** (`ADR-056`): `watching` in `stack.yaml` has SurrealDB, FalkorDB, and Semantica, with what stops each one and what to use instead. Agents do not propose them, and a weekly check follows their versions and licenses.
 
 ### Changed
 
