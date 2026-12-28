@@ -101,8 +101,8 @@ the person reads "not available", and the log says `invalid_request_error`. Read
 
 **An error can cost as much as an answer.** The connection can break after the model wrote it. So the highest cost of a call
 is counted first, and it stays when the answer is lost or has no price. With Claude, that is about $0.17 for a short
-conversation: after three or four lost answers, the person waits until the next day. An error that the provider sends, such
-as 429, costs nothing, and neither does a connection that never opened.
+conversation: after three or four lost answers, the person waits until the next day. We count an error that the provider sends,
+such as 429, as free, and also a connection that never opened. A timeout after the provider got the call counts in full.
 
 Give each tool its own limit, as `limit 20` in `list_credits`. You pay again for its result in every later call.
 
@@ -236,7 +236,7 @@ Call these from a [background job](postgres-jobs.md) or a timer.
 | The server gets `SIGTERM`                   | It takes no new question, and the answers in progress end and are saved                                                  |
 | The database stops                          | An error for the answers in progress. The server goes on                                                                 |
 | The database does not answer                | An error after `query_timeout`. If only its last word was late, the step is saved, and the person sees it after a reload |
-| The provider answers 401, 429, or 500       | An error, and no cost                                                                                                    |
+| The provider answers 401, 429, or 500       | An error, and we count no cost, except for a timeout                                                                     |
 | The provider does not accept a conversation | An error each time, for example when it is too long for the model. The text says that the person can start another one   |
 | The connection breaks in the middle         | The page takes the half answer away. The highest cost stays counted                                                      |
 | The answer is refused, cut, or empty        | An error. It is paid, and not saved. A cut call of a tool never runs                                                     |
@@ -382,7 +382,8 @@ const NOT_CONNECTED = [
 /**
  * Says if the provider may have written the answer that was lost, because then it has a price.
  *
- * An error status costs nothing, except the ones of a server on the way that did not wait.
+ * We count an error status as free, except when somebody did not wait for the answer. Claude can send
+ * that timeout with the status 500 too.
  */
 export function mayCost(error: unknown): boolean {
   if (!APICallError.isInstance(error)) return true;
@@ -393,6 +394,7 @@ export function mayCost(error: unknown): boolean {
     return !isRefused && syscall !== "connect";
   }
   return (
+    errorType(error) === "timeout_error" ||
     status < 300 ||
     [408, 502, 504].includes(status) ||
     (status >= 520 && status <= 524)
@@ -405,9 +407,21 @@ function networkError({ cause }: APICallError) {
 }
 
 /** The type is a short code. The message of a provider can repeat the conversation, or the key. */
-const providerError = z.object({
-  error: z.object({ type: z.string().regex(/^\w{1,60}$/) }),
-});
+const typed = z.object({ type: z.string().regex(/^\w{1,60}$/) });
+const providerError = z
+  .object({ error: typed })
+  .transform(({ error }) => error)
+  // When a stream of Claude begins with an error, the SDK keeps only this part.
+  .or(typed);
+
+/** Reads the body, because `data` is empty when the SDK expected another shape. */
+function errorType({ responseBody = "" }: APICallError): string {
+  try {
+    return providerError.safeParse(JSON.parse(responseBody)).data?.type ?? "";
+  } catch {
+    return "";
+  }
+}
 
 /** What `pg` says when the database is slow. These errors have no code. */
 const SLOW_DATABASE = [
@@ -424,12 +438,11 @@ export class AgentError extends Error {}
  */
 export function describe(error: unknown): string {
   if (APICallError.isInstance(error)) {
-    const { data, statusCode: status } = error;
+    const { statusCode: status } = error;
     if (status === undefined) {
       return `no answer from the provider: ${networkError(error).code}`;
     }
-    const type = providerError.safeParse(data).data?.error.type ?? "";
-    return `the provider answered ${String(status)} ${type}`;
+    return `the provider answered ${String(status)} ${errorType(error)}`;
   }
   if (error instanceof AgentError) return error.message;
   if (!(error instanceof Error)) return "unknown error";
@@ -2098,7 +2111,11 @@ function parts(block: Block): [object, object] {
 }
 
 /** An error of the provider, whose message repeats what it got. */
-export function fail(status: number, headers: Record<string, string> = {}) {
+export function fail(
+  status: number,
+  headers: Record<string, string> = {},
+  type = "fake_error",
+) {
   return (call: Call, response: ServerResponse): undefined => {
     response.writeHead(status, {
       "content-type": "application/json",
@@ -2106,7 +2123,7 @@ export function fail(status: number, headers: Record<string, string> = {}) {
       ...headers,
     });
     const message = `fake ${String(status)}: ${JSON.stringify(call)}`;
-    const error = { type: "fake_error", message };
+    const error = { type, message };
     response.end(JSON.stringify({ type: "error", error }));
   };
 }
@@ -2599,7 +2616,8 @@ test.each([
   ["401", fail(401), 1, 0],
   ["429", fail(429), 1, 0],
   ["500", fail(500), 1, 0],
-  ["400", fail(400), 1, 0],
+  // The type of an error is not always a short code.
+  ["400", fail(400, {}, "I am Maria"), 1, 0],
   // A server on the way did not wait for the answer, which can have a price.
   ["504", fail(504), 1, HIGHEST],
   ["a redirect", fail(307, { location: "http://localhost:1/" }), 1, 0],
@@ -2724,6 +2742,28 @@ test("the same identifier continues after an error", async () => {
   expect(await saved(conversation)).toBe(3);
   const next = await ask({ conversation }, () => [text("Here I am.")]);
   expect(next).toMatchObject({ said: "Here I am." });
+});
+
+test.each<[string, Play]>([
+  ["with the status 500", fail(500, {}, "timeout_error")],
+  [
+    "at the start of a stream",
+    (_, response) => {
+      const error = { type: "timeout_error", message: "I am Maria" };
+      const data = JSON.stringify({ type: "error", error });
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.end(`event: error\ndata: ${data}\n\n`);
+      return undefined;
+    },
+  ],
+])("a timeout of the provider %s has a price", async (_, play) => {
+  for (const by of [agent(), chatAgent()]) {
+    const before = await spent();
+    expect((await ask({ by }, play)).error).toBe(NOT_AVAILABLE);
+    expect(await spent()).toBeGreaterThan(before);
+  }
+  expect(output.join()).toContain("the provider answered 500 timeout_error");
+  expect(output.join()).not.toContain("Maria");
 });
 
 test("no other host gets the conversation", async () => {

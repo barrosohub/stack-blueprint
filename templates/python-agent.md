@@ -93,8 +93,8 @@ log says `invalid_request_error`. Read on 2026-12-27.
 
 **An error can cost as much as an answer.** The connection can break after the model wrote it. So the highest cost of a call
 is counted first, and it stays when the answer is lost or has no price. With Claude, that is about $0.17 for a short
-conversation: after three or four lost answers, the person waits until the next day. We count an
-error that the provider sends, such as 429, as free, and also a connection that never opened. A timeout counts in full.
+conversation: after three or four lost answers, the person waits until the next day. We count an error that the provider sends,
+such as 429, as free, and also a connection that never opened. A timeout after the provider got the call counts in full.
 
 Give each tool its own limit, as `limit 20` in `list_credits`. You pay again for its result in every later call.
 
@@ -230,7 +230,7 @@ Call these from a timer. We have no tested template for [jobs in Python](../stac
 | The process dies after somebody allowed     | `unfinished` finds the action                                                                        |
 | The API gets `SIGTERM`                      | It takes no new question. The answers in progress end and are saved, also the one of who left        |
 | The connections to the database break       | 503 for the answers in progress. Those people can ask again after 70 seconds, and the others at once |
-| The provider answers 401, 429, or 500       | 503, and we count no cost                                                                            |
+| The provider answers 401, 429, or 500       | 503, and we count no cost, except for a timeout                                                      |
 | The provider does not accept a conversation | 503 each time, for example when it is too long for the model. The text says to start another one     |
 | The connection to the provider breaks       | 503. The highest cost stays counted                                                                  |
 | The answer is refused, cut, or empty        | 422 or 503. It is paid, and not saved. A cut call of a tool never runs                               |
