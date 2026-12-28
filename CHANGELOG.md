@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Fixed
+
+- **The page about agents says what was not tested in Rust:** no answer of the real Claude, as in TypeScript and Python. It also explains why a project installs an exact version while `stack.yaml` has a range.
+
 ## [4.8.1] — 2026-12-28
 
 Corrects the limit of cost of two agents. Configurations stay valid. If you copied the agent in Rust or TypeScript, follow [Blueprint 4.8.0 → 4.8.1](guides/migration-paths.md#blueprint-480--481).
