@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The license names the author,** Barroso Filho, in place of the name of the project. It is still MIT.
 
+### Fixed
+
+- **The page about agents says what was not tested in Rust:** no answer of the real Claude, as in TypeScript and Python. It also explains why a project installs an exact version while `stack.yaml` has a range.
+
 ## [4.8.2] — 2026-12-28
 
 Corrects the check of the address of Postgres in two templates, and two errors of the checker. Configurations stay valid. If you copied the connection to Postgres in Rust or TypeScript, follow [Blueprint 4.8.1 → 4.8.2](guides/migration-paths.md#blueprint-481--482).
