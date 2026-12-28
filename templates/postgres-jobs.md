@@ -186,6 +186,9 @@ and the data as plain text, even to a server that offers TLS. With your own cert
 The address can have only these two parameters, each one once. `pg` obeys others, and `?host=` sends the password to another
 server. Remove `channel_binding` from the address that Neon shows, because `pg` does not use it.
 
+The variable `NODE_TLS_REJECT_UNAUTHORIZED=0` makes Node accept any certificate, so the check refuses it too. For your own
+certificate authority, use `sslrootcert`.
+
 ```ts
 import { Client } from "pg";
 
@@ -214,8 +217,12 @@ export function checkDatabaseUrl(value: string | undefined): string {
   // `pg` does not read every address as `URL` does, so this asks `pg`. It does not connect.
   const { host, ssl } = new Client({ connectionString: value });
   const trusted = [...LOCAL_HOSTS, ...PRIVATE_HOSTS].includes(host);
-  // Its types say that `ssl` is a boolean, and it is an object. With `verify-full`, no option weakens it. When `pg` does
-  // not understand the name of the parameter, it obeys the variable PGSSLMODE.
+  // With this variable, Node accepts any certificate when `pg` gives no option of its own.
+  if (!trusted && process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+    throw new Error("Remove NODE_TLS_REJECT_UNAUTHORIZED=0");
+  }
+  // Its types say that `ssl` is a boolean, and it is an object. With `verify-full`, `pg` puts no weaker option in it.
+  // When `pg` does not understand the name of the parameter, it obeys the variable PGSSLMODE.
   const tls: unknown = ssl;
   const verified =
     typeof tls === "object" &&
@@ -302,15 +309,27 @@ test.each(["", "?sslmode=prefer", "?sslmode=require", "?sslmode=verify-ca"])(
 
 // Each one shows a safe address to `URL`, and `pg` does something else with it.
 test.each([
-  ["another host", "postgres://user@localhost/app?host=db.example.com"],
-  ["no TLS", `${remote}?sslmode=verify-full&sslmode=disable`],
-  ["any certificate", `${remote}?sslmode=verify-full&sslmode=no-verify`],
+  [
+    "another host",
+    "postgres://user@localhost/app?host=db.example.com",
+    "can have only",
+  ],
+  ["no TLS", `${remote}?sslmode=verify-full&sslmode=disable`, "each one once"],
+  [
+    "any certificate",
+    `${remote}?sslmode=verify-full&sslmode=no-verify`,
+    "each one once",
+  ],
   // With a space in the address, `pg` does not decode the name of the parameter.
-  ["no TLS", "postgres://user:a b@db.example.com/app?ssl%6Dode=verify-full"],
-])("refuses an address that gives %s: %s", (_, url) => {
+  [
+    "no TLS",
+    "postgres://user:a b@db.example.com/app?ssl%6Dode=verify-full",
+    "Add sslmode=verify-full",
+  ],
+])("refuses an address that gives %s: %s", (_, url, message) => {
   const { host, ssl } = new Client({ connectionString: url });
   expect({ host, ssl }).not.toEqual({ host: new URL(url).hostname, ssl: {} });
-  expect(() => checkDatabaseUrl(url)).toThrow("DATABASE_URL");
+  expect(() => checkDatabaseUrl(url)).toThrow(message);
 });
 
 test.each([
@@ -335,6 +354,15 @@ test("refuses an address that leaves the certificate to PGSSLMODE", () => {
     rejectUnauthorized: false,
   });
   expect(() => checkDatabaseUrl(url)).toThrow("sslmode=verify-full");
+  vi.unstubAllEnvs();
+});
+
+test("refuses a remote database when Node accepts any certificate", () => {
+  vi.stubEnv("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+  const url = `${remote}?sslmode=verify-full`;
+  expect(() => checkDatabaseUrl(url)).toThrow("NODE_TLS_REJECT_UNAUTHORIZED");
+  const local = "postgres://user:postgres@localhost/app";
+  expect(checkDatabaseUrl(local)).toBe(local);
   vi.unstubAllEnvs();
 });
 

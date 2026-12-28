@@ -14,10 +14,12 @@ tier: 2
 Configurations stay valid, and no project starts to fail. Do one step when you copied the connection to Postgres in Rust
 or TypeScript. Without it, an address can name a local host and connect to another server, without a certificate.
 
-1. **[Rust](../templates/rust-postgres.md#srcdbrs):** copy `read_options` and `has_hostaddr` of `src/db.rs`.
+1. **[Rust](../templates/rust-postgres.md#srcdbrs):** copy `LOCAL_HOSTS`, `read_options`, and `has_hostaddr` of `src/db.rs`,
+   and add `ConnectOptions` to its `use sqlx::{…}`.
 2. **[TypeScript](../templates/postgres-jobs.md#srcdatabasets):** copy `src/database.ts`. The
    [agent](../templates/typescript-agent.md) uses the same file. The address can now have only `sslmode` and
-   `sslrootcert`, so remove others, such as `channel_binding`, before you deploy.
+   `sslrootcert`, so remove others, such as `channel_binding`, before you deploy. Remove the variable
+   `NODE_TLS_REJECT_UNAUTHORIZED=0` too, because the program does not start with it when the database is on another machine.
 
 Look at the addresses that you use now: `host` or `hostaddr` after the `?`, two times `sslmode`, and the variable
 `PGHOSTADDR` in Rust. If one of them pointed to a server outside your machine, change the password. Change it too when the
