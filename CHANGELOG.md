@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The connection to Postgres in [Rust](templates/rust-postgres.md#srcdbrs) and [TypeScript](templates/postgres-jobs.md#srcdatabasets)** demands `sslmode=verify-full` outside your own computer, but some addresses got around it, and the password went to another server as plain text. In Rust it was `hostaddr` in the address, or the variable `PGHOSTADDR`. In TypeScript it was `host` after the `?`, two times `sslmode`, or an encoded name of the parameter, also with `PGSSLMODE=no-verify`, which accepts any certificate. Both templates now refuse them. The agent and the jobs in TypeScript use the same file. If you copied one of the pages, follow [Blueprint 4.8.1 → 4.8.2](guides/migration-paths.md#blueprint-481--482).
 - **The same check in TypeScript** wrote the whole `DATABASE_URL`, with the password, in the log when the address was not valid. Now the error does not have the address.
 
+### Fixed
+
+- **The checker reads the installed version of an npm package.** It took `react@^19.0.0` as React 19.0.0, and called a project old that had 19.3.1 installed. Now the lockfile of npm, pnpm, Yarn, or Bun decides when the range alone is not enough, as `Cargo.lock` already did for Rust. A project that passed before still passes.
+- **The checker accepts `test` in place of `test:unit`** when the command starts a program for unit tests, such as Vitest or Jest, does not wait for changes, and names no browser tool. With `--run`, it then runs `test`, but not in a project with a decision or a waiver for `frontend.script-unit`.
+
 ## [4.8.1] — 2026-12-28
 
 Corrects the limit of cost of two agents. Configurations stay valid. If you copied the agent in Rust or TypeScript, follow [Blueprint 4.8.0 → 4.8.1](guides/migration-paths.md#blueprint-480--481).

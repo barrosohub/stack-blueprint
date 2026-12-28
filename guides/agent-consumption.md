@@ -60,7 +60,12 @@ The report keeps two things apart:
   `true`) counts as missing.
 - **Executed checks:** with `--run`, the checker also runs the project's own
   `typecheck`, `lint`, `test:unit`, and `build` scripts, and fails if one fails. It
-  never runs `deploy`, `preview`, or browser tests.
+  never runs `deploy` or `preview`.
+
+  Without `test:unit`, it takes `test`, if that command starts Vitest, Jest, Mocha, AVA, Jasmine, tap, uvu, or the
+  test runner of Node.js or Bun. It does not take a `test` that names a browser tool, waits for changes (`--watch`),
+  or starts other test scripts: call the unit tests `test:unit` then. With a decision or a waiver for
+  `frontend.script-unit`, `--run` does not start `test`.
 
   In a Rust project it runs `cargo fmt`, `cargo clippy`, `cargo nextest`, the
   documentation tests, and `cargo deny`, so those tools must be installed.
@@ -80,6 +85,14 @@ Schema before honoring profiles or waivers, supports same-major backward-compati
 semver floors across dependencies, and supports `*`/`**` globs, non-empty regular
 file checks, content sentinels, and exact match counts when presence alone would
 be ambiguous.
+
+For an npm package, a range such as `^19.0.0` can be older than the minimum while the installed version is not. Then
+the version in the lockfile of npm, pnpm, Yarn, or Bun decides, if the range in the lockfile is still the one in
+`package.json`. `latest` and `*` never pass, because the next install can bring any version.
+
+The lockfile proves nothing when there are two, such as one in the project and one in its workspace, or when it has a
+merge conflict. The checker does not read `bun.lockb`, a `package-lock.json` of npm 6, or a `pnpm-lock.yaml` of pnpm 8
+without a workspace. Then only the range counts.
 
 ## Rust Projects
 

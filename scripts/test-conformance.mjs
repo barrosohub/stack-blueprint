@@ -7,6 +7,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
@@ -34,6 +35,7 @@ const { version } = JSON.parse(
 const checker = resolve(root, "scripts/check-project-conformance.mjs");
 const temporaryRoot = mkdtempSync(resolve(tmpdir(), "blueprint-conformance-"));
 const cases = [];
+const folders = new Set();
 
 function run(project, flags, env) {
   return new Promise((done, fail) => {
@@ -58,6 +60,10 @@ function checkFixture(
   expectedText,
   { flags = [], env = {}, project: directory = "." } = {},
 ) {
+  // A name such as `case/apps/web` puts the project inside `case`, and two cases can run at the same time.
+  const [folder] = name.split("/");
+  assert(!folders.has(folder), `two cases use the folder ${folder}`);
+  folders.add(folder);
   cases.push(async () => {
     const project = resolve(temporaryRoot, name);
     cpSync(source, project, { recursive: true });
@@ -708,6 +714,478 @@ try {
     new RegExp(
       `"id": "${id.replaceAll(".", "\\.")}",\\s*"severity": "error",\\s*"status": "${status}"`,
     );
+
+  // Cut from what each tool wrote for a root with React 18 and an app with React 19, where Vite has another name.
+  // `place` is the folder of the app, or nothing when the app has its own lockfile.
+  const lockfiles = {
+    "pnpm-lock.yaml": (place, react) => `---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.29.0
+        version: 12.29.0
+
+---
+lockfileVersion: '9.0'
+
+importers:
+${
+  place &&
+  `
+  .:
+    dependencies:
+      react:
+        specifier: ^18.0.0
+        version: 18.3.1
+`
+}
+  ${place || "."}:
+    dependencies:
+      react:
+        specifier: ^19.0.0
+        version: ${react}
+    devDependencies:
+      bundler:
+        specifier: npm:vite@^8.0.0
+        version: vite@8.4.6(yaml@2.9.1)
+
+packages:
+
+  react@${react}:
+    resolution: {integrity: sha512-x}
+`,
+    "package-lock.json": (place, react) =>
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          ...(place && { "": { dependencies: { react: "^18.0.0" } } }),
+          [place]: {
+            dependencies: { react: "^19.0.0" },
+            devDependencies: { bundler: "npm:vite@^8.0.0" },
+          },
+          ...(place && { "node_modules/react": { version: "18.3.1" } }),
+          [`${place && `${place}/`}node_modules/react`]: { version: react },
+          "node_modules/bundler": { name: "vite", version: "8.4.6" },
+        },
+      }),
+    "yarn.lock": (place, react) => `# yarn lockfile v1
+
+
+"bundler@npm:vite@^8.0.0":
+  version "8.4.6"
+  dependencies:
+    postcss "^8.5.35"
+
+react@^18.0.0:
+  version "18.3.1"
+
+react@^19.0.0, react@^19.0.1:
+  version "${react}"
+`,
+    "yarn.lock (new)": (place, react) => `__metadata:
+  version: 10
+
+"bundler@npm:vite@^8.0.0":
+  version: 8.4.6
+  resolution: "vite@npm:8.4.6"
+
+"react@npm:^18.0.0":
+  version: 18.3.1
+
+"react@npm:^19.0.0, react@npm:^19.0.1":
+  version: ${react}
+  resolution: "react@npm:${react}"
+`,
+    "bun.lock": (place, react) => `{
+  "lockfileVersion": 2,
+  "workspaces": {
+    ${place && '"": { "name": "root", "dependencies": { "react": "^18.0.0", }, },'}
+    "${place}": {
+      "name": "web",
+      "dependencies": {
+        "react": "^19.0.0",
+      },
+      "devDependencies": { "bundler": "npm:vite@^8.0.0", },
+    },
+  },
+  "packages": {
+    "bundler": ["vite@8.4.6", "", {}, "sha512-x"],
+    "react": ["react@${place ? "18.3.1" : react}", "", {}, "sha512-x"],
+    ${place && `"web/react": ["react@${react}", "", {}, "sha512-x"],`}
+  }
+}
+`,
+  };
+  const withRanges =
+    (react = "^19.0.0") =>
+    (project) =>
+      withConfig({}, (pkg) => {
+        pkg.dependencies.react = react;
+        delete pkg.devDependencies.vite;
+        pkg.devDependencies.bundler = "npm:vite@^8.0.0";
+      })(project);
+  const withLockfile = (tool, place, content) => (project) => {
+    const folder = place ? resolve(project, "../..") : project;
+    rmSync(resolve(project, "pnpm-lock.yaml"));
+    if (place) {
+      rmSync(resolve(project, "pnpm-workspace.yaml"));
+      mkdirSync(resolve(folder, ".git"));
+      writeFileSync(
+        resolve(folder, "package.json"),
+        '{ "workspaces": ["apps/*"] }\n',
+      );
+      writeFileSync(
+        resolve(folder, "pnpm-workspace.yaml"),
+        "packages:\n  - apps/*\n",
+      );
+    }
+    writeFileSync(resolve(folder, tool.split(" ")[0]), content);
+  };
+  const reactFails = (observed) =>
+    new RegExp(
+      `"id": "frontend\\.react",\\s*"severity": "error",\\s*"status": "fail"[\\s\\S]*?"observed": "${observed.replaceAll(/[.^]/g, "\\$&")} \\(expected`,
+    );
+  for (const [tool, lockfile] of Object.entries(lockfiles)) {
+    for (const place of ["", "apps/web"]) {
+      const at = `${tool.replaceAll(/\W+/g, "-")}${place && `-workspace/${place}`}`;
+      check(
+        `installed-new-${at}`,
+        all(withRanges(), withLockfile(tool, place, lockfile(place, "19.3.1"))),
+        0,
+        /"status": "pass"/,
+      );
+      check(
+        `installed-old-${at}`,
+        all(withRanges(), withLockfile(tool, place, lockfile(place, "19.1.0"))),
+        1,
+        reactFails("react@^19.0.0, installed 19.1.0"),
+      );
+    }
+    // The range changed after the last install, so the lockfile describes another project.
+    check(
+      `lockfile-out-of-date-${tool.replaceAll(/\W+/g, "-")}`,
+      all(
+        withRanges("^19.1.0"),
+        withLockfile(tool, "", lockfile("", "19.3.1")),
+      ),
+      1,
+      reactFails("react@^19.1.0"),
+    );
+    // `latest` has no limit: the next install can bring any version.
+    check(
+      `installed-latest-${tool.replaceAll(/\W+/g, "-")}`,
+      all(
+        withRanges("latest"),
+        withLockfile(
+          tool,
+          "",
+          lockfile("", "19.3.1").replaceAll("^19.0.0", "latest"),
+        ),
+      ),
+      1,
+      reactFails("react@latest"),
+    );
+    check(
+      `broken-lockfile-${tool.replaceAll(/\W+/g, "-")}`,
+      all(withRanges(), withLockfile(tool, "", "importers:\n  [{\n")),
+      1,
+      reactFails("react@^19.0.0"),
+    );
+  }
+  // A tag with a number is not a range, and `*` in a range has no limit.
+  for (const [name, specifier] of [
+    ["tag", "19-x-y"],
+    ["old-tag", "next-19"],
+    ["no-limit", "^19.0.0 || *"],
+    ["range-or-tag", "^19.0.0 || latest"],
+  ]) {
+    check(
+      `installed-with-${name}`,
+      all(
+        withRanges(specifier),
+        withLockfile(
+          "package-lock.json",
+          "",
+          lockfiles["package-lock.json"]("", "19.3.1").replaceAll(
+            "^19.0.0",
+            specifier,
+          ),
+        ),
+      ),
+      1,
+      finding("frontend.react", "fail"),
+    );
+  }
+  // The profile asks for another lockfile, but this one still says what is installed.
+  check(
+    "installed-new-shrinkwrap",
+    all(
+      withRanges(),
+      withLockfile(
+        "npm-shrinkwrap.json",
+        "",
+        lockfiles["package-lock.json"]("", "19.3.1"),
+      ),
+    ),
+    1,
+    finding("frontend.react", "pass"),
+  );
+  // Yarn starts a line with `?` when the ranges have more than 1,024 characters.
+  const manyRanges = Array.from(
+    { length: 70 },
+    (_, i) => `react@npm:^19.0.${i}`,
+  );
+  check(
+    "installed-new-yarn-long-line",
+    all(
+      withRanges(),
+      withLockfile(
+        "yarn.lock (new)",
+        "",
+        lockfiles["yarn.lock (new)"]("", "19.3.1").replace(
+          /^"react@npm:\^19.*$/m,
+          `? "${manyRanges.join(", ")}"\n:`,
+        ),
+      ),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  // The part of another project is not read, and pnpm puts some names in quotes.
+  check(
+    "installed-new-pnpm-only-this-project/apps/web",
+    all(
+      withRanges(),
+      withLockfile(
+        "pnpm-lock.yaml",
+        "apps/web",
+        lockfiles["pnpm-lock.yaml"]("apps/web", "19.3.1")
+          .replace("  apps/web:", "  'apps/web':")
+          .replace("\npackages:", "\n  apps/other:\n    [{\n\npackages:"),
+      ),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  check(
+    "installed-version-of-another-type",
+    all(
+      withRanges(),
+      withLockfile(
+        "package-lock.json",
+        "",
+        lockfiles["package-lock.json"]("", ["19.3.1"]),
+      ),
+    ),
+    1,
+    reactFails("react@^19.0.0"),
+  );
+  for (const tool of ["pnpm-lock.yaml", "yarn.lock"]) {
+    check(
+      `broken-lockfile-conflict-${tool.replaceAll(/\W+/g, "-")}`,
+      all(
+        withRanges(),
+        withLockfile(
+          tool,
+          "",
+          `${lockfiles[tool]("", "19.3.1")}\n<<<<<<< HEAD\n=======\n>>>>>>> other\n`,
+        ),
+      ),
+      1,
+      reactFails("react@^19.0.0"),
+    );
+  }
+  for (const [other, content] of [
+    ["bun.lock", lockfiles["bun.lock"]("", "19.1.0")],
+    ["bun.lockb", "binary"],
+    ["npm-shrinkwrap.json", lockfiles["package-lock.json"]("", "19.1.0")],
+  ]) {
+    check(
+      `two-lockfiles-${other.replaceAll(/\W+/g, "-")}`,
+      all(
+        withRanges(),
+        withLockfile(
+          "package-lock.json",
+          "",
+          lockfiles["package-lock.json"]("", "19.3.1"),
+        ),
+        write(other, content),
+      ),
+      1,
+      reactFails("react@^19.0.0"),
+    );
+  }
+  // npm ignores a lockfile that is left in a member of a workspace.
+  check(
+    "two-lockfiles-in-a-workspace/apps/web",
+    all(
+      withRanges(),
+      withLockfile(
+        "package-lock.json",
+        "apps/web",
+        lockfiles["package-lock.json"]("apps/web", "19.1.0"),
+      ),
+      write("package-lock.json", lockfiles["package-lock.json"]("", "19.3.1")),
+    ),
+    1,
+    reactFails("react@^19.0.0"),
+  );
+  // On Windows, only an administrator can make a link.
+  if (process.platform !== "win32") {
+    check(
+      "lockfile-out-of-the-project",
+      all(
+        withRanges(),
+        withLockfile(
+          "package-lock.json",
+          "",
+          lockfiles["package-lock.json"]("", "19.3.1"),
+        ),
+        (project) => {
+          const path = resolve(project, "package-lock.json");
+          renameSync(path, resolve(temporaryRoot, "elsewhere.json"));
+          symlinkSync(resolve(temporaryRoot, "elsewhere.json"), path);
+        },
+      ),
+      1,
+      reactFails("react@^19.0.0"),
+    );
+  }
+  check(
+    "lockfile-out-of-size",
+    all(
+      withRanges(),
+      withLockfile(
+        "package-lock.json",
+        "",
+        lockfiles["package-lock.json"]("", "19.3.1") + " ".repeat(50_000_000),
+      ),
+    ),
+    1,
+    reactFails("react@^19.0.0"),
+  );
+  // Many projects name their unit tests `test`.
+  const unitTests = (scripts) =>
+    withConfig({}, (pkg) => {
+      delete pkg.scripts["test:unit"];
+      Object.assign(pkg.scripts, scripts);
+    });
+  check(
+    "script-test-pass",
+    unitTests({ test: "vitest run" }),
+    0,
+    /"observed": "test: vitest run"/,
+  );
+  for (const [name, command] of [
+    ["missing", undefined],
+    ["empty", "echo ok"],
+    ["npm-init", 'echo "Error: no test specified" && exit 1'],
+    ["playwright", "playwright test"],
+    ["also-browser", "vitest run && playwright test"],
+    ["browser-mode", "vitest run --browser"],
+    ["other-script", "npm run test:all"],
+    ["also-other-script", "vitest run && npm run test:all"],
+    ["unknown-program", "node scripts/test.js"],
+    ["printed", "echo vitest"],
+    ["watch", "jest --watch"],
+    ["watch-command", "vitest watch"],
+    ["watch-short", "mocha -w"],
+  ]) {
+    check(
+      `script-test-${name}-fail`,
+      unitTests({ test: command }),
+      1,
+      finding("frontend.script-unit", "fail"),
+    );
+  }
+  check(
+    "script-test-browser-before-fail",
+    unitTests({ test: "vitest run", pretest: "playwright install" }),
+    1,
+    finding("frontend.script-unit", "fail"),
+  );
+  check(
+    "script-test-says-why",
+    unitTests({ test: "playwright test" }),
+    1,
+    /"observed": "test: playwright test \(does not show/,
+  );
+  for (const [name, command] of [
+    ["workers", "jest -w 4"],
+    ["no-watch", "vitest --watch=false"],
+    ["without-e2e", "vitest run --exclude e2e/**"],
+    ["after-types", "tsc --noEmit && npx --yes vitest run"],
+    ["variable", "NODE_ENV=test node --import tsx --test"],
+    ["path", "node --no-warnings node_modules/jest/bin/jest.js"],
+    ["bun", "bun test"],
+  ]) {
+    check(
+      `script-test-${name}-pass`,
+      unitTests({ test: command }),
+      0,
+      finding("frontend.script-unit", "pass"),
+    );
+  }
+  const npmScripts = (scripts) => (project) => {
+    useNpm(passingScripts)(project);
+    withConfig({}, (pkg) => {
+      delete pkg.scripts["test:unit"];
+      Object.assign(pkg.scripts, scripts);
+    })(project);
+  };
+  const nodeTest = "node --test unit.mjs";
+  check(
+    "run-test-pass",
+    all(npmScripts({ test: nodeTest }), write("unit.mjs", "")),
+    0,
+    /"checks_passed": 4,\s*"checks_failed": 0[\s\S]*"script": "test",/,
+    ["--run"],
+  );
+  check(
+    "run-test-fail",
+    all(npmScripts({ test: nodeTest }), write("unit.mjs", "throw 1;")),
+    1,
+    /"checks_passed": 3,\s*"checks_failed": 1[\s\S]*"script": "test",/,
+    ["--run"],
+  );
+  check(
+    "run-never-starts-a-browser",
+    npmScripts({ test: 'node -e "process.exit(9)" playwright' }),
+    1,
+    /"checks_passed": 3,\s*"checks_failed": 0/,
+    ["--run"],
+  );
+  // A project that has no unit tests, and said so, passed before `test` was accepted.
+  for (const [kind, exception] of [
+    ["decisions", decision],
+    ["waivers", waiver],
+  ]) {
+    check(
+      `run-never-starts-with-${kind}`,
+      all(
+        npmScripts({ test: nodeTest }),
+        write("unit.mjs", "throw 1;"),
+        withConfig({ [kind]: [exception("frontend.script-unit")] }),
+      ),
+      0,
+      /"checks_passed": 3,\s*"checks_failed": 0/,
+      ["--run"],
+    );
+  }
+  check(
+    "run-unit-before-test",
+    all(
+      npmScripts({ "test:unit": succeeds, test: nodeTest }),
+      write("unit.mjs", "throw 1;"),
+    ),
+    0,
+    /"checks_passed": 4,\s*"checks_failed": 0[\s\S]*"script": "test:unit",/,
+    ["--run"],
+  );
 
   checkRust("compliant", () => {}, 0, /"status": "pass"/);
 

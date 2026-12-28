@@ -16,6 +16,8 @@ import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
 import { globToRegExp } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
+import { installedVersionReader } from "./lib/package-lock.mjs";
+import { runsUnitTests } from "./lib/unit-tests.mjs";
 import { declaresUvWorkspace, readPythonProject } from "./lib/python.mjs";
 import { pythonCommands } from "./lib/python-commands.mjs";
 import { watchedPackages } from "./lib/watching.mjs";
@@ -155,6 +157,13 @@ function isPlaceholderScript(command) {
   return /^\s*(?:(?:echo|printf)\b[^&|;]*|true|:|exit(?:\s+0)?)?\s*$/.test(
     command,
   );
+}
+
+// Many projects run their unit tests with `test`. The name in the requirement wins when both exist. A requirement with a
+// decision or a waiver keeps its own name, so that `--run` does not start what the project left out.
+function scriptNameFor({ id, name, alternatives = [] }, scripts, excepted) {
+  if (scripts[name] || excepted.has(id)) return name;
+  return alternatives.find((other) => runsUnitTests(other, scripts)) ?? name;
 }
 
 const packageManagerByLockfile = {
@@ -323,7 +332,7 @@ function runChecks(
   roots,
   profiles,
   scripts,
-  { cargoProject, goProject, pythonProject },
+  { cargoProject, goProject, pythonProject, excepted },
 ) {
   const [projectRoot] = roots;
   const lockfile = Object.keys(packageManagerByLockfile).find((name) =>
@@ -331,7 +340,9 @@ function runChecks(
   );
   const manager = packageManagerByLockfile[lockfile] ?? "pnpm";
   const names = profiles.flatMap(({ requirements }) =>
-    requirements.scripts.filter(({ run }) => run).map(({ name }) => name),
+    requirements.scripts
+      .filter(({ run }) => run)
+      .map((requirement) => scriptNameFor(requirement, scripts, excepted)),
   );
   const commands =
     cargoProject || goProject || pythonProject
@@ -484,6 +495,18 @@ function isIndirectSpecifier(specifier) {
   return /^[a-z][a-z0-9+.-]*:|\//i.test(specifier.trim());
 }
 
+// `^19.0.0 || ^20.0.0`, and not a tag that has a number, such as `next-19`, or a range with `*`, which has no limit.
+function isVersionRange(specifier) {
+  return specifier
+    .trim()
+    .split(/\s*\|\|\s*|\s+/)
+    .every((part) =>
+      /^(?:[\^~]|[<>]=?|=)?v?(?:\d+(?:\.(?:\d+|[xX*])){0,2}|\d+\.\d+\.\d+[-+][\w.+-]+)$|^(?:-|[\^~]|[<>]=?|=)$/.test(
+        part,
+      ),
+    );
+}
+
 function specifierSatisfiesRange(specifier, range) {
   const parsed = parseSemver(specifier);
   // Dist-tags and wildcards (`latest`, `next`, `*`) are unbounded: never compatible.
@@ -606,11 +629,14 @@ function inspectProject({
   profiles,
   waivers,
   decisions,
+  excepted,
 }) {
   const [projectRoot, ...workspaceRoots] = roots;
   // Keyed by the package that is really installed, so `npm:` aliases count as
   // their target instead of the local name.
   const installedVersions = new Map();
+  const declarations = new Map();
+  const readInstalledVersion = installedVersionReader(roots);
   for (const section of [
     packageJson?.peerDependencies,
     packageJson?.devDependencies,
@@ -620,8 +646,9 @@ function inspectProject({
     for (const [name, version] of Object.entries(section)) {
       if (typeof version === "string") {
         const alias = version.match(/^npm:(@?[^@]+)(?:@(.*))?$/);
-        if (alias) installedVersions.set(alias[1], alias[2] ?? "");
-        else installedVersions.set(name, version);
+        const target = alias ? alias[1] : name;
+        installedVersions.set(target, alias ? (alias[2] ?? "") : version);
+        declarations.set(target, { name, specifier: version });
       }
     }
   }
@@ -756,9 +783,24 @@ function inspectProject({
         const rejected = versionsOf(name).filter(
           (version) => !specifierSatisfiesRange(version, range),
         );
-        if (rejected.length === 0) valid.push(name);
+        // `^19.0.0` allows an old version, but the lockfile can already have a new one. `latest` has no limit, so
+        // the next install could bring anything.
+        const declared = isCrate ? null : declarations.get(name);
+        const installed =
+          declared && rejected.some(isVersionRange)
+            ? readInstalledVersion(declared.name, declared.specifier)
+            : null;
+        if (
+          rejected.length === 0 ||
+          (installed && specifierSatisfiesRange(installed, range))
+        ) {
+          valid.push(name);
+          continue;
+        }
         for (const version of rejected) {
-          outdated.push(`${name}@${version} (expected ${range})`);
+          outdated.push(
+            `${name}@${version}${installed ? `, installed ${installed}` : ""} (expected ${range})`,
+          );
         }
       }
 
@@ -782,13 +824,22 @@ function inspectProject({
     for (const requirement of profile.requirements.scripts) {
       // `--run` starts these with the package manager, so a recipe is not enough.
       const source = requirement.run && packageJson ? packageScripts : scripts;
-      const command = source[requirement.name];
+      const name = scriptNameFor(requirement, source, excepted);
+      const command = source[name];
+      const refused = requirement.alternatives?.find((other) => source[other]);
       add(
         profile.id,
         "scripts",
-        requirement,
+        {
+          ...requirement,
+          expected: [requirement.name, ...(requirement.alternatives ?? [])],
+        },
         Boolean(command) && !isPlaceholderScript(command),
-        command ? `${requirement.name}: ${command}` : null,
+        command
+          ? `${name}: ${command}`
+          : refused && !excepted.has(requirement.id)
+            ? `${refused}: ${source[refused]} (does not show that it runs only unit tests, and ends)`
+            : null,
       );
     }
     for (const requirement of profile.requirements.commands ?? []) {
@@ -1080,6 +1131,12 @@ try {
       uvRoot,
     ]),
   ].filter(Boolean);
+  const today = new Date().toISOString().slice(0, 10);
+  const excepted = new Set(
+    [...decisions, ...waivers.filter(({ expires }) => expires >= today)].map(
+      ({ id }) => id,
+    ),
+  );
   const findings = inspectProject({
     roots,
     repositoryRoot: repositoryRootOf(projectRoot),
@@ -1091,12 +1148,14 @@ try {
     profiles,
     waivers,
     decisions,
+    excepted,
   });
   const checks = options.run
     ? runChecks(roots, profiles, packageJson?.scripts ?? {}, {
         cargoProject,
         goProject,
         pythonProject,
+        excepted,
       })
     : null;
   const report = reportFor(
