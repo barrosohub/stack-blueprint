@@ -35,6 +35,7 @@ const { version } = JSON.parse(
 const checker = resolve(root, "scripts/check-project-conformance.mjs");
 const temporaryRoot = mkdtempSync(resolve(tmpdir(), "blueprint-conformance-"));
 const cases = [];
+const folders = new Set();
 
 function run(project, flags, env) {
   return new Promise((done, fail) => {
@@ -59,6 +60,10 @@ function checkFixture(
   expectedText,
   { flags = [], env = {}, project: directory = "." } = {},
 ) {
+  // A name such as `case/apps/web` puts the project inside `case`, and two cases can run at the same time.
+  const [folder] = name.split("/");
+  assert(!folders.has(folder), `two cases use the folder ${folder}`);
+  folders.add(folder);
   cases.push(async () => {
     const project = resolve(temporaryRoot, name);
     cpSync(source, project, { recursive: true });
@@ -846,7 +851,7 @@ react@^19.0.0, react@^19.0.1:
     );
   for (const [tool, lockfile] of Object.entries(lockfiles)) {
     for (const place of ["", "apps/web"]) {
-      const at = `${tool.replaceAll(/\W+/g, "-")}${place && `/${place}`}`;
+      const at = `${tool.replaceAll(/\W+/g, "-")}${place && `-workspace/${place}`}`;
       check(
         `installed-new-${at}`,
         all(withRanges(), withLockfile(tool, place, lockfile(place, "19.3.1"))),
