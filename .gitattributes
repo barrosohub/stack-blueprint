@@ -1,0 +1,3 @@
+# The same bytes on every system. Without this, Git on Windows writes CRLF: the hook in .githooks does not
+# start, and the generated files look changed.
+* text=auto eol=lf

@@ -14,6 +14,7 @@ import { resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { TLSSocket, createSecureContext } from "node:tls";
 import { testAgentChat } from "./agent-chat.mjs";
+import { available } from "./backend-project.mjs";
 import {
   applyDocumentedChanges,
   root,
@@ -108,13 +109,6 @@ function builtProgram(name) {
     { capture: true },
   );
   return resolve(JSON.parse(metadata).target_directory, "debug", name);
-}
-
-function available(name, ready) {
-  if (ready) return true;
-  if (process.env.CI) throw new Error(`${name} is required in CI`);
-  console.log(`Skipped: ${name} is not available.`);
-  return false;
 }
 
 function hasDocker() {

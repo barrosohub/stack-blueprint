@@ -19,6 +19,8 @@ function run(command, args) {
     const child = spawn(command, args, {
       cwd: project,
       env: { ...process.env, CI: "true" },
+      // On Windows, pnpm is a command file, which needs a shell.
+      shell: process.platform === "win32",
     });
     let output = "";
     child.stdout.on("data", (data) => (output += data));

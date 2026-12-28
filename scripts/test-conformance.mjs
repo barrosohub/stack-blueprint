@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { delimiter, dirname, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -1285,21 +1285,33 @@ try {
     /"status": "pass"/,
   );
 
-  // A stand-in for cargo, because these cases test the checker, not the crates.
-  const fakeCargo = (failing) => (project) => {
-    mkdirSync(resolve(project, "bin"));
-    writeFileSync(
-      resolve(project, "bin/cargo"),
-      `#!/bin/sh\n[ "$1" = "${failing}" ] && exit 3\nexit 0\n`,
-      { mode: 0o755 },
-    );
+  // A stand-in for a program, because these cases test the checker, not the project. It writes what it was
+  // asked to run, and where. It fails when the argument at `position` is `failing`.
+  const fakeProgram = (name, failing, position = 1) => {
+    const onWindows = process.platform === "win32";
+    const script = onWindows
+      ? [
+          "@echo off",
+          `for %%I in (.) do echo ran ${name} %* in %%~nxI`,
+          `if "%${position}"=="${failing}" exit 3`,
+          "exit 0\r\n",
+        ].join("\r\n")
+      : `#!/bin/sh\necho "ran ${name} $* in \${PWD##*/}"\n[ "$${position}" = "${failing}" ] && exit 3\nexit 0\n`;
+    return (project) => {
+      mkdirSync(resolve(project, "bin"), { recursive: true });
+      const path = resolve(project, "bin", onWindows ? `${name}.cmd` : name);
+      writeFileSync(path, script, { mode: 0o755 });
+    };
   };
-  const withFakeCargo = (name) => ({
+  const withFakePrograms = (project) => ({
     flags: ["--run"],
     env: {
-      PATH: `${resolve(temporaryRoot, `rust-${name}`, "bin")}:${process.env.PATH}`,
+      PATH: `${resolve(temporaryRoot, project, "bin")}${delimiter}${process.env.PATH}`,
     },
   });
+
+  const fakeCargo = (failing) => fakeProgram("cargo", failing);
+  const withFakeCargo = (name) => withFakePrograms(`rust-${name}`);
   checkRust(
     "run-pass",
     fakeCargo(),
@@ -1314,28 +1326,18 @@ try {
     /"script": "rust:deny",\s*"command": "cargo deny check",\s*"status": "fail",\s*"exit_code": 3/,
     withFakeCargo("run-fail"),
   );
-  checkRust("run-without-cargo", () => {}, 1, /Could not start cargo/, {
-    flags: ["--run"],
-    env: { PATH: temporaryRoot },
-  });
+  checkRust(
+    "run-without-cargo",
+    () => {},
+    1,
+    // The second text is from the shell of Windows.
+    /Could not start cargo|'cargo' is not recognized/,
+    { flags: ["--run"], env: { PATH: temporaryRoot } },
+  );
 
-  // Stand-ins for go and golangci-lint. They write what they were asked to run, and where.
-  const fakeGo = (failing) => (project) => {
-    mkdirSync(resolve(project, "bin"));
-    for (const name of ["go", "golangci-lint"]) {
-      writeFileSync(
-        resolve(project, "bin", name),
-        `#!/bin/sh\necho "ran ${name} $* in \${PWD##*/}"\n[ "$1" = "${failing}" ] && exit 3\nexit 0\n`,
-        { mode: 0o755 },
-      );
-    }
-  };
-  const withFakeGo = (name) => ({
-    flags: ["--run"],
-    env: {
-      PATH: `${resolve(temporaryRoot, `go-${name}`, "bin")}:${process.env.PATH}`,
-    },
-  });
+  const fakeGo = (failing) =>
+    all(fakeProgram("go", failing), fakeProgram("golangci-lint", failing));
+  const withFakeGo = (name) => withFakePrograms(`go-${name}`);
   checkGo(
     "run-pass",
     fakeGo(),
@@ -1361,15 +1363,18 @@ try {
   checkGo(
     "run-workspace",
     all(
-      write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t./worker\n\t./tools\n)\n"),
-      write("worker/go.mod", "module example.com/worker\n\ngo 1.27.5\n"),
-      write("worker/main.go", "package main\n\nfunc main() {}\n"),
+      write(
+        "go.work",
+        "go 1.27.5\n\nuse (\n\t.\n\t./cmd/worker\n\t./tools\n)\n",
+      ),
+      write("cmd/worker/go.mod", "module example.com/worker\n\ngo 1.27.5\n"),
+      write("cmd/worker/main.go", "package main\n\nfunc main() {}\n"),
       // This module only lists tools, and has no code to check.
       write("tools/go.mod", "module example.com/tools\n\ngo 1.27.5\n"),
       fakeGo(),
     ),
     0,
-    /ran go test -race \.\/\.\.\. in worker[^]*"checks_passed": 6/,
+    /ran go test -race \.\/\.\.\. in worker[^]*"checks_passed": 6[^]*\(in cmd\/worker\)/,
     withFakeGo("run-workspace"),
   );
 
@@ -1835,20 +1840,9 @@ try {
     /"status": "pass"/,
   );
 
-  const fakeUv = (failing) => (project) => {
-    mkdirSync(resolve(project, "bin"));
-    writeFileSync(
-      resolve(project, "bin/uv"),
-      `#!/bin/sh\n[ "$3" = "${failing}" ] && exit 3\nexit 0\n`,
-      { mode: 0o755 },
-    );
-  };
-  const withFakeUv = (name) => ({
-    flags: ["--run"],
-    env: {
-      PATH: `${resolve(temporaryRoot, `python-${name}`, "bin")}:${process.env.PATH}`,
-    },
-  });
+  // `uv run --locked ty check`
+  const fakeUv = (failing) => fakeProgram("uv", failing, 3);
+  const withFakeUv = (name) => withFakePrograms(`python-${name}`);
   checkPython(
     "run-pass",
     fakeUv(),

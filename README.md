@@ -40,7 +40,7 @@ Ask a coding agent to start a project and it picks libraries from memory: some o
 - **Light on cost.** The whole stack [starts at $0](guides/cost.md#complete-stacks-at-zero), and each next step shows its price. [The manifesto](MANIFESTO.md) says what comes first: safe, then free, then light.
 - **Flexible.** Your project's own instructions come first. You can record a permanent decision or a temporary exception.
 
-It is not a boilerplate: there is no app to clone. It works in new projects and in ones you already have.
+It is not a boilerplate: there is no app to clone. It works in new projects and in ones you already have, on Linux, macOS, and Windows.
 
 ## Quick start
 

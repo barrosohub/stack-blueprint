@@ -1,20 +1,13 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  relative,
-  resolve,
-  sep,
-} from "node:path";
+import { basename, dirname, isAbsolute, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
-import { globToRegExp } from "./lib/glob.mjs";
+import { globToRegExp, pathIn } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
 import { declaresUvWorkspace, readPythonProject } from "./lib/python.mjs";
 import { pythonCommands } from "./lib/python-commands.mjs";
@@ -314,7 +307,7 @@ function goCommands(command, goProject, projectRoot) {
         ? command
         : command.replace("go tool govulncheck", `go run ${install}`),
       cwd: directory,
-      place: relative(projectRoot, directory),
+      place: pathIn(projectRoot, directory),
     }),
   );
 }
@@ -378,7 +371,7 @@ function walkProjectFiles(projectRoot) {
       if (entry.isDirectory()) {
         walk(absolutePath);
       } else if (entry.isFile()) {
-        files.push(relative(projectRoot, absolutePath).replace(/\\/g, "/"));
+        files.push(pathIn(projectRoot, absolutePath));
       }
     }
   }

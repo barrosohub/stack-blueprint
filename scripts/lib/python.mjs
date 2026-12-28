@@ -1,8 +1,8 @@
 // Reads Python projects without running Python, so a check needs only Node.js.
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { readToml } from "./cargo.mjs";
-import { globToRegExp } from "./glob.mjs";
+import { globToRegExp, pathIn } from "./glob.mjs";
 
 const lockfiles = ["uv.lock", "pylock.toml", "poetry.lock", "pdm.lock"];
 
@@ -129,7 +129,7 @@ export function readPythonProject(projectRoot, workspaceRoot, projectFiles) {
       name:
         manifest.project?.name ??
         manifest.tool?.poetry?.name ??
-        (relative(projectRoot, directory) || "pyproject.toml"),
+        (pathIn(projectRoot, directory) || "pyproject.toml"),
       // The root of a workspace can have no project of its own.
       isProject: Boolean(manifest.project ?? manifest.tool?.poetry),
       pythonVersion: pythonVersion(manifest, places),

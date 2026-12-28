@@ -28,6 +28,24 @@ tier: 2
 - `pnpm` ≥12.10 as the default package manager
 - Bun is optional and runtime-only; Node.js remains the default runtime
 
+### Linux, macOS, and Windows
+
+CI builds the project of each language on the three systems. Containers and Postgres run there only on Linux.
+
+| System  | What you need besides the tools of the page                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux   | For Rust and Go, a C compiler, such as `gcc`                                                                                                            |
+| macOS   | For Rust and Go, the Xcode Command Line Tools: `xcode-select --install`                                                                                 |
+| Windows | [Git for Windows](https://gitforwindows.org). Run the commands of these pages in its terminal, Git Bash, and `just` uses its `sh`                       |
+|         | For Rust, the [Visual Studio Build Tools](https://rust-lang.github.io/rustup/installation/windows-msvc.html) with C++, which `rustup` offers to install |
+|         | For Go, [MinGW-w64](https://go.dev/doc/articles/race_detector#Requirements) 8 or later, because the race detector needs a C compiler                    |
+
+On Windows you can also work in [WSL](https://learn.microsoft.com/windows/wsl/install), which is Linux. A container is
+always Linux, so what you deploy does not change with your system.
+
+In a repository of a team, add a `.gitattributes` with `* text=auto eol=lf`. Without it, Git on Windows can write other
+line endings, and a script for Linux stops working.
+
 ## Step 1: Scaffold with Vite (mandatory)
 
 Vite is the mandatory, top-priority build foundation (Vite-First Build Policy).

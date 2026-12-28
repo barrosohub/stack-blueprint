@@ -645,9 +645,8 @@ The API no longer applies the migrations when it starts. `api migrate` does.
 ```diff
 -use std::net::Ipv4Addr;
 +use std::{env, net::Ipv4Addr};
-@@
--use anyhow::Context;
-+use anyhow::{Context, ensure};
+
++use anyhow::ensure;
 +use api::agent_records;
 @@
      let config = Config::from_env()?;
@@ -720,8 +719,8 @@ the worker finishes a job.
 #### Change `src/main.rs`
 
 ```diff
--use api::{config::Config, db, receipts};
-+use api::{config::Config, db};
+-use api::{config::Config, db, receipts, shutdown};
++use api::{config::Config, db, shutdown};
 @@
 -    receipts::setup(&pool).await?;
 ```
@@ -729,8 +728,8 @@ the worker finishes a job.
 #### Change `src/bin/worker.rs`
 
 ```diff
--use api::{db, receipts};
-+use api::{agent_records, db, receipts};
+-use api::{db, receipts, shutdown};
++use api::{agent_records, db, receipts, shutdown};
 @@
 -    receipts::setup(&pool).await?;
 +    agent_records::check_role(&pool).await?;

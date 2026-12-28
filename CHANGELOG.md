@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Linux, macOS, and Windows:** CI now builds the projects in React, Rust, Go, and Python on the three systems. Containers and Postgres run there only on Linux. [Start a project](guides/new-project-setup.md#linux-macos-and-windows) says what each system needs.
+
+### Fixed
+
+- **[The API](templates/rust-api.md) and the workers in Rust, with [Postgres](templates/rust-jobs.md) and [SQLite](templates/rust-sqlite-jobs.md),** did not compile on Windows, because they listened for a signal that only Unix has. The new `src/shutdown.rs` works on the three systems. On Linux and macOS nothing changes, so an existing project needs it only to work on Windows.
+- **The script `contract` of [React and Rust](templates/react-rust.md), [Go](templates/go-api.md#with-a-react-app), and [Python](templates/python-api.md#with-a-react-app)** did not start on Windows. Add `shellEmulator: true` to `pnpm-workspace.yaml`.
+
 ## [4.8.1] — 2026-12-28
 
 Corrects the limit of cost of two agents. Configurations stay valid. If you copied the agent in Rust or TypeScript, follow [Blueprint 4.8.0 → 4.8.1](guides/migration-paths.md#blueprint-480--481).

@@ -49,6 +49,8 @@ const passes = (message) =>
   new Promise((done, fail) => {
     const child = spawn("pnpm", ["exec", "commitlint"], {
       stdio: ["pipe", "ignore", "inherit"],
+      // On Windows, pnpm is a command file, which needs a shell.
+      shell: process.platform === "win32",
     });
     child.on("error", fail);
     child.on("close", (code) => done(code === 0));

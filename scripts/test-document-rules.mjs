@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   externalLinks,
   isOffline,
@@ -182,7 +182,7 @@ const commit = (files) => {
   return git("rev-parse", "HEAD");
 };
 const command = resolve("scripts/check-pull-request.mjs");
-const event = join(folder, "..", `${folder.split("/").at(-1)}.json`);
+const event = join(folder, "..", `${basename(folder)}.json`);
 const run = (body, base, head, login = "somebody") => {
   writeFileSync(
     event,

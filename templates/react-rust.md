@@ -79,6 +79,8 @@ cancellation, and errors work the same for every call, and each response is vali
 ```yaml
 packages:
   - apps/web
+# On Windows, `UPDATE_OPENAPI=1` in a script works only in the shell that pnpm brings.
+shellEmulator: true
 # Orval brings esbuild, which works without its install script.
 allowBuilds:
   esbuild: false

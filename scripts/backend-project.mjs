@@ -15,6 +15,11 @@ import {
 } from "./template-project.mjs";
 
 export function available(name, ready) {
+  // Among the machines of GitHub, only the ones with Linux run Linux containers and a database.
+  if (process.platform !== "linux" && process.env.CI) {
+    console.log(`Skipped: CI has ${name} only on Linux.`);
+    return false;
+  }
   if (ready) return true;
   if (process.env.CI) throw new Error(`${name} is required in CI`);
   console.log(`Skipped: ${name} is not available.`);
@@ -47,6 +52,8 @@ export function backendProject(language) {
       encoding: "utf8",
       stdio: options.capture ? ["ignore", "pipe", "inherit"] : "inherit",
       env: { ...process.env, ...options.env },
+      // On Windows, pnpm is a command file, which needs a shell.
+      shell: process.platform === "win32" && command === "pnpm",
     });
     if (result.error) throw result.error;
     if (result.status !== 0) {

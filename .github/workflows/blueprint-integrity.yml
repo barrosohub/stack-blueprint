@@ -359,6 +359,81 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
+  # The same tests on the other two systems, without containers and Postgres, which GitHub has only on Linux.
+  systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        part: [web, rust, go, python]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.29.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install repository tooling
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify blueprint integrity
+        if: matrix.part == 'web'
+        run: pnpm check
+
+      - name: Build and check a project from the templates
+        if: matrix.part == 'web'
+        run: pnpm test:templates
+
+      - name: Install cargo-nextest and cargo-deny
+        if: matrix.part == 'rust'
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-nextest@0.9.154,cargo-deny@0.22.3
+
+      - name: Build and check a project from the Rust templates
+        if: matrix.part == 'rust'
+        run: pnpm test:rust-templates api sqlite mcp
+
+      - name: Set up Go
+        if: matrix.part == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+
+      - name: Install golangci-lint
+        if: matrix.part == 'go'
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+          install-only: true
+
+      - name: Build and check a project from the Go templates
+        if: matrix.part == 'go'
+        run: pnpm test:go-templates
+
+      - name: Set up uv
+        if: matrix.part == 'python'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+
+      - name: Build and check a project from the Python templates
+        if: matrix.part == 'python'
+        run: pnpm test:python-templates
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
@@ -390,6 +465,7 @@ jobs:
       - rust-templates
       - go-templates
       - python-templates
+      - systems
       - secret-scan
     runs-on: ubuntu-latest
     timeout-minutes: 2

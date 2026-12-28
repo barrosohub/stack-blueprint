@@ -316,8 +316,8 @@ Remove the lines with `-`, and add the lines with `+`. CI applies these blocks t
 ### Change `src/main.rs`
 
 ```diff
--use api::config::Config;
-+use api::{config::Config, db};
+-use api::{config::Config, shutdown};
++use api::{config::Config, db, shutdown};
 @@
 -    let router = api::app();
 +    let pool = db::connect(&config.database_url).await?;

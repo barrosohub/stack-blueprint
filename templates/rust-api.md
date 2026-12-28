@@ -159,12 +159,8 @@ openapi:
 ```rust
 use std::net::Ipv4Addr;
 
-use anyhow::Context;
-use api::config::Config;
-use tokio::{
-    net::TcpListener,
-    signal::unix::{SignalKind, signal},
-};
+use api::{config::Config, shutdown};
+use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -176,15 +172,7 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = Config::from_env()?;
-    // Hosts stop a container with SIGTERM; Ctrl+C sends SIGINT.
-    let mut terminate = signal(SignalKind::terminate()).context("SIGTERM handler")?;
-    let shutdown = async move {
-        tokio::select! {
-            _ = terminate.recv() => {}
-            _ = tokio::signal::ctrl_c() => {}
-        }
-        tracing::info!("shutting down");
-    };
+    let shutdown = shutdown::requested()?;
 
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.port)).await?;
     tracing::info!(address = %listener.local_addr()?, "listening");
@@ -204,6 +192,7 @@ async fn main() -> anyhow::Result<()> {
 pub mod clock;
 pub mod config;
 pub mod error;
+pub mod shutdown;
 
 use std::time::Duration;
 
@@ -244,6 +233,36 @@ pub fn app() -> Router {
         .layer(TraceLayer::new_for_http())
 }
 ````
+
+### `src/shutdown.rs`
+
+```rust
+//! Tells a program that it must stop. Hosts stop a container with SIGTERM, and Ctrl+C sends SIGINT.
+
+/// Starts to listen now, so a signal that arrives during the start is not lost.
+pub fn requested() -> anyhow::Result<impl Future<Output = ()>> {
+    #[cfg(unix)]
+    let terminated = {
+        use anyhow::Context;
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate()).context("SIGTERM handler")?;
+        async move {
+            terminate.recv().await;
+        }
+    };
+    // Windows has no SIGTERM. There, only Ctrl+C stops the program.
+    #[cfg(not(unix))]
+    let terminated = std::future::pending::<()>();
+
+    Ok(async move {
+        tokio::select! {
+            () = terminated => {}
+            _ = tokio::signal::ctrl_c() => {}
+        }
+        tracing::info!("shutting down");
+    })
+}
+```
 
 ### `src/config.rs`
 

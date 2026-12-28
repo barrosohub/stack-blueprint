@@ -100,7 +100,7 @@ let assistant = assistant::router(Agent::new(pool.clone(), claude, Limits::defau
 let router = api::app(pool).merge(assistant.layer(login));
 ```
 
-It needs `use anthropic::ClientBuilder;`, and `agent::{Agent, Limits}`, `assistant`, and `claude::Claude` from `api`.
+It needs `use anthropic::ClientBuilder;`, `use anyhow::Context;`, and `agent::{Agent, Limits}`, `assistant`, and `claude::Claude` from `api`.
 
 - **Do not read the key in `src/config.rs`.** The command `migrate` reads the configuration too, and must not have the key.
 - **Do not put the route inside `app`.** Every request ends there after 10 seconds, also with a longer limit on the route.

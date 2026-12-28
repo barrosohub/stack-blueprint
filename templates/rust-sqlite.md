@@ -358,10 +358,9 @@ Remove the lines with `-`, and add the lines with `+`. CI applies these blocks t
 -use std::net::Ipv4Addr;
 +use std::{env, net::Ipv4Addr, path::Path};
 
--use anyhow::Context;
--use api::config::Config;
+-use api::{config::Config, shutdown};
 +use anyhow::{Context, ensure};
-+use api::{config::Config, db};
++use api::{config::Config, db, shutdown};
 @@
      let config = Config::from_env()?;
 +    let mut arguments = env::args().skip(1);

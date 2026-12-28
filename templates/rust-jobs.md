@@ -240,8 +240,7 @@ remembers, such as `receipt-{order_id}`, and record the result after it.
 //! Runs the background jobs, apart from the API.
 
 use anyhow::Context;
-use api::{db, receipts};
-use tokio::signal::unix::{SignalKind, signal};
+use api::{db, receipts, shutdown};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -250,15 +249,7 @@ async fn main() -> anyhow::Result<()> {
     let pool = db::connect(&url).await?;
     receipts::setup(&pool).await?;
 
-    let mut terminate = signal(SignalKind::terminate()).context("SIGTERM handler")?;
-    receipts::work(pool, async move {
-        tokio::select! {
-            _ = terminate.recv() => {}
-            _ = tokio::signal::ctrl_c() => {}
-        }
-        tracing::info!("shutting down");
-    })
-    .await
+    receipts::work(pool, shutdown::requested()?).await
 }
 ```
 
@@ -287,8 +278,8 @@ With two binaries, `cargo run` needs to know which one is the default.
 The API creates the job tables too, because it saves jobs.
 
 ```diff
--use api::{config::Config, db};
-+use api::{config::Config, db, receipts};
+-use api::{config::Config, db, shutdown};
++use api::{config::Config, db, receipts, shutdown};
 @@
      let pool = db::connect(&config.database_url).await?;
 +    receipts::setup(&pool).await?;
