@@ -102,6 +102,7 @@
         "former_ids": ["core.script-unit"],
         "description": "Unit tests have a stable command.",
         "name": "test:unit",
+        "alternatives": ["test"],
         "severity": "error",
         "run": true
       },

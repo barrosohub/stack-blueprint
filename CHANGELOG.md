@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The checker reads the installed version of an npm package.** It took `react@^19.0.0` as React 19.0.0, and called a project old that had 19.3.1 installed. Now the lockfile of npm, pnpm, Yarn, or Bun decides when the range alone is not enough, as `Cargo.lock` already did for Rust. A project that passed before still passes.
+- **The checker accepts `test` in place of `test:unit`** when the command starts a program for unit tests, such as Vitest or Jest, does not wait for changes, and names no browser tool. With `--run`, it then runs `test`, but not in a project with a decision or a waiver for `frontend.script-unit`.
+
 ## [4.8.1] — 2026-12-28
 
 Corrects the limit of cost of two agents. Configurations stay valid. If you copied the agent in Rust or TypeScript, follow [Blueprint 4.8.0 → 4.8.1](guides/migration-paths.md#blueprint-480--481).
