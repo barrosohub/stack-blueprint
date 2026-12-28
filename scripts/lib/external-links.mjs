@@ -1,3 +1,6 @@
+/** Names that RFC 2606 and RFC 6761 reserve, and that nobody can register. */
+const RESERVED = /(^|\.)(example(\.(com|net|org))?|test|invalid|localhost)$/;
+
 /** The addresses in a text, without examples and placeholders. */
 export function externalLinks(text) {
   // A parenthesis belongs to the address only when it opens there too.
@@ -7,7 +10,11 @@ export function externalLinks(text) {
     .filter((url) => {
       if (!URL.canParse(url) || /[{}$[\]…]/.test(url)) return false;
       const { hostname } = new URL(url);
-      return hostname.includes(".") && !/^[\d.]+$|example\.com$/.test(hostname);
+      return (
+        hostname.includes(".") &&
+        !/^[\d.]+$/.test(hostname) &&
+        !RESERVED.test(hostname)
+      );
     });
 }
 
