@@ -9,7 +9,11 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.8.2 (2026-12-28)
+## Current: v4.9.0 (2026-12-28)
+
+- [x] **The Apache License 2.0** (`ADR-061`), and also MIT for the templates and the code blocks that people copy
+
+## Previous: v4.8.2 (2026-12-28)
 
 - [x] **The address of Postgres in Rust and TypeScript:** the parameters and variables that got around the certificate are refused, with a test for each one
 - [x] **The checker** reads the installed version of npm packages, and accepts the script `test`
