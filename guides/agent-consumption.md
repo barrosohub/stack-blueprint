@@ -1,7 +1,7 @@
 ---
 title: "Agent-Native Consumption"
-version: "4.7.0"
-updated: "2026-12-27"
+version: "4.8.2"
+updated: "2026-12-28"
 tier: 2
 ---
 
@@ -32,7 +32,7 @@ Create `blueprint.config.json` in the root of the project. For a React app:
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/barrosohub/stack-blueprint/main/schemas/consumer-config.schema.json",
-  "blueprint_version": "4.8.1",
+  "blueprint_version": "4.8.2",
   "profiles": ["browser-app"]
 }
 ```
@@ -46,7 +46,7 @@ stack profile, `rust-api` inherits `rust`, `go-api` inherits `go`, and `python-a
 `electron-app`, `pwa`, `tauri-app`, and `design-system`). Then run:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.1 check --project <project>
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.2 check --project <project>
 ```
 
 npm 12 blocks packages from Git unless you allow them; older versions accept the same option. No clone is needed. Pin a release tag or a commit in CI, for example

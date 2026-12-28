@@ -9,7 +9,12 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.8.1 (2026-12-28)
+## Current: v4.8.2 (2026-12-28)
+
+- [x] **The address of Postgres in Rust and TypeScript:** the parameters and variables that got around the certificate are refused, with a test for each one
+- [x] **The checker** reads the installed version of npm packages, and accepts the script `test`
+
+## Previous: v4.8.1 (2026-12-28)
 
 - [x] **The limit of cost of the agents in Rust and TypeScript:** a timeout of the model counts in full, with a test for each case
 

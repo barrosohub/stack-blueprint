@@ -1,6 +1,6 @@
 ---
 title: "Template: Background Jobs in TypeScript"
-version: "4.8.0"
+version: "4.8.2"
 updated: "2026-12-28"
 tier: 2
 ---
