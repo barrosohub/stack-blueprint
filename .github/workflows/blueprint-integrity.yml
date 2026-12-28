@@ -253,7 +253,7 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           QDRANT_URL: http://localhost:6333
 
-      # In this job because the protection of `main` names each job of the matrix.
+      # Next to these parts, so that it does not need a job of its own.
       - name: Compile the crates that the Rust page documents without a template
         if: matrix.parts == 'sqlite mcp'
         run: pnpm test:rust-templates optional

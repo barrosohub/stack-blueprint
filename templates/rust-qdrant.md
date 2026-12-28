@@ -198,8 +198,7 @@ Add the lines with `+`. CI applies these blocks too.
 
 ```diff
 +pub mod search;
-
- use std::time::Duration;
+ pub mod shutdown;
 ```
 
 ### Change `src/config.rs`
