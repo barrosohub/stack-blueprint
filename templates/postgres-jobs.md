@@ -186,8 +186,9 @@ and the data as plain text, even to a server that offers TLS. With your own cert
 The address can have only these two parameters, each one once. `pg` obeys others, and `?host=` sends the password to another
 server. Remove `channel_binding` from the address that Neon shows, because `pg` does not use it.
 
-The variable `NODE_TLS_REJECT_UNAUTHORIZED=0` makes Node accept any certificate, so the check refuses it too. For your own
-certificate authority, use `sslrootcert`.
+The variable `NODE_TLS_REJECT_UNAUTHORIZED=0` makes Node accept any certificate, so the check also refuses it for a host
+that is not in the two lists. The check runs once, so do not set the variable in your code. For your own certificate
+authority, use `sslrootcert`.
 
 ```ts
 import { Client } from "pg";

@@ -419,12 +419,14 @@ async fn a_parameter_does_not_go_around_the_certificate() {
 #[tokio::test]
 async fn a_variable_does_not_go_around_the_certificate() {
     if env::var_os("PGHOSTADDR").is_none() {
-        let status = Command::new(env::current_exe().unwrap())
+        let output = Command::new(env::current_exe().unwrap())
             .args(["--exact", "a_variable_does_not_go_around_the_certificate"])
             .env("PGHOSTADDR", "192.0.2.1")
-            .status()
+            .output()
             .unwrap();
-        assert!(status.success());
+        // With a wrong name, the program runs no test and has no error.
+        let report = String::from_utf8_lossy(&output.stdout);
+        assert!(report.contains("1 passed"), "{report}");
         return;
     }
     let url = "postgres://user:postgres@localhost/app";

@@ -19,10 +19,12 @@ or TypeScript. Without it, an address can name a local host and connect to anoth
 2. **[TypeScript](../templates/postgres-jobs.md#srcdatabasets):** copy `src/database.ts`. The
    [agent](../templates/typescript-agent.md) uses the same file. The address can now have only `sslmode` and
    `sslrootcert`, so remove others, such as `channel_binding`, before you deploy. Remove the variable
-   `NODE_TLS_REJECT_UNAUTHORIZED=0` too, because the program does not start with it when the database is on another machine.
+   `NODE_TLS_REJECT_UNAUTHORIZED=0` too, because the program does not start with it when the database is on another machine
+   that is not in `PRIVATE_HOSTS`.
 
 Look at the addresses that you use now: `host` or `hostaddr` after the `?`, two times `sslmode`, and the variable
-`PGHOSTADDR` in Rust. If one of them pointed to a server outside your machine, change the password. Change it too when the
+`PGHOSTADDR` in Rust. If one of them pointed to a server outside your machine, change the password. Change it too when a
+program in TypeScript used a database on another machine with `NODE_TLS_REJECT_UNAUTHORIZED=0`, and when the
 log of a program in TypeScript has the message `Invalid URL`, because the address with the password is next to it.
 
 ## Blueprint 4.8.0 → 4.8.1
