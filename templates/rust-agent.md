@@ -72,15 +72,20 @@ Each one has a test. Change them in `Limits`, except the last one.
 | Text of the person   | 4,000 characters  | 422                                                                                |
 
 A limit for each person does not stop somebody with many accounts. **Also set the spending limit of the provider,** in
-its console.
+its console. After it, [Claude answers 400](https://platform.claude.com/docs/en/api/errors), as for a wrong request, and the
+log says `invalid_request_error`. Read on 2026-12-27.
 
 **An error can cost as much as an answer.** The connection can break after the model wrote it. So the highest cost of a call
 is counted first, and it stays when the answer is lost or has no price. With Claude, that is about $0.17 for a short
 conversation: after three or four lost answers, the person waits until the next day. An error that the provider sends, such as 429,
-costs nothing here. The SDK of Claude tries a broken connection three times, so the real price can be higher than the counted
-one.
+costs nothing here. Nothing is tried again by itself, because the provider can have written an answer that was lost. The person
+can send the question again.
 
 Give each tool its own limit, as `limit 20` in `list_credits`. You pay again for its result in every later call.
+
+**Many people at once:** no connection to the database is open while the model works. On `2026-12-27`, 200 people who asked
+at the same time got 200 answers, with five connections and a stand-in for the model. Your provider has its own limit of
+calls for a minute.
 
 ## In your API
 
@@ -100,7 +105,8 @@ It needs `use anthropic::ClientBuilder;`, and `agent::{Agent, Limits}`, `assista
 - **Do not read the key in `src/config.rs`.** The command `migrate` reads the configuration too, and must not have the key.
 - **Do not put the route inside `app`.** Every request ends there after 10 seconds, also with a longer limit on the route.
 - **Raise `stop_grace_period`** in `compose.yaml` to `80s`, because an answer can take 70. Without it, a deploy cuts the
-  answer, and the person can ask again when the reservation ends.
+  answer, and the person can ask again when the reservation ends. An answer whose person already closed the page is cut by
+  every deploy, because the API waits only for open connections.
 
 **In the browser:**
 
@@ -181,21 +187,27 @@ Call these from a [background job](rust-jobs.md) or a timer.
 - **Every few minutes:** `agent_records::unfinished`, as the page of the records says. It finds an action that somebody
   allowed and that did not run.
 - **Once a day:** `agent::delete_old_conversations(&pool, 30)`. A conversation can have personal data.
-- **When a person asks for it:** `delete from conversations where customer_id = $1`, and the same for `model_usage`.
+- **When a person asks for it:** `delete from conversations where customer_id = $1`, and the same for `model_usage`. Then
+  delete the arguments and the reasons of their proposals. The records stay, without them:
+
+  ```sql
+  delete from agent_record_details where decision_id in
+    (select decision_id from agent_records where on_behalf_of = 'customer-7')
+  ```
 
 ## When something stops
 
-| What happens                                 | The result                                                                                |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The process dies during a call of the model  | The highest cost stays counted. The person can ask again after 70 seconds                 |
-| The person closes the page                   | The answer ends and is saved                                                              |
-| The process dies while it saves              | Nothing of that step is saved, not even the proposal                                      |
-| The process dies after somebody allowed      | `unfinished` finds the action                                                             |
-| The provider answers 401, 429, or 500        | 503, and no cost. The SDK of Claude tries a 429 or 500 two more times. The other does not |
-| The provider does not accept a conversation  | 409: start another one. For example, it is too long for the model                         |
-| The connection breaks, or the answer is HTML | 503. The highest cost stays counted                                                       |
-| The provider sends a redirect                | 503. The key and the conversation go to no other host                                     |
-| The answer is cut or empty                   | 503. It is paid, and not saved. A cut call of a tool never runs                           |
+| What happens                                 | The result                                                                                      |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The process dies during a call of the model  | The highest cost stays counted. The person can ask again after 70 seconds                       |
+| The person closes the page                   | The answer ends and is saved                                                                    |
+| The process dies while it saves              | Nothing of that step is saved, not even the proposal                                            |
+| The process dies after somebody allowed      | `unfinished` finds the action                                                                   |
+| The provider answers 401, 429, or 500        | 503, and no cost                                                                                |
+| The provider does not accept a conversation  | 409, which says to try again or to start another one. For example, it is too long for the model |
+| The connection breaks, or the answer is HTML | 503. The highest cost stays counted                                                             |
+| The provider sends a redirect                | 503. The key and the conversation go to no other host                                           |
+| The answer is cut or empty                   | 503. It is paid, and not saved. A cut call of a tool never runs                                 |
 
 ## What this page does not do
 
@@ -314,7 +326,7 @@ pub enum End {
 pub enum NoAnswer {
     /// The provider refused the call, or never got it. There is nothing to pay.
     Rejected(anyhow::Error),
-    /// The same, because of what is in the conversation. The next call would fail too.
+    /// The same, and perhaps because of what is in the conversation. Then the next call fails too.
     BadRequest(anyhow::Error),
     /// The provider got the call, and the answer was lost or makes no sense. It can ask for its
     /// price.
@@ -322,10 +334,14 @@ pub enum NoAnswer {
 }
 
 impl NoAnswer {
-    /// Reads the status of an error. `message` is the one of the provider, for the log.
-    pub fn from_status(status: u16, message: &str) -> Self {
-        let message: String = message.chars().take(300).collect();
-        let cause = anyhow!("the provider answered {status}: {message}");
+    /// Reads the status of an error. `kind` is the short code of the provider, for the log. Its
+    /// message can repeat the conversation, or the key.
+    pub fn from_status(status: u16, kind: Option<&str>) -> Self {
+        let is_code = |text: &&str| {
+            text.len() <= 60 && text.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
+        };
+        let kind = kind.filter(is_code).unwrap_or("without a type");
+        let cause = anyhow!("the provider answered {status} {kind}");
         match status {
             400 | 413 | 422 => Self::BadRequest(cause),
             // An error inside an answer, or a server on the way that did not wait for the model.
@@ -554,8 +570,9 @@ impl<M: Model> Agent<M> {
             .await?;
         let reply = reply.map_err(|error| match error {
             NoAnswer::BadRequest(cause) if conversation.saved > 0 => {
-                tracing::error!(error = format!("{cause:#}"), "a conversation cannot go on");
-                ApiError::Conflict("this conversation cannot go on, start another one")
+                tracing::error!(error = format!("{cause:#}"), "a call was not accepted");
+                // It can be the conversation, or a spending limit in the console of the provider.
+                ApiError::Conflict("no answer now, try again or start another conversation")
             }
             NoAnswer::BadRequest(cause) | NoAnswer::Rejected(cause) | NoAnswer::Lost(cause) => {
                 ApiError::Unavailable(cause)
@@ -1087,8 +1104,10 @@ pub struct Claude {
 impl Claude {
     /// Takes `Client::builder()` with the key, and with the address of a gateway if you have one.
     pub fn new(client: ClientBuilder) -> anyhow::Result<Self> {
-        // A redirect would send the conversation to another address.
-        let client = client.max_redirects(0).build().context("Claude client")?;
+        // A redirect would send the conversation to another address. A second try would hide that
+        // the first answer was lost, and it can have a price.
+        let client = client.max_redirects(0).max_retries(0);
+        let client = client.build().context("Claude client")?;
         check_address(client.base_url())?;
         Ok(Self { client })
     }
@@ -1154,8 +1173,8 @@ impl Model for Claude {
 fn no_answer(error: CallError) -> NoAnswer {
     match error {
         CallError::Api(error) => {
-            let message = error.message().unwrap_or("no message");
-            NoAnswer::from_status(error.status().as_u16(), message)
+            let kind = error.error_type().map(AsRef::as_ref);
+            NoAnswer::from_status(error.status().as_u16(), kind)
         }
         CallError::Connection(error) if error.is_connect() => NoAnswer::Rejected(error.into()),
         CallError::Request(error) => NoAnswer::Rejected(error.into()),
@@ -1340,13 +1359,11 @@ fn unreadable(error: &serde_json::Error) -> anyhow::Error {
     anyhow!("the answer is not the JSON of a chat completion ({kind:?})")
 }
 
-/// Takes only the message of the provider, because the rest can repeat the conversation.
+/// Takes only the type of the error, because the rest can repeat the conversation.
 async fn error(response: Response) -> NoAnswer {
     let status = response.status().as_u16();
     let body: Value = response.json().await.unwrap_or_default();
-    let error = &body["error"];
-    let message = error["message"].as_str().or(error.as_str());
-    NoAnswer::from_status(status, message.unwrap_or("no message"))
+    NoAnswer::from_status(status, body["error"]["type"].as_str())
 }
 
 impl Completion {
@@ -2460,37 +2477,50 @@ fn why(result: Result<Reply, NoAnswer>) -> (&'static str, String) {
 
 #[tokio::test]
 async fn a_failure_is_an_error_and_never_an_answer() {
-    let error = |message| json!({ "error": { "type": "error", "message": message } }).to_string();
+    // Some providers repeat in the message what they got.
+    let error = |kind: &str| {
+        json!({ "error": { "type": kind, "message": "a-key: I am Maria" } }).to_string()
+    };
     for (status, body, expected) in [
-        (StatusCode::UNAUTHORIZED, error("wrong key"), "rejected"),
+        (StatusCode::UNAUTHORIZED, error("wrong_key"), "rejected"),
         (StatusCode::TOO_MANY_REQUESTS, String::new(), "rejected"),
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             "<h1>Error</h1>".into(),
             "rejected",
         ),
-        (StatusCode::BAD_REQUEST, error("too long"), "bad request"),
+        (StatusCode::BAD_REQUEST, error("too_long"), "bad request"),
+        (StatusCode::BAD_REQUEST, error("I am Maria"), "bad request"),
         // The model may have written an answer in these cases.
         (StatusCode::GATEWAY_TIMEOUT, String::new(), "lost"),
         (StatusCode::OK, "<h1>Sign in</h1>".into(), "lost"),
         (StatusCode::OK, "{}".into(), "lost"),
     ] {
-        let clear = [status.as_str(), "too long", "wrong key"];
+        let kind = ["too_long", "wrong_key"].into_iter();
+        let kind = kind.filter(|kind| body.contains(kind)).collect::<String>();
         let provider = Provider::start(status, "", body).await;
         let (claude, chat_completions) = (provider.claude(), provider.chat_completions());
         let results = tokio::join!(try_to_ask(&claude, &[]), try_to_ask(&chat_completions, &[]));
         for result in [results.0, results.1] {
-            let (kind, log) = why(result);
-            assert_eq!(kind, expected, "{status}: {log}");
-            // The log says what happened, and never repeats the whole body.
-            assert!(status.is_success() || log.contains(clear[0]), "{log}");
-            assert!(!log.contains("<h1>"), "{log}");
+            let (price, log) = why(result);
+            assert_eq!(price, expected, "{status}: {log}");
+            // The log says what happened, and never repeats the body.
+            assert!(
+                status.is_success() || log.contains(status.as_str()),
+                "{log}"
+            );
+            assert!(log.contains(&kind), "{log}");
+            for text in ["<h1>", "Maria", "a-key"] {
+                assert!(!log.contains(text), "{log}");
+            }
         }
+        // One call for each client. A second one can have a price that nobody counts.
+        assert_eq!(provider.requests.lock().unwrap().len(), 2, "{status}");
     }
     let long = error(&"a".repeat(9_000));
     let provider = Provider::start(StatusCode::BAD_REQUEST, "", long).await;
     let (_, log) = why(try_to_ask(&provider.chat_completions(), &[]).await);
-    assert!((300..400).contains(&log.len()));
+    assert!(log.len() < 100, "{log}");
 }
 
 #[tokio::test]
