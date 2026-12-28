@@ -110,6 +110,7 @@ page for the layer you are changing.
 - [Template: Tailwind CSS v4](templates/tailwind.config.md)
 - [Template: 3D Scene](templates/three-scene.md)
 - [Template: TypeScript 7 project references](templates/tsconfig.json.md)
+- [Template: An AI Agent in TypeScript](templates/typescript-agent.md)
 - [Template: Vite 8 configuration](templates/vite.config.md)
 - [Template: vitest.config.ts](templates/vitest.config.md)
 - [Template: Cloudflare Workers Static Assets (wrangler.jsonc)](templates/wrangler.jsonc.md)

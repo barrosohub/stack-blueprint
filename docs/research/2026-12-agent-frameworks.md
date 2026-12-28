@@ -121,7 +121,8 @@ in hours.
   loads the least of the three. LangGraph is for work with branches that continues for days. ADK is for Google Cloud. It
   keeps the approval best of the six, but the person sees arguments that nobody checked.
 
-These are choices from one scenario. A template with tests in CI must confirm the ones for TypeScript and Python.
+These are choices from one scenario. A template with tests in CI confirms the one for
+[TypeScript](../../templates/typescript-agent.md#what-the-sdk-does-not-do), which found more. The one for Python still needs it.
 
 ## Not chosen
 

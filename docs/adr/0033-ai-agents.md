@@ -32,8 +32,8 @@ record are two steps, and the process can die between them.
 3. **No framework is the default** for an agent that answers inside one request. Rust has a tested template with the
    official SDK of Claude, and with a second provider for a model on your own machine.
 4. **When a framework gives a part that the project needs,** it is Vercel AI SDK for TypeScript, with TanStack AI as the
-   alternative, and Pydantic AI for Python, with LangGraph and Google ADK as alternatives. They stay "in test" until a
-   template runs in CI.
+   alternative, and Pydantic AI for Python, with LangGraph and Google ADK as alternatives. Each stays "in test" until a
+   template runs in CI. TypeScript [has one](../../templates/typescript-agent.md) since `2026-12-27`.
 5. **Cloudflare Agents, below 1.0,** needs a recorded reason: an agent with a memory for each user on Workers.
 6. **Pipecat and LiveKit Agents, for voice,** are under evaluation. We choose none now.
 7. **The contract has the rule `activation.agents`,** for every stack.
@@ -53,6 +53,7 @@ record are two steps, and the process can die between them.
   and the message that asked for it are saved together. A project that copied the page can keep its version.
 - The crate `anthropic` is a beta, below 1.0. Its version is exact, one file uses it, and the second provider can replace
   it. Version 0.5.0 is from `2026-12-22`, so the wait of seven days ends on `2026-12-29`. Review it on `2027-03-31`.
+- The four packages of Vercel AI SDK have exact versions of `2026-12-23`, so their wait ends on `2026-12-30`.
 
 ## What would change this
 

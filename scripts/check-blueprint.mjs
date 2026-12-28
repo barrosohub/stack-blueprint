@@ -214,6 +214,7 @@ const requiredFiles = [
   "docs/research/2026-12-agent-frameworks.md",
   "stack/agents.md",
   "templates/rust-agent.md",
+  "templates/typescript-agent.md",
   "scripts/check-watching.mjs",
   "scripts/lib/watching.mjs",
   "stack/go.md",

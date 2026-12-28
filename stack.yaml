@@ -487,6 +487,12 @@ advanced_capabilities:
       current: "0.188.0"
       install: "three@^0.188.0"
       note: "Optional, for a real scene only. Below 1.0, and most releases break something: read the migration guide before an update. Use WebGLRenderer, and load the scene on demand."
+  agents:
+    vercel_ai_sdk:
+      min: ">=7.1.20 <8.0.0"
+      current: "7.1.20"
+      install: "--save-exact ai@7.1.20 @ai-sdk/react@4.0.216"
+      note: "Only for an agent whose answer appears on a page while it is written: templates/typescript-agent.md, which also has the package of each provider. Read stack/agents.md first, because most products need no agent. Never use needsApproval for an effect."
   code_editor:
     codemirror:
       min: ">=6.0.0 <7.0.0"

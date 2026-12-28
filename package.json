@@ -37,6 +37,7 @@
     "eval:self-test": "node scripts/run-agent-evals.mjs --self-test",
     "generate:agents": "node scripts/generate-agent-entrypoints.mjs --write",
     "pnpm:devPreinstall": "git config core.hooksPath .githooks || exit 0",
+    "test:agent-template": "node scripts/test-agent-template.mjs",
     "test:commits": "node scripts/test-commit-messages.mjs",
     "test:compatibility-dates": "node scripts/test-compatibility-dates.mjs",
     "test:conformance": "node scripts/test-conformance.mjs",

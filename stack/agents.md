@@ -37,7 +37,7 @@ The limits for each person, the record, and the rule "only once" are your code, 
 
 Add one when it gives you a part that you would have to write, and record which:
 
-- a web page that shows the answer and the tools while they run;
+- a web page that shows the answer and the tools while they run, as in the [TypeScript template](../templates/typescript-agent.md);
 - work that stops for days, or has branches, and continues after a restart;
 - many model providers in the same product.
 
@@ -46,12 +46,12 @@ Add one when it gives you a part that you would have to write, and record which:
 A language model is HTTP and JSON, so it does not choose the language of the backend.
 [Rust stays first](../rationale/why-rust-first.md).
 
-| Language   | Choice                                                                                     | State                                      |
-| ---------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| Rust       | **No framework:** the SDK of the model, and the [template](../templates/rust-agent.md)     | Tested in CI                               |
-| TypeScript | [Vercel AI SDK](https://ai-sdk.dev/). Alternative: TanStack AI                             | Decided, in test. There is no template yet |
-| Python     | [Pydantic AI](https://pydantic.dev/docs/ai/overview/). Alternatives: LangGraph, Google ADK | Decided, in test. There is no template yet |
-| Go         | No framework: the SDK of the model, with the design of the Rust template                   | Not tested                                 |
+| Language   | Choice                                                                                                               | State                                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Rust       | **No framework:** the SDK of the model, and the [template](../templates/rust-agent.md)                               | Tested in CI                               |
+| TypeScript | [Vercel AI SDK](https://ai-sdk.dev/), and the [template](../templates/typescript-agent.md). Alternative: TanStack AI | Tested in CI, without the real Claude      |
+| Python     | [Pydantic AI](https://pydantic.dev/docs/ai/overview/). Alternatives: LangGraph, Google ADK                           | Decided, in test. There is no template yet |
+| Go         | No framework: the SDK of the model, with the design of the Rust template                                             | Not tested                                 |
 
 "In test" means that we compared it, and no test in CI builds a project with it. Tell the owner of the project before you
 use one.
