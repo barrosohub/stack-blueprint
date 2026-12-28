@@ -30,18 +30,45 @@ pnpm wrangler secret put CALLER_TOKEN
 
 ## What happens to a message
 
-| Event                             | Result                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------- |
-| The same message arrives twice    | The API receives the same `Idempotency-Key`: [see below](#what-the-api-must-do) |
-| The API fails or does not answer  | Only that message waits 2, 4, 8, 16, and 32 seconds and tries again             |
-| It fails after the last retry     | It moves to `receipts-failed`, which logs an error                              |
-| The API rejects it, or bad format | It moves to `receipts-failed` at once                                           |
+| Event                             | Result                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| The same message arrives twice    | The API receives the same `Idempotency-Key`: [see below](#what-the-api-must-do)    |
+| The API fails or does not answer  | Only that message waits and tries again, [for 12 hours](#how-long-a-message-tries) |
+| It fails after the last retry     | It moves to `receipts-failed`, which logs an error                                 |
+| The API rejects it, or bad format | It moves to `receipts-failed` at once                                              |
 
 Alert on the `message_abandoned` log. It has the whole message, so you can send it again after the
-fix. **From then on, the message exists only in that log:** the Worker takes it out of `receipts-failed`, and the log
+fix:
+
+```bash
+curl --fail https://<address of the Worker>/receipts --header "Authorization: Bearer $CALLER_TOKEN" --json '<body in the log>'
+```
+
+**From then on, the message exists only in that log:** the Worker takes it out of `receipts-failed`, and the log
 [disappears after some days](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#limits). When you
 cannot lose it, save it in a database before that. Without a dead-letter queue, Cloudflare deletes a message after its
 last retry.
+
+## How long a message tries
+
+An API that is down for some hours needs no person. A message has 21 attempts in about 12 hours:
+
+| Waits                                        | Together              |
+| -------------------------------------------- | --------------------- |
+| 9 waits: 10 seconds, 20, and so on, to 2,560 | 1 hour and 25 minutes |
+| 11 waits of one hour                         | 11 hours              |
+
+- **The free plan deletes a message after 24 hours,** also one that still waits, and does not move it to `receipts-failed`. So the
+  attempts must end before that.
+- **An e-mail provider can have a limit for each day,** and [Resend](https://resend.com/docs/knowledge-base/account-quotas-and-limits)
+  does not keep what is above it: 100 a day for free. The API then answers 429, and 12 hours can end before the limit
+  does, at midnight UTC. On the paid plan, set `max_retries` to 32, which is 24 hours. On the free plan, such a message goes to the
+  log, and you send it again. Read on 2026-12-28.
+- **Each attempt is one more operation.** On the free plan, 500 messages that try for 12 hours use the 10,000 operations of a day.
+- When the API comes back, `max_concurrency` keeps it at 20 requests at a time. Without it, Cloudflare starts up to
+  [250 consumers](https://developers.cloudflare.com/queues/configuration/consumer-concurrency/) for the messages that wait.
+
+Alert also on a `message_failed` log with 8 or more in `attempts`: the API has failed for more than 20 minutes.
 
 ## What the API must do
 
@@ -50,12 +77,13 @@ have one effect.** It saves the key together with the effect, in one transaction
 result. The [Rust template](rust-postgres.md#srcnotesrs) does it for notes, with a test that sends two equal requests at
 the same time.
 
-| Answer of the API                | What the Worker does                                                    |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| 2xx                              | The message is done                                                     |
-| 408, 409, 425, 429, 5xx          | It tries again later. 409 means "I still work on this key"              |
-| Another 4xx                      | It moves the message to `receipts-failed`, because it can never succeed |
-| A redirect, such as a login page | The same. It never follows one, because that page answers 200           |
+| Answer of the API                | What the Worker does                                                          |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| 2xx                              | The message is done                                                           |
+| 401, 403                         | It tries again later, because somebody can correct the token                  |
+| 408, 409, 425, 429, 5xx          | The same. 409 means "I still work on this key"                                |
+| Another 4xx                      | It moves the message to `receipts-failed`, because it can never succeed       |
+| A redirect, such as a login page | It moves the message too. It never follows one, because that page answers 200 |
 
 The free plan keeps a message for 24 hours, and allows 10,000 operations a day. One message uses
 about three: write, read, and delete.
@@ -70,6 +98,16 @@ A Rust API on Containers or on your own server has no `env.RECEIPTS`. It has two
 - **Call the [HTTP API of Queues](https://developers.cloudflare.com/queues/examples/publish-to-a-queue-via-http/)**
   with a Cloudflare API token that has only the `Queues Edit` permission. The API does not know your message
   format, so test it on both sides.
+
+**This send is not part of the transaction of your database.** The API can save the order and stop before the message is in
+the queue. Then the receipt is missing, and no log says so. `env.RECEIPTS.send` after a write to a database has the same problem.
+Choose one:
+
+- **Save the job in the same transaction.** An API that is always on and uses Postgres or SQLite does not need this queue: use
+  [pg-boss in TypeScript](postgres-jobs.md) or [apalis in Rust](rust-jobs.md).
+- **Send what is missing.** Add an empty column to the order, such as `receipt_requested_at`, and write the time after the answer 202.
+  Every few minutes, send the orders older than a minute that still have none. An order can then be sent twice, and the
+  `Idempotency-Key` makes that harmless. We have no tested template for this.
 
 The example uses a UUID as the order number. The [Rust templates](rust-jobs.md) use a `bigint`: change the
 schema to `z.int().positive()` when your API does the same.
@@ -108,7 +146,8 @@ your own deploy before the process depends on it.
         "queue": "receipts",
         "max_batch_size": 10,
         "max_batch_timeout": 1,
-        "max_retries": 5,
+        "max_retries": 20,
+        "max_concurrency": 2,
         "dead_letter_queue": "receipts-failed",
       },
       { "queue": "receipts-failed", "max_batch_timeout": 1 },
@@ -152,9 +191,11 @@ export async function callApi(
   await response.body?.cancel();
   if (response.ok) return;
   const message = `${path} answered ${response.status}`;
-  // 409 means that the API still works on a request with the same key.
+  // 409 means that the API still works on a request with the same key. After 401 and 403, somebody
+  // can correct the token.
   const temporary =
-    response.status >= 500 || [408, 409, 425, 429].includes(response.status);
+    response.status >= 500 ||
+    [401, 403, 408, 409, 425, 429].includes(response.status);
   throw temporary ? new Error(message) : new RejectedError(message);
 }
 ```
@@ -165,7 +206,8 @@ export async function callApi(
 import { z } from "zod";
 import { callApi, RejectedError } from "./api";
 
-const MAX_DELAY_SECONDS = 300;
+const FIRST_DELAY_SECONDS = 10;
+const MAX_DELAY_SECONDS = 3600;
 
 // Only an identifier: the API reads the current data from the database.
 export const receiptMessage = z.object({
@@ -191,9 +233,13 @@ export async function handleReceipt(env: Env, message: Message): Promise<void> {
     console.warn({
       event: "message_failed",
       id: message.id,
+      attempts: message.attempts,
       error: String(error),
     });
-    const delaySeconds = Math.min(2 ** message.attempts, MAX_DELAY_SECONDS);
+    const delaySeconds = Math.min(
+      FIRST_DELAY_SECONDS * 2 ** (message.attempts - 1),
+      MAX_DELAY_SECONDS,
+    );
     message.retry({ delaySeconds });
   }
 }
@@ -233,7 +279,8 @@ export class RefundWorkflow extends WorkflowEntrypoint<Env, Refund> {
     await step.do(
       "refund",
       {
-        retries: { limit: 5, delay: "10 seconds", backoff: "exponential" },
+        // The waits double: about 11 hours together.
+        retries: { limit: 12, delay: "10 seconds", backoff: "exponential" },
         timeout: "1 minute",
       },
       async () => {
@@ -241,6 +288,11 @@ export class RefundWorkflow extends WorkflowEntrypoint<Env, Refund> {
           const path = `/api/orders/${orderId}/refund`;
           await callApi(this.env, path, `refund-${orderId}`);
         } catch (error) {
+          console.error({
+            event: "refund_failed",
+            orderId,
+            error: String(error),
+          });
           if (error instanceof RejectedError) {
             throw new NonRetryableError(error.message);
           }
@@ -256,6 +308,10 @@ export class RefundWorkflow extends WorkflowEntrypoint<Env, Refund> {
 The API, or an authenticated route of the Worker, sends the decision with
 `instance.sendEvent({ type: "decision", payload: { approved: true } })`. Check who approves before
 you send it.
+
+Alert on the `refund_failed` log. After about 11 hours, or at once when the API rejects the refund, the instance ends with an
+error, although a person approved it. Correct the cause, and run `pnpm wrangler workflows instances restart refund <id>`. It
+asks for the approval again.
 
 ### `src/caller.ts`
 
@@ -377,6 +433,8 @@ import {
 } from "cloudflare:test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import worker from "../src/index";
+// @ts-expect-error Vite gives the text of the file, and TypeScript does not know that.
+import config from "../wrangler.jsonc?raw";
 
 const api = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -436,7 +494,21 @@ it("retries only the message that failed, and waits longer each time", async () 
   api.mockImplementationOnce(async () => new Response(null, { status: 503 }));
   const { acknowledged, delays } = await deliver([message(), message()], 3);
   expect(acknowledged).toEqual(["message-1"]);
-  expect(delays).toEqual([8]);
+  expect(delays).toEqual([40]);
+});
+
+it("tries for hours, and ends before the free plan deletes the message", async () => {
+  api.mockImplementation(async () => new Response(null, { status: 503 }));
+  const retries = Number(/"max_retries": (\d+)/.exec(config)?.[1]);
+  let seconds = 0;
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    const { delays } = await deliver([message()], attempt);
+    expect(delays[0]).toBeLessThanOrEqual(3600);
+    seconds += delays[0] ?? 0;
+  }
+  expect(seconds / 3600).toBeGreaterThan(12);
+  // Each attempt can also take the 30 seconds of `callApi`.
+  expect((seconds + (retries + 1) * 30) / 3600).toBeLessThan(23);
 });
 
 it.each([
@@ -462,11 +534,12 @@ it("does not follow a redirect", async () => {
   expect(failed).toHaveBeenCalledWith(body);
 });
 
-it("tries again when the API still works on the same key", async () => {
-  api.mockImplementation(async () => new Response(null, { status: 409 }));
+// 401: somebody changed the token in the API first. 409: the API still works on the same key.
+it.each([401, 403, 409, 429])("tries again after a %i", async (status) => {
+  api.mockImplementation(async () => new Response(null, { status }));
   const { acknowledged, delays } = await deliver([message()]);
   expect(acknowledged).toEqual([]);
-  expect(delays).toEqual([2]);
+  expect(delays).toEqual([10]);
 });
 
 const post = (body: unknown, token = "test-caller") =>
@@ -509,6 +582,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   api.mockReset();
 });
 
@@ -548,10 +622,25 @@ it("repeats a failed step with the same key", async () => {
   expect(new Set(keys).size).toBe(1);
 });
 
+it("goes on while the API is down, and then says that the refund failed", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  api.mockImplementation(async () => new Response(null, { status: 503 }));
+  await using instance = await start(true);
+  await instance.waitForStatus("errored");
+  expect(api).toHaveBeenCalledTimes(13);
+  expect(log).toHaveBeenLastCalledWith(
+    expect.objectContaining({ event: "refund_failed" }),
+  );
+});
+
 it("stops when the API rejects the refund", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   api.mockImplementation(async () => new Response(null, { status: 422 }));
   await using instance = await start(true);
   await instance.waitForStatus("errored");
   expect(api).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledWith(
+    expect.objectContaining({ event: "refund_failed" }),
+  );
 });
 ```
