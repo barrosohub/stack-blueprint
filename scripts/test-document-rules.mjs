@@ -33,7 +33,8 @@ const text = (level, sections = {}) =>
     `**Level:** ${level}`,
     ...Object.entries(sections).map(([name, body]) => `## ${name}\n\n${body}`),
   ].join("\r\n\r\n");
-const answered = questions.map((line) => `- [x] ${line}`).join("\n");
+const ticked = questions.map((line) => `- [x] ${line}`).join("\n");
+const answered = ticked.replaceAll(/$/gm, " Tested.");
 const complete = {
   "Not verified": "Nothing",
   "Failure checklist": answered,
@@ -118,11 +119,18 @@ const withLine = (question, line) =>
   failures(
     text(3, {
       ...complete,
-      "Failure checklist": answered.replace(`- [x] ${question}`, line),
+      "Failure checklist": answered.replace(`- [x] ${question} Tested.`, line),
     }),
     script,
   ).length;
 equal(withLine(first, ""), 1);
+equal(withLine(first, `- [x] ${first}`), 1);
+equal(withLine(first, `- [x] ${first} TODO`), 1);
+equal(
+  failures(text(3, { ...complete, "Failure checklist": ticked }), script)
+    .length,
+  questions.length,
+);
 equal(withLine(first, `- [ ] ${first}`), 1);
 equal(withLine(first, `- [ ] ${first} TODO`), 1);
 equal(withLine(last, `- [ ] ${last}\n\nA text after the list.`), 1);
@@ -161,6 +169,28 @@ equal(
   [],
 );
 
+// A fix in a template says where else the same defect was. The line of the form is not an answer yet.
+const [unanswered] = form.match(/^\*\*The same in the other languages:.*$/m);
+const same = "**The same in the other languages:**";
+for (const [title, path, line, expected] of [
+  ["fix: a", "templates/go-api.md", "", 1],
+  ["fix(go)!: a", "templates/go-api.md", unanswered, 1],
+  ["fix: a", "templates/go-api.md", `${same} TODO`, 1],
+  ["fix: a", "templates/go-api.md", `${same} none`, 0],
+  ["fix: a", "templates/go-api.md", `${same} templates/rust-api.md, here`, 0],
+  ["docs: a", "templates/go-api.md", unanswered, 0],
+  ["fix: a", "stack/tooling.md", unanswered, 0],
+]) {
+  const body = form
+    .replace("1, 2, 3, or 4", "2")
+    .replace(unanswered, () => line);
+  equal(
+    review({ title, body, files: changed(path), questions }).failures.length,
+    expected,
+    `${title}, ${path}, ${line}`,
+  );
+}
+
 // The real command, in a repository with real commits.
 const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
 const git = (...args) =>
@@ -183,11 +213,12 @@ const commit = (files) => {
 };
 const command = resolve("scripts/check-pull-request.mjs");
 const event = join(folder, "..", `${folder.split("/").at(-1)}.json`);
-const run = (body, base, head, login = "somebody") => {
+const run = (body, base, head, login = "somebody", title = "docs: a") => {
   writeFileSync(
     event,
     JSON.stringify({
       pull_request: {
+        title,
         body,
         user: { login },
         base: { sha: base },
@@ -225,6 +256,13 @@ try {
   const accent = commit({ "scripts/ação.mjs": "" });
   match(run(text(1), base, accent), /^1 [^]*level 3 .* scripts\/ação\.mjs/);
   match(run(text(3), base, accent, "dependabot[bot]"), /^0 [^]*Dependabot/);
+
+  git("switch", "--quiet", "--create", "correction", base);
+  const correction = commit({ "templates/go-api.md": "a\n" });
+  match(
+    run(text(3, complete), base, correction, "somebody", "fix: a"),
+    /^1 [^]*The same in the other languages/,
+  );
 
   git("switch", "--quiet", "--create", "moved", base);
   git("mv", "stack/a.md", "scripts-a.md");

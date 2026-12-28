@@ -62,6 +62,7 @@ const isEmpty = (text) => /^\W*(?:(?:todo|tbd|wip|pending)\b.*)?$/i.test(text);
 function read(markdown) {
   const sections = new Map();
   let level;
+  let sameDefect;
   let section;
   for (const node of parse(markdown).children) {
     if (node.type === "heading" && node.depth === 2) {
@@ -74,6 +75,9 @@ function read(markdown) {
     level ??= text.match(
       /^\W*level\s*:\s*([1-4])\b(?!\s*(?:,|\/|or|and)\s*\d)/im,
     )?.[1];
+    sameDefect ||= text.match(
+      /^\W*the same in the other languages:(.*)$/im,
+    )?.[1];
     if (!section) continue;
     section.text = tidy(`${section.text} ${text}`);
     for (const item of nodes(node)) {
@@ -81,7 +85,7 @@ function read(markdown) {
       section.items.push({ done: item.checked, text: tidy(plainText(item)) });
     }
   }
-  return { level: Number(level), sections };
+  return { level: Number(level), sameDefect, sections };
 }
 
 const CHECKLIST = "failure checklist";
@@ -95,8 +99,8 @@ export const checklist = (contributing) =>
  * Returns what is missing in the text, and what a person should look at. The text
  * comes from a stranger, so no message repeats it.
  */
-export function review({ body, files, questions }) {
-  const { level: declared, sections } = read(body);
+export function review({ title = "", body, files, questions }) {
+  const { level: declared, sameDefect, sections } = read(body);
   const { level, reason, doubts } = levelOf(files);
   if (!declared) {
     return {
@@ -110,6 +114,15 @@ export function review({ body, files, questions }) {
   const failures = [];
   if (declared < level) {
     failures.push(`This is level ${level} or higher, because ${reason}.`);
+  }
+  if (
+    /^fix\b/.test(title) &&
+    files.some(({ path }) => path.startsWith("templates/")) &&
+    isEmpty(sameDefect ?? "")
+  ) {
+    failures.push(
+      'A fix in a template: after "The same in the other languages:", write "none", or where you corrected it.',
+    );
   }
   const effective = Math.max(declared, level);
   if (effective < 3) return { failures, warnings };
@@ -126,8 +139,10 @@ export function review({ body, files, questions }) {
     const answer = answers.find(({ text }) => text.startsWith(question));
     if (!answer) {
       failures.push(`Failure checklist: copy the line "${question}"`);
-    } else if (!answer.done && isEmpty(answer.text.slice(question.length))) {
-      failures.push(`Failure checklist: test it or say why not: "${question}"`);
+    } else if (isEmpty(answer.text.slice(question.length))) {
+      failures.push(
+        `Failure checklist: write what you tested, or why it does not apply, after "${question}"`,
+      );
     }
   }
   return { failures, warnings };

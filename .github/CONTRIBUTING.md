@@ -34,6 +34,8 @@ The rules grow with the risk. When in doubt, use the higher level.
 - Run `pnpm install` and `pnpm check`. Run the test of each template that you touched;
   [AGENTS.md](../AGENTS.md#checks) lists them.
 - One subject for each pull request. A release is its own pull request.
+- A fix in a template: look for the same defect in the templates of the other languages. In the form, write
+  "none", or where you corrected it. Two releases had a defect that the page of another language had corrected.
 - More than 400 changed lines, without the generated files: split it, or say why you cannot.
 - Never edit a generated file. AGENTS.md says which source to edit.
 - Add what a user of the blueprint sees to `CHANGELOG.md`, under Unreleased. The release sets the version.
@@ -50,7 +52,8 @@ The rules grow with the risk. When in doubt, use the higher level.
 
 ## Failure checklist
 
-For levels 3 and 4. Copy it to the pull request. Test each line, or write why it does not apply:
+For levels 3 and 4. Copy it to the pull request. After each line, write what you tested, or why it does not
+apply. A tick alone is not an answer:
 
 - [ ] The process dies in the middle of the work, and also in the last attempt. It does not repeat forever.
 - [ ] Two processes start at the same time on an empty store.

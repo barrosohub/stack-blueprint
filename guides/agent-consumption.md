@@ -73,6 +73,10 @@ check passed; `1` means conformance failed; `2`
 means the checker could not run, for example because the configuration targets
 another major version or resolves to no stack profile.
 
+A folder that the checker has no permission to read, such as the data of a database in a container, is skipped and
+listed in the report (`unreadable_folders`), and its files count as missing. When that folder can hold a crate, a
+module, or a package of the workspace, the check stops with `2`, because nobody can say that this part conforms.
+
 The checker validates the consuming `blueprint.config.json` against its JSON
 Schema before honoring profiles or waivers, supports same-major backward-compatible
 `blueprint_version` checks (`version_notice` on minor/patch drift), enforces

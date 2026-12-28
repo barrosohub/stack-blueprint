@@ -49,6 +49,7 @@ const questions = checklist(
 if (questions.length === 0) throw new Error("the base has no checklist");
 
 const { failures, warnings } = review({
+  title: pull.title,
   body: pull.body ?? "",
   files,
   questions,

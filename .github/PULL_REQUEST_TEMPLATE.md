@@ -4,6 +4,7 @@
 **Version:** none, PATCH, MINOR, or MAJOR
 **AI:** the agent and model, or none
 **Issue and ADR:** links, or none
+**The same in the other languages:** <!-- Only for a fix in a template: "none", or where you corrected it. -->
 
 ## What changes, and why
 

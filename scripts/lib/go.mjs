@@ -1,6 +1,7 @@
 // Reads Go modules without running go, so a check needs only Node.js.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { isThere } from "./cargo.mjs";
 
 // The arguments of each directive, both `require a v1` and the lines of `require ( … )`.
 function directives(text) {
@@ -100,6 +101,6 @@ export function readGoProject(projectRoot) {
     : ["."];
   const paths = [
     ...new Set(directories.map((name) => resolve(projectRoot, name, "go.mod"))),
-  ].filter((path) => existsSync(path));
+  ].filter(isThere);
   return paths.length > 0 ? { modules: paths.map(readModule) } : null;
 }

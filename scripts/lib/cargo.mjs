@@ -1,11 +1,15 @@
 // Reads Cargo projects without running cargo, so a check needs only Node.js.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parse } from "smol-toml";
 import { globToRegExp } from "./glob.mjs";
 
+/** Unlike `existsSync`, it stops at a folder without permission, and does not call its files missing. */
+export const isThere = (path) =>
+  statSync(path, { throwIfNoEntry: false }) !== undefined;
+
 export function readToml(path) {
-  if (!existsSync(path)) return null;
+  if (!isThere(path)) return null;
   try {
     return parse(readFileSync(path, "utf8"));
   } catch (error) {
@@ -116,8 +120,7 @@ export function readCargoProject(projectRoot, workspaceRoot, projectFiles) {
     crates.set(directory, {
       name: source.package.name,
       manifest: withInheritance(source, workspace),
-      library:
-        Boolean(source.lib) || existsSync(resolve(directory, "src/lib.rs")),
+      library: Boolean(source.lib) || isThere(resolve(directory, "src/lib.rs")),
       dependencies: dependencies.map(({ name, version }) => ({
         name,
         // Without a lockfile, the manifest is the only evidence.

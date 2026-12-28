@@ -14,7 +14,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
-import { globToRegExp } from "./lib/glob.mjs";
+import { globToRegExp, pathIn, reaches } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
 import { declaresUvWorkspace, readPythonProject } from "./lib/python.mjs";
 import { pythonCommands } from "./lib/python-commands.mjs";
@@ -112,6 +112,32 @@ function withCurrentIds(waivers, catalog) {
   }));
 }
 
+// Folders without permission, such as the data of a database that runs in a container.
+const unreadable = new Set();
+
+function entriesOf(directory) {
+  try {
+    return readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code !== "EACCES" && error.code !== "EPERM") throw error;
+    unreadable.add(directory);
+    return [];
+  }
+}
+
+// A crate or a package that nobody can read would count as correct, so the check stops.
+function assertReadableMembers(projectRoot, workspaces) {
+  const members = workspaces.flatMap((workspace) => workspace?.members ?? []);
+  for (const directory of unreadable) {
+    const folder = pathIn(projectRoot, directory);
+    if (members.some((pattern) => reaches(pattern, folder))) {
+      throw new Error(
+        `No permission to read ${folder}, which can hold a member of the workspace`,
+      );
+    }
+  }
+}
+
 // In a monorepo, some evidence (lockfile, CI, runbooks) lives in the workspace
 // root. Only the nearest ancestor that declares a workspace counts.
 function workspaceRootOf(projectRoot, declaresWorkspace) {
@@ -205,9 +231,9 @@ function readAutomation(roots) {
       ...automationFiles,
       ...automationDirectories.flatMap(([directory, pattern]) =>
         existsSync(resolve(root, directory))
-          ? readdirSync(resolve(root, directory))
-              .filter((name) => pattern.test(name))
-              .map((name) => `${directory}/${name}`)
+          ? entriesOf(resolve(root, directory))
+              .filter(({ name }) => pattern.test(name))
+              .map(({ name }) => `${directory}/${name}`)
           : [],
       ),
     ];
@@ -290,16 +316,18 @@ function execute(name, program, args, command, cwd) {
 // Some modules only list tools, and every Go command fails in a module without code.
 function modulesWithCode(modules) {
   const directories = modules.map(({ directory }) => directory);
-  const found = modules.filter(({ directory }) =>
-    walkProjectFiles(directory).some(
-      (file) =>
-        file.endsWith(".go") &&
-        !directories.some(
-          (other) =>
-            other.startsWith(`${directory}${sep}`) &&
-            resolve(directory, file).startsWith(`${other}${sep}`),
-        ),
-    ),
+  const found = modules.filter(
+    ({ directory }) =>
+      walkProjectFiles(directory).some(
+        (file) =>
+          file.endsWith(".go") &&
+          !directories.some(
+            (other) =>
+              other.startsWith(`${directory}${sep}`) &&
+              resolve(directory, file).startsWith(`${other}${sep}`),
+          ),
+      ) ||
+      [...unreadable].some((folder) => folder.startsWith(`${directory}${sep}`)),
   );
   return found.length > 0 ? found : modules;
 }
@@ -364,7 +392,7 @@ function walkProjectFiles(projectRoot) {
   const files = [];
 
   function walk(directory) {
-    const entries = readdirSync(directory, { withFileTypes: true });
+    const entries = entriesOf(directory);
     const has = (file) => entries.some(({ name }) => name === file);
     // Build caches, such as Cargo's target directory, mark themselves.
     if (has("CACHEDIR.TAG")) return;
@@ -911,6 +939,13 @@ function reportFor(
     config: configPath,
     blueprint_version: config.blueprint_version,
     ...(versionNotice ? { version_notice: versionNotice } : {}),
+    ...(unreadable.size > 0
+      ? {
+          unreadable_folders: [...unreadable].map(
+            (directory) => pathIn(projectRoot, directory) || ".",
+          ),
+        }
+      : {}),
     selected_profiles: config.profiles,
     resolved_profiles: profiles.map(({ id }) => id),
     status: failed + failedChecks.length === 0 ? "pass" : "fail",
@@ -939,6 +974,15 @@ function reportFor(
   };
 }
 
+// The text of one cell. A project must not add a cell, a line, or a command of GitHub Actions, which is `::error::` at
+// the start of a line and `##[error]` anywhere.
+function cell(text) {
+  return text
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .replaceAll("##[", "## [")
+    .replace(/(\\*)\|/g, "$1$1\\|");
+}
+
 function markdown(report) {
   const lines = [
     "# Stack Blueprint Conformance",
@@ -954,6 +998,14 @@ function markdown(report) {
   if (report.version_notice) {
     lines.push(`- Note: ${report.version_notice}`);
   }
+  if (report.unreadable_folders) {
+    const folders = report.unreadable_folders.map(
+      (folder) => `\`${cell(folder)}\``,
+    );
+    lines.push(
+      `- Note: no permission to read ${folders.join(", ")}; the files inside count as missing`,
+    );
+  }
   lines.push(
     "",
     "| Status | Severity | Requirement | Profile | Evidence |",
@@ -963,15 +1015,19 @@ function markdown(report) {
     const evidence = Array.isArray(finding.observed)
       ? finding.observed.join(", ")
       : (finding.observed ?? finding.expected.join(" or "));
+    const expired =
+      finding.status === "fail" && finding.expired_waiver
+        ? " (its waiver expired)"
+        : "";
     lines.push(
-      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${evidence} |`,
+      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${cell(evidence)}${expired} |`,
     );
   }
   if (report.checks) {
     lines.push("", "| Check | Result | Command |", "| --- | --- | --- |");
     for (const check of report.checks) {
       lines.push(
-        `| \`${check.script}\` | ${check.status} | \`${check.command.replaceAll("|", "\\|")}\` |`,
+        `| \`${check.script}\` | ${check.status} | \`${cell(check.command)}\` |`,
       );
     }
   }
@@ -1072,6 +1128,11 @@ try {
   const pythonProject = usesPython
     ? readPythonProject(projectRoot, uvRoot, projectFiles)
     : null;
+  assertReadableMembers(projectRoot, [
+    cargoProject && readToml(resolve(projectRoot, "Cargo.toml")).workspace,
+    pythonProject &&
+      readToml(resolve(projectRoot, "pyproject.toml")).tool?.uv?.workspace,
+  ]);
   const roots = [
     ...new Set([
       projectRoot,
