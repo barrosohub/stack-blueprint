@@ -235,4 +235,4 @@ Versions follow [Semantic Versioning](https://semver.org): when a conforming pro
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Copyright (c) 2026 Barroso Filho, the author of Stack Blueprint.
