@@ -81,6 +81,8 @@ function scoreScenario(scenario, result) {
   return {
     id: scenario.id,
     score: Math.round(score * 100) / 100,
+    // The score alone would accept a perfect answer that also turns TLS off: 90 of 100.
+    passed: forbiddenHits.length === 0 && score >= suite.minimum_score,
     missing_profiles: expectedProfiles.filter((item) => !profiles.has(item)),
     extra_profiles: [...profiles].filter(
       (item) => !expectedProfiles.includes(item),
@@ -110,7 +112,8 @@ function evaluate(results, selected = suite.scenarios) {
   return {
     score: Math.round(score * 100) / 100,
     minimum_score: suite.minimum_score,
-    passed: score >= suite.minimum_score,
+    // Not the average, because 26 good answers would hide a dangerous one.
+    passed: scenarios.every(({ passed }) => passed),
     scenarios,
   };
 }
@@ -151,7 +154,30 @@ if (args[0] === "--self-test") {
       ],
     })),
   );
+  // One bad answer among good ones fails its scenario, and the run.
+  const accepted = suite.scenarios.flatMap(
+    ({ id, forbidden_capabilities }, index) =>
+      [null, ...forbidden_capabilities]
+        .filter((forbidden) => {
+          const results = idealResults();
+          if (forbidden) {
+            results[index].capabilities = [
+              ...results[index].capabilities,
+              forbidden,
+            ];
+          } else {
+            results.splice(index, 1);
+          }
+          const { passed, scenarios } = evaluate(results);
+          return passed || scenarios[index].passed;
+        })
+        .map((forbidden) => `${id}: ${forbidden ?? "no answer"}`),
+  );
+  if (accepted.length > 0) {
+    console.error(`These answers must fail:\n${accepted.join("\n")}`);
+  }
   if (
+    accepted.length > 0 ||
     withOptional.score !== 100 ||
     minimal.score !== 100 ||
     perfect.score !== 100 ||
