@@ -1,5 +1,6 @@
 STACK BLUEPRINT v4.8.2 (2026-12-28)
 Repository: https://github.com/barrosohub/stack-blueprint
+Copyright 2026 Barroso Filho. License: Apache-2.0, https://github.com/barrosohub/stack-blueprint/blob/main/NOTICE
 Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents.
 
 # Stack Blueprint: Frontend Guide

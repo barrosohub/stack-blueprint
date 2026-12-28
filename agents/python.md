@@ -1,4 +1,5 @@
-<!-- Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents. -->
+<!-- Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents.
+     Copyright 2026 Barroso Filho. License: Apache-2.0, https://github.com/barrosohub/stack-blueprint/blob/main/NOTICE -->
 
 # Stack Blueprint: Python Guide
 

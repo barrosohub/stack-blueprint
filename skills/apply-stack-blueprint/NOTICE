@@ -1,0 +1,15 @@
+Stack Blueprint
+Copyright 2026 Barroso Filho
+https://github.com/barrosohub/stack-blueprint
+
+Licensed under the Apache License, Version 2.0. The text is in the file LICENSE.
+SPDX-License-Identifier: Apache-2.0
+
+The section "License" of README.md, in the repository, lists the parts that you can also use under the MIT License.
+
+This product includes material of other people:
+
+- The text in assets/brand/ is drawn with the outlines of Inter, Copyright (c) 2016 The Inter Project Authors
+  (https://github.com/rsms/inter), under the SIL Open Font License 1.1 (https://openfontlicense.org).
+- docs/agents/ is adapted from https://github.com/mattpocock/skills, Copyright (c) 2026 Matt Pocock, under the MIT
+  License. The text is in docs/agents/LICENSE.

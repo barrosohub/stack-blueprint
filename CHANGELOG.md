@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Another license, and no change in the rules or in the checker. Configurations stay valid. Read [Blueprint 4.8 → 4.9](guides/migration-paths.md#blueprint-48--49).
+
 ### Changed
 
-- **The license names the author,** Barroso Filho, in place of the name of the project. It is still MIT.
+- **The license is now the Apache License 2.0** ([ADR-061](docs/adr/0035-license.md)). The use stays free, also inside a company, in a product, or for a client. Whoever distributes the blueprint keeps the license, and a modified version also keeps the credit of the [NOTICE](NOTICE).
+- **What you copy into your project is also under MIT, at your choice:** `templates/`, `blueprint.config.example.json`, and the code blocks. The [README](README.md#license) has the list.
+- **Versions up to 4.8.2 stay under MIT.**
+
+### Added
+
+- **[NOTICE](NOTICE)** with the author and the credits of other people. The skill and each generated guide now carry the license.
 
 ### Fixed
 

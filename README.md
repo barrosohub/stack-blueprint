@@ -16,7 +16,7 @@
   <a href="CHANGELOG.md"><img alt="Version 4.8.2" src="https://img.shields.io/badge/version-4.8.2-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="#the-stacks"><img alt="Stacks: React, Rust, Go, and Python" src="https://img.shields.io/badge/Stacks-React%20%C2%B7%20Rust%20%C2%B7%20Go%20%C2%B7%20Python-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="llms.txt"><img alt="Available as llms.txt" src="https://img.shields.io/badge/LLMs-llms.txt-2563EB?style=flat-square&labelColor=111827"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-2563EB?style=flat-square&labelColor=111827"></a>
+  <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2563EB?style=flat-square&labelColor=111827"></a>
 </p>
 
 <p>
@@ -235,4 +235,8 @@ Versions follow [Semantic Versioning](https://semver.org): when a conforming pro
 
 ## License
 
-[MIT](LICENSE). Copyright (c) 2026 Barroso Filho, the author of Stack Blueprint.
+Copyright 2026 Barroso Filho. Stack Blueprint is open source under the [Apache License 2.0](LICENSE). You can use it for free, also inside a company, in a product, or for a client. When you distribute it, keep the license. In a modified version, also keep the credit of the [NOTICE](NOTICE), and mark the files that you changed.
+
+**What you copy into your project is also under the [MIT License](templates/LICENSE-MIT), at your choice:** `templates/`, `blueprint.config.example.json`, and the code blocks in `stack/`, `guides/`, `targets/`, `agents/`, `llms-full.txt`, this README, and the skill `apply-stack-blueprint`.
+
+**The project that you create with the blueprint is yours,** with the license that you choose. This is a summary, and the text of each license decides. Versions up to 4.8.2 stay under the MIT License.

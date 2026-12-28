@@ -36,6 +36,7 @@ The rules grow with the risk. When in doubt, use the higher level.
 - One subject for each pull request. A release is its own pull request.
 - More than 400 changed lines, without the generated files: split it, or say why you cannot.
 - Never edit a generated file. AGENTS.md says which source to edit.
+- Your contribution has [the license](../README.md#license) of the part that it changes.
 - Add what a user of the blueprint sees to `CHANGELOG.md`, under Unreleased. The release sets the version.
 - Keep the wording of past changelog entries, ADRs, and research.
 

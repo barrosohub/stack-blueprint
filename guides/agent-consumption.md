@@ -192,6 +192,9 @@ the selected profiles, and this page. In both cases the
 agent must inspect first, present Impact Preflight, preserve project-local rules,
 apply only authorized changes, and rerun both project checks and conformance.
 
+The skill has the Apache License 2.0. When you keep a copy of it in your repository, keep the files `LICENSE` and `NOTICE` that come with it. The
+license of your own code does not change.
+
 The guides in `agents/`, `llms.txt`, and `llms-full.txt` are generated. Change
 `stack.yaml`, `agent-contract.json`, or `profiles/`, and run `pnpm generate:agents`.
 
