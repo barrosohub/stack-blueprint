@@ -1,6 +1,6 @@
 ---
 title: "Template: An AI Agent in Rust"
-version: "4.8.0"
+version: "4.8.1"
 updated: "2026-12-28"
 tier: 2
 ---

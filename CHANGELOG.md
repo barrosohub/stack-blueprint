@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.8.1] — 2026-12-28
+
+Corrects the limit of cost of two agents. Configurations stay valid. If you copied the agent in Rust or TypeScript, follow [Blueprint 4.8.0 → 4.8.1](guides/migration-paths.md#blueprint-480--481).
+
 ### Fixed
 
 - **The agents in [Rust](templates/rust-agent.md) and [TypeScript](templates/typescript-agent.md)** could count a timeout of Claude as free in the daily limit of cost for each person, because it can arrive with the status 500, or at the start of a stream. Now it keeps the highest cost of the call counted, as in Python. If you copied one of the pages, copy `NoAnswer::from_status` of `src/model.rs`, or `mayCost`, `providerError`, `errorType`, and `describe` of `src/models.ts`.
