@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.9.0] — 2026-12-28
+
 Another license, and no change in the rules or in the checker. Configurations stay valid. Read [Blueprint 4.8 → 4.9](guides/migration-paths.md#blueprint-48--49).
 
 ### Changed

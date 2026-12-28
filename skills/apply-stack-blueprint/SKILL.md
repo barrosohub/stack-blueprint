@@ -43,7 +43,7 @@ This skill works on its own, without a clone of the blueprint:
 5. Run the checker before any other change:
 
    ```sh
-   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.2 check --project <target> --format json
+   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.9.0 check --project <target> --format json
    ```
 
    Exit code `0` means the project conforms, `1` that it does not, and `2` that the
