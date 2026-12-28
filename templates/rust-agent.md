@@ -77,9 +77,9 @@ log says `invalid_request_error`. Read on 2026-12-27.
 
 **An error can cost as much as an answer.** The connection can break after the model wrote it. So the highest cost of a call
 is counted first, and it stays when the answer is lost or has no price. With Claude, that is about $0.17 for a short
-conversation: after three or four lost answers, the person waits until the next day. An error that the provider sends, such as 429,
-costs nothing here. Nothing is tried again by itself, because the provider can have written an answer that was lost. The person
-can send the question again.
+conversation: after three or four lost answers, the person waits until the next day. We count an error that the provider sends,
+such as 429, as free. A timeout after the provider got the call counts in full. Nothing is tried again by itself, because the
+provider can have written an answer that was lost. The person can send the question again.
 
 Give each tool its own limit, as `limit 20` in `list_credits`. You pay again for its result in every later call.
 
@@ -203,7 +203,7 @@ Call these from a [background job](rust-jobs.md) or a timer.
 | The person closes the page                   | The answer ends and is saved                                                                    |
 | The process dies while it saves              | Nothing of that step is saved, not even the proposal                                            |
 | The process dies after somebody allowed      | `unfinished` finds the action                                                                   |
-| The provider answers 401, 429, or 500        | 503, and no cost                                                                                |
+| The provider answers 401, 429, or 500        | 503, and we count no cost, except for a timeout                                                 |
 | The provider does not accept a conversation  | 409, which says to try again or to start another one. For example, it is too long for the model |
 | The connection breaks, or the answer is HTML | 503. The highest cost stays counted                                                             |
 | The provider sends a redirect                | 503. The key and the conversation go to no other host                                           |
@@ -324,7 +324,7 @@ pub enum End {
 
 /// Why there is no answer. An error can cost as much as an answer.
 pub enum NoAnswer {
-    /// The provider refused the call, or never got it. There is nothing to pay.
+    /// The provider refused the call, or never got it. We count no cost.
     Rejected(anyhow::Error),
     /// The same, and perhaps because of what is in the conversation. Then the next call fails too.
     BadRequest(anyhow::Error),
@@ -343,6 +343,8 @@ impl NoAnswer {
         let kind = kind.filter(is_code).unwrap_or("without a type");
         let cause = anyhow!("the provider answered {status} {kind}");
         match status {
+            // Somebody did not wait for the model. Claude can send it with the status 500 too.
+            _ if kind == "timeout_error" => Self::Lost(cause),
             400 | 413 | 422 => Self::BadRequest(cause),
             // An error inside an answer, or a server on the way that did not wait for the model.
             200..=299 | 408 | 502 | 504 | 520..=524 => Self::Lost(cause),
@@ -2493,10 +2495,15 @@ async fn a_failure_is_an_error_and_never_an_answer() {
         (StatusCode::BAD_REQUEST, error("I am Maria"), "bad request"),
         // The model may have written an answer in these cases.
         (StatusCode::GATEWAY_TIMEOUT, String::new(), "lost"),
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            error("timeout_error"),
+            "lost",
+        ),
         (StatusCode::OK, "<h1>Sign in</h1>".into(), "lost"),
         (StatusCode::OK, "{}".into(), "lost"),
     ] {
-        let kind = ["too_long", "wrong_key"].into_iter();
+        let kind = ["timeout_error", "too_long", "wrong_key"].into_iter();
         let kind = kind.filter(|kind| body.contains(kind)).collect::<String>();
         let provider = Provider::start(status, "", body).await;
         let (claude, chat_completions) = (provider.claude(), provider.chat_completions());

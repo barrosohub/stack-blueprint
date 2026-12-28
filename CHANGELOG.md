@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The agents in [Rust](templates/rust-agent.md) and [TypeScript](templates/typescript-agent.md)** could count a timeout of Claude as free in the daily limit of cost for each person, because it can arrive with the status 500, or at the start of a stream. Now it keeps the highest cost of the call counted, as in Python. If you copied one of the pages, copy `NoAnswer::from_status` of `src/model.rs`, or `mayCost`, `providerError`, `errorType`, and `describe` of `src/models.ts`.
+- **The same two pages** said that an error of the provider costs nothing. The provider does not promise it, so they now say that we count it as free.
+
 ## [4.8.0] — 2026-12-28
 
 The checker asks nothing new. If you copied the worker in TypeScript, or have an AI agent, follow [Blueprint 4.7 → 4.8](guides/migration-paths.md#blueprint-47--48).
