@@ -445,6 +445,17 @@ function matchingPaths(projectRoot, projectFiles, requirement) {
   return matched;
 }
 
+// Unit tests live in `tests/` too, so a file in such a place also needs a text that only the right ones have.
+function matchingElsewhere(projectRoot, projectFiles, requirement) {
+  const { any_of, content_any_of } = requirement.other_places;
+  return matchingPaths(projectRoot, projectFiles, {
+    ...requirement,
+    any_of,
+  }).filter((path) =>
+    fileMatchesRequirement(resolve(projectRoot, path), content_any_of),
+  );
+}
+
 function parseSemver(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -675,6 +686,9 @@ function inspectProject({
     for (const category of ["files", "evidence"]) {
       for (const requirement of profile.requirements[category]) {
         let matches = matchingPaths(projectRoot, projectFiles, requirement);
+        if (matches.length === 0 && requirement.other_places) {
+          matches = matchingElsewhere(projectRoot, projectFiles, requirement);
+        }
         if (requirement.scope) {
           const parents =
             requirement.scope === "repository"
@@ -688,7 +702,13 @@ function inspectProject({
         add(
           profile.id,
           category,
-          requirement,
+          {
+            ...requirement,
+            expected: [
+              ...requirement.any_of,
+              ...(requirement.other_places?.any_of ?? []),
+            ],
+          },
           requirementSatisfied(requirement, matches),
           observedMatches(matches),
         );

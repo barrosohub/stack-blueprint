@@ -93,6 +93,9 @@ GitHub Actions, or `.gitlab-ci.yml`. The `ci` command of
 `production-service` may be a recipe or a task too. Commented or
 printed commands do not count.
 
+`cargo test` counts as the documentation tests, because it runs them. With a filter, or with a target such as `--lib` or
+`--all-targets`, Cargo skips them, so it does not count. The other tests need cargo-nextest.
+
 ## Go Projects
 
 The checker reads `go.mod`, and every module that a `go.work` in the project uses. It does not need Go installed

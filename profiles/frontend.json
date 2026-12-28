@@ -30,7 +30,14 @@
         "id": "frontend.vite-config",
         "former_ids": ["core.vite-config"],
         "description": "A Vite configuration exists.",
-        "any_of": ["vite.config.ts", "vite.config.js", "vite.config.mts"],
+        "any_of": [
+          "vite.config.ts",
+          "vite.config.mts",
+          "vite.config.cts",
+          "vite.config.js",
+          "vite.config.mjs",
+          "vite.config.cjs"
+        ],
         "severity": "error"
       },
       {
@@ -39,9 +46,17 @@
         "description": "A Vitest configuration exists or is colocated with Vite.",
         "any_of": [
           "vitest.config.ts",
+          "vitest.config.mts",
+          "vitest.config.cts",
           "vitest.config.js",
+          "vitest.config.mjs",
+          "vitest.config.cjs",
           "vite.config.ts",
-          "vite.config.js"
+          "vite.config.mts",
+          "vite.config.cts",
+          "vite.config.js",
+          "vite.config.mjs",
+          "vite.config.cjs"
         ],
         "severity": "error"
       }

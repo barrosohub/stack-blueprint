@@ -5,6 +5,8 @@ import {
 } from "./lib/profile-graph.mjs";
 import {
   goContractFailures,
+  npmContractFailures,
+  npmPackages,
   pythonContractFailures,
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
@@ -210,6 +212,68 @@ assert.match(
   /but stack\.yaml says >=3\.11\.0 <4\.0\.0/,
 );
 
+// The names in stack.yaml that are not a package, and an `install` with an option and a pin.
+const npmStack = {
+  design_system: {
+    design_md: { current: "0.5.0", install: "@google/design.md@0.5.0" },
+  },
+  agents: { current: "7.1.20", install: "--save-exact ai@7.1.21 zod@^4.6.7" },
+  core: { min: ">=19.2.9 <20.0.0", current: "19.3.1", install: "react" },
+  rust: { crates: { react: { current: "0.1.0", install: "react@0.1" } } },
+  targets: {
+    electron: { forge_current: "8.0.1" },
+    tauri: { min: ">=2.11.1 <3.0.0", current: "2.13.0" },
+    cloudflare_workers_static_assets: {
+      tooling: "wrangler",
+      tooling_current: "4.173.1",
+      vite_plugin_current: "1.72.2",
+    },
+  },
+  test: { component_platform: { storybook: { current: "11.0.5" } } },
+};
+const npmFailures = (name, range) =>
+  npmContractFailures(npmPackages(npmStack), [
+    [
+      "profiles/any.json",
+      {
+        requirements: {
+          packages: [{ id: "any.id", any_of: [name], min_version: range }],
+        },
+      },
+    ],
+  ]).join("\n");
+
+for (const [name, range] of [
+  ["@google/design.md", ">=0.4.0 <0.6.0"],
+  ["@google/design.md", "0.5.0"],
+  ["react", ">=19.2.9 <20.0.0"],
+  ["ai", ">=7.1.20 <8.0.0"],
+  ["zod", ">=4.6.6 <5.0.0"],
+  ["wrangler", ">=4.59.1 <5.0.0"],
+  ["@cloudflare/vite-plugin", ">=1.6.0 <2.0.0"],
+  ["@electron-forge/cli", ">=8.0.0 <9.0.0"],
+  ["@storybook/react-vite", ">=11.0.0 <12.0.0"],
+  ["@tauri-apps/cli", ">=2.11.1 <3.0.0"],
+]) {
+  assert.equal(npmFailures(name, range), "", `${name} ${range}`);
+}
+for (const [name, range, expected] of [
+  // The range of 4.8.1, while the guide installed 0.5.0.
+  [
+    "@google/design.md",
+    "0.4.0",
+    /expects 0\.4\.0, but stack\.yaml installs @google\/design\.md@0\.5\.0/,
+  ],
+  ["@google/design.md", ">=0.4.0 <0.5.0", /installs @google/],
+  ["ai", ">=7.1.21 <8.0.0", /installs ai@7\.1\.20$/],
+  ["ai", ">=7.1.20 <7.1.21", /installs ai@7\.1\.21$/],
+  ["wrangler", "^4.0.0", /installs wrangler@4\.173\.1/],
+  ["react", ">=19.0.0 <20.0.0", /but stack\.yaml says >=19\.2\.9 <20\.0\.0/],
+  ["preact", ">=10.0.0 <11.0.0", /names preact, which stack\.yaml lacks/],
+]) {
+  assert.match(npmFailures(name, range), expected, `${name} ${range}`);
+}
+
 const versions = {
   packages: new Map([
     ["vite", new Set(["8.4.2"])],
@@ -275,5 +339,5 @@ for (const text of [
 }
 
 console.log(
-  "Machine-contract graph tests OK: valid, cycle, parent, duplicate, requirement ids, versions of Rust, Go, and Python, version drift.",
+  "Machine-contract graph tests OK: valid, cycle, parent, duplicate, requirement ids, versions of npm, Rust, Go, and Python, version drift.",
 );
