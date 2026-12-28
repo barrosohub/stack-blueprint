@@ -89,7 +89,7 @@ use std::time::Duration;
 
 use anyhow::{Context, ensure};
 use sqlx::{
-    PgPool,
+    ConnectOptions, PgPool,
     postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
 };
 
@@ -101,13 +101,21 @@ const PRIVATE_HOSTS: &[&str] = &[];
 fn read_options(url: &str) -> anyhow::Result<PgConnectOptions> {
     let options: PgConnectOptions = url.parse().context("read DATABASE_URL")?;
     let host = options.get_host();
-    let trusted =
-        host.starts_with('/') || LOCAL_HOSTS.contains(&host) || PRIVATE_HOSTS.contains(&host);
+    let trusted = !has_hostaddr(&options)
+        && (host.starts_with('/') || LOCAL_HOSTS.contains(&host) || PRIVATE_HOSTS.contains(&host));
     ensure!(
         trusted || matches!(options.get_ssl_mode(), PgSslMode::VerifyFull),
         "add sslmode=verify-full to DATABASE_URL"
     );
     Ok(options)
+}
+
+/// With `hostaddr`, in the address or in `PGHOSTADDR`, sqlx connects there, and `get_host` still says `localhost`.
+fn has_hostaddr(options: &PgConnectOptions) -> bool {
+    // Only the address that sqlx writes shows it, and that stops the program when a user or a host is not usual.
+    let options = options.clone().username("user").host("host");
+    let url = options.to_url_lossy();
+    url.query_pairs().any(|(key, _)| key == "hostaddr")
 }
 
 pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
@@ -379,6 +387,20 @@ async fn a_remote_database_needs_a_verified_certificate() {
         "?sslmode=verify-ca",
     ] {
         let url = format!("postgres://user:postgres@db.example.com/app{parameters}");
+        let error = api::db::connect(&url).await.unwrap_err();
+        assert!(error.to_string().contains("sslmode=verify-full"), "{error}");
+    }
+}
+
+// sqlx connects to `hostaddr` and `host`, and not to the name before the `/`. The last `sslmode` wins.
+#[tokio::test]
+async fn a_parameter_does_not_go_around_the_certificate() {
+    for address in [
+        "localhost/app?hostaddr=192.0.2.1",
+        "localhost/app?host=192.0.2.1",
+        "db.example.com/app?sslmode=verify-full&sslmode=disable",
+    ] {
+        let url = format!("postgres://user:postgres@{address}");
         let error = api::db::connect(&url).await.unwrap_err();
         assert!(error.to_string().contains("sslmode=verify-full"), "{error}");
     }

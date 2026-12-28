@@ -159,6 +159,10 @@ certificate with `require`. The templates for [Rust](../templates/rust-postgres.
 [TypeScript](../templates/postgres-jobs.md#srcdatabasets) do this. A private network without TLS is an exception to
 record: name the host, who can reach that network, and when to review it.
 
+Check what the driver uses, and not only the name before the `/`. `host` and `hostaddr` after the `?` change the server,
+and with two `sslmode`, sqlx and `pg` use the last one. The templates refuse an address that gets around the certificate
+this way.
+
 ## Post-Quantum Key Exchange
 
 Someone can record encrypted traffic today and open it when quantum computers are able to. The hybrid key
