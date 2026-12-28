@@ -214,7 +214,14 @@ export function checkDatabaseUrl(value: string | undefined): string {
   // `pg` does not read every address as `URL` does, so this asks `pg`. It does not connect.
   const { host, ssl } = new Client({ connectionString: value });
   const trusted = [...LOCAL_HOSTS, ...PRIVATE_HOSTS].includes(host);
-  const verified = ssl && searchParams.get("sslmode") === "verify-full";
+  // Its types say that `ssl` is a boolean, and it is an object. With `verify-full`, no option weakens it. When `pg` does
+  // not understand the name of the parameter, it obeys the variable PGSSLMODE.
+  const tls: unknown = ssl;
+  const verified =
+    typeof tls === "object" &&
+    tls !== null &&
+    !("rejectUnauthorized" in tls) &&
+    searchParams.get("sslmode") === "verify-full";
   if (!trusted && !verified) {
     throw new Error("Add sslmode=verify-full to DATABASE_URL");
   }
@@ -281,7 +288,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 ```ts
 import { inspect } from "node:util";
 import { Client } from "pg";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { checkDatabaseUrl } from "../src/database.ts";
 
 const remote = "postgres://user:postgres@db.example.com/app";
@@ -319,6 +326,16 @@ test.each([
   }
   expect(inspect(result)).toContain("Error: DATABASE_URL");
   expect(inspect(result)).not.toContain("horse");
+});
+
+test("refuses an address that leaves the certificate to PGSSLMODE", () => {
+  vi.stubEnv("PGSSLMODE", "no-verify");
+  const url = "postgres://user:a b@db.example.com/app?ssl%6Dode=verify-full";
+  expect(new Client({ connectionString: url }).ssl).toEqual({
+    rejectUnauthorized: false,
+  });
+  expect(() => checkDatabaseUrl(url)).toThrow("sslmode=verify-full");
+  vi.unstubAllEnvs();
 });
 
 test("refuses a parameter that it does not know", () => {

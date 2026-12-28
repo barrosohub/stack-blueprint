@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **The connection to Postgres in [Rust](templates/rust-postgres.md#srcdbrs) and [TypeScript](templates/postgres-jobs.md#srcdatabasets)** demands `sslmode=verify-full` outside your own computer, but some addresses got around it, and the password went to another server as plain text. In Rust it was `hostaddr` in the address, or the variable `PGHOSTADDR`. In TypeScript it was `host` after the `?`, two times `sslmode`, or an encoded name of the parameter. Both templates now refuse them. The agent and the jobs in TypeScript use the same file. If you copied one of the pages, follow [Blueprint 4.8.1 → 4.8.2](guides/migration-paths.md#blueprint-481--482).
+- **The connection to Postgres in [Rust](templates/rust-postgres.md#srcdbrs) and [TypeScript](templates/postgres-jobs.md#srcdatabasets)** demands `sslmode=verify-full` outside your own computer, but some addresses got around it, and the password went to another server as plain text. In Rust it was `hostaddr` in the address, or the variable `PGHOSTADDR`. In TypeScript it was `host` after the `?`, two times `sslmode`, or an encoded name of the parameter, also with `PGSSLMODE=no-verify`, which accepts any certificate. Both templates now refuse them. The agent and the jobs in TypeScript use the same file. If you copied one of the pages, follow [Blueprint 4.8.1 → 4.8.2](guides/migration-paths.md#blueprint-481--482).
 - **The same check in TypeScript** wrote the whole `DATABASE_URL`, with the password, in the log when the address was not valid. Now the error does not have the address.
 
 ## [4.8.1] — 2026-12-28
