@@ -183,17 +183,54 @@ Outside your own computer, the address ends with `?sslmode=verify-full`. Without
 and the data as plain text, even to a server that offers TLS. With your own certificate authority, add
 `&sslrootcert=/path/to/ca.pem`.
 
+The address can have only these two parameters, each one once. `pg` obeys others, and `?host=` sends the password to another
+server. Remove `channel_binding` from the address that Neon shows, because `pg` does not use it.
+
+The variable `NODE_TLS_REJECT_UNAUTHORIZED=0` makes Node accept any certificate, so the check also refuses it for a host
+that is not in the two lists. The check runs once, so do not set the variable in your code. For your own certificate
+authority, use `sslrootcert`.
+
 ```ts
-const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+import { Client } from "pg";
+
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1"];
 /** Hosts of a private network without TLS. Record the reason for each one. */
 const PRIVATE_HOSTS: string[] = [];
+const PARAMETERS = ["sslmode", "sslrootcert"];
 
 /** Refuses a connection that somebody on the way could read or answer. */
 export function checkDatabaseUrl(value: string | undefined): string {
   if (!value) throw new Error("DATABASE_URL is missing");
-  const { hostname, searchParams } = new URL(value);
-  const trusted = [...LOCAL_HOSTS, ...PRIVATE_HOSTS].includes(hostname);
-  if (!trusted && searchParams.get("sslmode") !== "verify-full") {
+  // The error of `new URL` has the whole address, and Node writes it to the log with the password.
+  const searchParams = URL.parse(value)?.searchParams;
+  if (!searchParams) throw new Error("DATABASE_URL is not a valid address");
+  const names = [...searchParams.keys()];
+  // `pg` takes the last one of two, and `get` takes the first.
+  const refused = names.some(
+    (name, index) => !PARAMETERS.includes(name) || names.indexOf(name) < index,
+  );
+  if (refused) {
+    // Not the name, because the end of a password with a "?" looks like one.
+    throw new Error(
+      `DATABASE_URL can have only ${PARAMETERS.join(" and ")}, each one once`,
+    );
+  }
+  // `pg` does not read every address as `URL` does, so this asks `pg`. It does not connect.
+  const { host, ssl } = new Client({ connectionString: value });
+  const trusted = [...LOCAL_HOSTS, ...PRIVATE_HOSTS].includes(host);
+  // With this variable, Node accepts any certificate when `pg` gives no option of its own.
+  if (!trusted && process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+    throw new Error("Remove NODE_TLS_REJECT_UNAUTHORIZED=0");
+  }
+  // Its types say that `ssl` is a boolean, and it is an object. With `verify-full`, `pg` puts no weaker option in it.
+  // When `pg` does not understand the name of the parameter, it obeys the variable PGSSLMODE.
+  const tls: unknown = ssl;
+  const verified =
+    typeof tls === "object" &&
+    tls !== null &&
+    !("rejectUnauthorized" in tls) &&
+    searchParams.get("sslmode") === "verify-full";
+  if (!trusted && !verified) {
     throw new Error("Add sslmode=verify-full to DATABASE_URL");
   }
   return value;
@@ -257,7 +294,9 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 ### `test/database.test.ts`
 
 ```ts
-import { expect, test } from "vitest";
+import { inspect } from "node:util";
+import { Client } from "pg";
+import { expect, test, vi } from "vitest";
 import { checkDatabaseUrl } from "../src/database.ts";
 
 const remote = "postgres://user:postgres@db.example.com/app";
@@ -268,6 +307,70 @@ test.each(["", "?sslmode=prefer", "?sslmode=require", "?sslmode=verify-ca"])(
     expect(() => checkDatabaseUrl(remote + parameters)).toThrow("verify-full");
   },
 );
+
+// Each one shows a safe address to `URL`, and `pg` does something else with it.
+test.each([
+  [
+    "another host",
+    "postgres://user@localhost/app?host=db.example.com",
+    "can have only",
+  ],
+  ["no TLS", `${remote}?sslmode=verify-full&sslmode=disable`, "each one once"],
+  [
+    "any certificate",
+    `${remote}?sslmode=verify-full&sslmode=no-verify`,
+    "each one once",
+  ],
+  // With a space in the address, `pg` does not decode the name of the parameter.
+  [
+    "no TLS",
+    "postgres://user:a b@db.example.com/app?ssl%6Dode=verify-full",
+    "Add sslmode=verify-full",
+  ],
+])("refuses an address that gives %s: %s", (_, url, message) => {
+  const { host, ssl } = new Client({ connectionString: url });
+  expect({ host, ssl }).not.toEqual({ host: new URL(url).hostname, ssl: {} });
+  expect(() => checkDatabaseUrl(url)).toThrow(message);
+});
+
+test.each([
+  ["a port that is not a number", "", "localhost:port"],
+  ["a password with a question mark", "1?", "localhost"],
+])("the error for %s does not show the password", (_, start, host) => {
+  const url = `postgres://user:${start}horse@${host}/app`;
+  let result: unknown;
+  try {
+    result = checkDatabaseUrl(url);
+  } catch (error) {
+    result = error;
+  }
+  expect(inspect(result)).toContain("Error: DATABASE_URL");
+  expect(inspect(result)).not.toContain("horse");
+});
+
+test("refuses an address that leaves the certificate to PGSSLMODE", () => {
+  vi.stubEnv("PGSSLMODE", "no-verify");
+  const url = "postgres://user:a b@db.example.com/app?ssl%6Dode=verify-full";
+  expect(new Client({ connectionString: url }).ssl).toEqual({
+    rejectUnauthorized: false,
+  });
+  expect(() => checkDatabaseUrl(url)).toThrow("sslmode=verify-full");
+  vi.unstubAllEnvs();
+});
+
+test("refuses a remote database when Node accepts any certificate", () => {
+  vi.stubEnv("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+  const url = `${remote}?sslmode=verify-full`;
+  expect(() => checkDatabaseUrl(url)).toThrow("NODE_TLS_REJECT_UNAUTHORIZED");
+  const local = "postgres://user:postgres@localhost/app";
+  expect(checkDatabaseUrl(local)).toBe(local);
+  vi.unstubAllEnvs();
+});
+
+test("refuses a parameter that it does not know", () => {
+  const url = "postgres://user@localhost/app?hostaddr=192.0.2.1";
+  expect(() => checkDatabaseUrl(url)).toThrow("sslmode and sslrootcert");
+});
 
 test("accepts a verified certificate, and your own computer", () => {
   for (const url of [
