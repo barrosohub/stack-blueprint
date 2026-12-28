@@ -1,7 +1,7 @@
 ---
 title: "Backend and Tools in Rust"
-version: "4.6.0"
-updated: "2026-12-26"
+version: "4.8.0"
+updated: "2026-12-28"
 tier: 1
 ---
 
