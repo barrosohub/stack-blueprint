@@ -1,7 +1,7 @@
 ---
 title: "Template: Background Jobs in TypeScript"
 version: "4.5.1"
-updated: "2026-12-26"
+updated: "2026-12-27"
 tier: 2
 ---
 
@@ -33,6 +33,7 @@ pg-boss creates its tables in the `pgboss` schema when it starts.
 | It fails after the last retry          | It moves to the `receipts-failed` queue                    |
 | The message has an unknown format      | It moves to `receipts-failed`, without another attempt     |
 | The work takes longer than 60 seconds  | The attempt fails                                          |
+| Postgres restarts                      | The worker connects again and goes on                      |
 | The worker receives `SIGTERM`          | It finishes the jobs that it started, and takes no other   |
 | The worker dies in the middle of a job | Another worker runs the job in less than a minute          |
 | The worker dies in the last attempt    | It moves to `receipts-failed`                              |
@@ -98,7 +99,8 @@ export async function startJobs(connectionString: string): Promise<PgBoss> {
     monitorIntervalSeconds: CHECK_SECONDS,
   });
   boss.on("error", (error) => {
-    console.error({ event: "jobs_error", error: String(error) });
+    // pg-boss can give an object that is not an `Error`, and `String` would hide its message.
+    console.error({ event: "jobs_error", error: error.message });
   });
   await boss.start();
   await boss.createQueue(FAILED_RECEIPTS);
@@ -168,6 +170,10 @@ async function sendReceipt(pool: Pool, orderId: string): Promise<void> {
 }
 ```
 
+The pool of the API needs the `error` listener of `src/worker.ts` too. While a transaction holds a client, the pool
+does not listen for it, so call `client.on("error", …)` before `begin`, and remove the listener before `release()`.
+Otherwise, a connection that breaks there stops the API.
+
 An external effect, such as an email, has no primary key. Send a key that the provider
 remembers, such as `receipt-${orderId}`, and record the result after it.
 
@@ -208,6 +214,10 @@ import {
 
 const connectionString = checkDatabaseUrl(process.env["DATABASE_URL"]);
 const pool = new Pool({ connectionString, max: CONCURRENCY });
+// Without this listener, the worker dies when Postgres closes a connection that nobody uses.
+pool.on("error", (error) => {
+  console.error({ event: "database_connection_lost", error: String(error) });
+});
 const boss = await startJobs(connectionString);
 await workOnReceipts(boss, pool);
 
@@ -285,6 +295,7 @@ import {
   beforeAll,
   beforeEach,
   expect,
+  onTestFinished,
   test,
   vi,
 } from "vitest";
@@ -339,10 +350,17 @@ const receipts = (orderId: string) =>
   count("receipts where order_id = $1", [orderId]);
 
 function startWorker(): ChildProcess {
-  return spawn(process.execPath, ["src/worker.ts"], {
+  const worker = spawn(process.execPath, ["src/worker.ts"], {
     stdio: "inherit",
-    env: { ...process.env, DATABASE_URL: connectionString },
+    env: {
+      ...process.env,
+      DATABASE_URL: connectionString,
+      PGAPPNAME: "worker",
+    },
   });
+  // A test that fails must not leave its worker behind.
+  onTestFinished(() => void worker.kill("SIGKILL"));
+  return worker;
 }
 async function end(worker: ChildProcess, signal: NodeJS.Signals) {
   const exit = once(worker, "exit");
@@ -409,6 +427,26 @@ test("an invalid job does not stop the others", async () => {
     expect(await receipts(orderId)).toBe(1);
   }, waiting);
 });
+
+test("the worker goes on after the database closes its connection", async () => {
+  const [before, after] = [randomUUID(), randomUUID()];
+  const worker = startWorker();
+  await placeOrder(before, "commit");
+  await vi.waitFor(async () => {
+    expect(await receipts(before)).toBe(1);
+  }, waiting);
+  const closed = await pool.query(
+    `select pg_terminate_backend(pid) from pg_stat_activity
+     where datname = current_database() and application_name = 'worker'`,
+  );
+  // pg-boss has another name for its own connections, and handles this itself.
+  expect(closed.rowCount).toBe(1);
+  await placeOrder(after, "commit");
+  await vi.waitFor(async () => {
+    expect(await receipts(after)).toBe(1);
+  }, waiting);
+  expect(await end(worker, "SIGTERM")).toEqual([0, null]);
+}, 30_000);
 
 test("another worker finishes the job of a killed one", async () => {
   const orderId = randomUUID();
