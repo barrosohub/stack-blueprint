@@ -1,6 +1,7 @@
 ---
 name: apply-stack-blueprint
 description: Apply or audit the Stack Blueprint in an existing or new repository. Use when an agent must inspect a project, select capability-gated profiles, create a blueprint.config.json contract, plan safe changes, run conformance, or verify that implementation evidence matches the blueprint without blanket-installing its catalog.
+license: Apache-2.0. See LICENSE and NOTICE in this folder.
 ---
 
 # Apply Stack Blueprint

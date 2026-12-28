@@ -26,6 +26,8 @@ if (stack.blueprint_version !== contract.blueprint_version) {
 const repository = "https://github.com/barrosohub/stack-blueprint";
 const notice =
   "Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents.";
+// Each copy needs its license, because people take one file without the repository.
+const license = `Copyright 2026 Barroso Filho. License: Apache-2.0, ${repository}/blob/main/NOTICE`;
 const bullets = (items) => items.map(({ rule }) => `- ${rule}`).join("\n");
 
 function at(path) {
@@ -335,13 +337,19 @@ const outputs = new Map([
   ...generated.flatMap(([id, text]) =>
     ["agents", "skills/apply-stack-blueprint/references"].map((directory) => [
       `${directory}/${id}.md`,
-      `<!-- ${notice} -->\n\n${text}`,
+      `<!-- ${notice}\n     ${license} -->\n\n${text}`,
     ]),
   ),
+  // An installed skill leaves the repository, so the license goes with it.
+  ...["LICENSE", "NOTICE"].map((name) => [
+    `skills/apply-stack-blueprint/${name}`,
+    read(name),
+  ]),
   [
     "llms-full.txt",
     `STACK BLUEPRINT v${stack.blueprint_version} (${stack.updated})
 Repository: ${repository}
+${license}
 ${notice}
 
 ${generated.map(([, text]) => text).join("\n")}`,
@@ -352,6 +360,7 @@ ${generated.map(([, text]) => text).join("\n")}`,
 
 > Technology decisions, rules, and checks for coding agents. Version ${stack.blueprint_version}
 > (${stack.updated}). It covers frontends in React, and backends and tools in Rust, Go, or Python. ${notice}
+> ${license}
 
 Using the blueprint in a project? Read only the guide for its stack first, then open the
 page for the layer you are changing.

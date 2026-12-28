@@ -9,6 +9,17 @@ tier: 2
 
 > How to migrate from common legacy setups to the Stack Blueprint.
 
+## Blueprint 4.8 → 4.9
+
+Configurations stay valid, and no project starts to fail. The license changes from MIT to the Apache License 2.0:
+
+1. **Nothing changes in what you have:** versions up to 4.8.2 stay under the MIT License. Templates and code blocks are
+   [also under MIT](../README.md#license) in 4.9.
+2. **A copy of the skill in your repository:** when you update it, keep the `LICENSE` and the `NOTICE` that come with it. For a
+   copy of a guide of `agents/`, copy both files from this repository.
+3. **A modified version of the blueprint that you distribute:** keep the credit of the [NOTICE](../NOTICE), and mark the files
+   that you changed.
+
 ## Blueprint 4.8.1 → 4.8.2
 
 Configurations stay valid, and no project starts to fail. Do one step when you copied the connection to Postgres in Rust

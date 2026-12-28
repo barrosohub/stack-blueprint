@@ -7,7 +7,7 @@ description: >
   Covers safe update procedures, cross-reference validation, version
   bumps, technology evaluation, and protection of consolidated decisions.
 compatibility: Designed for Claude Code, VSCode Copilot, Codex, and Antigravity.
-license: MIT
+license: Apache-2.0
 metadata:
   author: barrosohub
   version: "1.7"

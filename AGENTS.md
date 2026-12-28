@@ -23,11 +23,12 @@ rules in `agents/` describe consuming projects, not this one.
 | A Rust template                           | `templates/rust-*.md`                                                                           | `pnpm test:rust-templates`      |
 | A Go template, or a banned Go module      | `templates/go-*.md`; bans in `stack.yaml`                                                       | `pnpm test:go-templates`        |
 | A Python template                         | `templates/python-*.md`                                                                         | `pnpm test:python-templates`    |
+| The license or a credit                   | `LICENSE`, `NOTICE`; a new decision for a new license                                           | `pnpm generate:agents`          |
 | The agent in TypeScript                   | `templates/typescript-agent.md`                                                                 | `pnpm test:agent-template`      |
 | The template with React and Rust          | `templates/react-rust.md`                                                                       | `pnpm test:full-stack-template` |
 | A queue template in TypeScript            | `templates/cloudflare-queues.md`, `templates/postgres-jobs.md`                                  | `pnpm test:queue-templates`     |
 
-`agents/*.md`, `llms.txt`, `llms-full.txt`, and the skill's `references/` are generated.
+`agents/*.md`, `llms.txt`, `llms-full.txt`, and the `references/`, `LICENSE`, and `NOTICE` of the skill are generated.
 Never edit them by hand.
 
 ## Checks
