@@ -48,7 +48,7 @@ A language model is HTTP and JSON, so it does not choose the language of the bac
 
 | Language   | Choice                                                                                                                                       | State                                 |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Rust       | **No framework:** the SDK of the model, and the [template](../templates/rust-agent.md)                                                       | Tested in CI                          |
+| Rust       | **No framework:** the SDK of the model, and the [template](../templates/rust-agent.md)                                                       | Tested in CI, without the real Claude |
 | TypeScript | [Vercel AI SDK](https://ai-sdk.dev/), and the [template](../templates/typescript-agent.md). Alternative: TanStack AI                         | Tested in CI, without the real Claude |
 | Python     | [Pydantic AI](https://pydantic.dev/docs/ai/overview/), and the [template](../templates/python-agent.md). Alternatives: LangGraph, Google ADK | Tested in CI, without the real Claude |
 | Go         | No framework: the SDK of the model, with the design of the Rust template                                                                     | Not tested                            |
@@ -90,7 +90,9 @@ They hold for every language, with a framework or without it.
 10. **Code that a model wrote runs in an isolated machine or container.** A restricted interpreter is not one.
 11. **Turn off the telemetry of the framework.** The model calls go to your own [traces](observability.md), without the
     text of the conversation.
-12. **Pin the exact version, and wait seven days** before you take a new one. Three packages for agents had
+12. **Install the exact version, and wait seven days** before you take a new one: `--save-exact` in npm, `@=` in Cargo, and
+    in Python the `uv.lock`, installed with `--locked`. A range in `stack.yaml` only says which versions this blueprint
+    accepts. Three packages for agents had
     [malicious releases](../docs/research/2026-12-agent-frameworks.md#malicious-releases) in 2026.
 
 ## What it costs
