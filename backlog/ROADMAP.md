@@ -151,8 +151,10 @@ rather than executable application boilerplate.
 
 ### v4.8.0 — AI Agents
 
-- [ ] One default and at most two alternatives for Python, and guidance for Rust and TypeScript, chosen with the [agent framework criteria](../docs/research/2026-12-vector-and-agent-candidates.md#what-an-agent-framework-must-prove)
-- [ ] A rule for when a project needs a framework and when a model SDK is enough
+- [x] When a project needs an [agent, and a framework](../stack/agents.md) (`ADR-059`)
+- [x] A tested [agent in Rust](../templates/rust-agent.md), without a framework
+- [ ] A tested template for TypeScript, with Vercel AI SDK
+- [ ] A tested template for Python, with Pydantic AI
 
 ### Later — Extended Targets
 

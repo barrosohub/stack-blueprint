@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **[AI agents](stack/agents.md)** (`ADR-059`): when a project needs one, whether it needs a framework, twelve rules, and what a model costs. The rule `activation.agents` is in the contract of every stack.
+- **[An agent in Rust](templates/rust-agent.md),** without a framework: it answers customers, and proposes an action that an employee approves. It has a route for the browser, which needs your login, and a limit of cost for each person. It works with Claude, or with an open model on your own machine at $0. CI tests it without a real model.
+- **[A comparison of six agent frameworks](docs/research/2026-12-agent-frameworks.md),** with the scripts. In none of them is the approval enough: the same one could run a tool more than once.
+
+### Changed
+
+- **`agent_records::propose` in the [Rust template with Postgres](templates/rust-agent-records.md)** takes a connection, and not the pool, so that a proposal can be saved together with other rows. The new function `waiting` lists the proposals without a decision. A project that copied the page can keep its version.
+- **Vercel AI SDK and Pydantic AI** are decided for TypeScript and Python, and in test: there is no template for them yet.
+
 ### Fixed
 
 - **The worker of [Background Jobs in TypeScript](templates/postgres-jobs.md)** could stop when Postgres restarted, because nothing listened for a connection that broke while nobody used it. If you copied `src/worker.ts`, add the `pool.on("error", …)` of the page. The API needs the same, and the page says where. The errors of pg-boss now have their message in the log.

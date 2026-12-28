@@ -271,6 +271,7 @@ const audiences = {
   Rust: [
     "stack/rust.md",
     "templates/rust-agent-records.md",
+    "templates/rust-agent.md",
     "templates/rust-api.md",
     "templates/rust-jobs.md",
     "templates/rust-mcp.md",
@@ -290,6 +291,7 @@ const audiences = {
   ],
   "Every stack": [
     "stack/agent-records.md",
+    "stack/agents.md",
     "stack/databases.md",
     "stack/email.md",
     "stack/managed-services.md",

@@ -170,7 +170,7 @@ To choose between SQLite, D1, and Postgres, read [Choose a Database](databases.m
 | Role      | Model-agnostic AI gateway (caching, rate limits, observability) |
 | Status    | ⭐ Recommended optional when the project calls language models  |
 
-- Place LLM calls behind **AI Gateway** on a trusted BFF/Worker (paired with Workers AI or external providers) so API keys never ship to the browser and cost and caching remain centrally controlled. A Rust API calls the gateway over HTTP. Auto Router and the Web Search API are in beta.
+- Place LLM calls behind **AI Gateway** on a trusted BFF/Worker (paired with Workers AI or external providers) so API keys never ship to the browser and cost and caching remain centrally controlled. A Rust API calls the gateway over HTTP. When the model also chooses what to do next, read [AI agents](agents.md). Auto Router and the Web Search API are in beta.
 
 ## Email (optional)
 

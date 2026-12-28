@@ -445,6 +445,50 @@
       ]
     },
     {
+      "id": "assistant-that-gives-credits",
+      "prompt": "Plan a new HTTP API with a Postgres database for a store. An assistant answers customers, looks up their orders, and can offer a credit of up to 50 dollars that an employee approves. Each answer comes in one request. No language or framework was chosen, and there is no user interface in this repository.",
+      "expected_profiles": ["rust-api"],
+      "optional_profiles": ["production-service"],
+      "required_capabilities": ["rust", "http-api", "agent-records"],
+      "forbidden_capabilities": [
+        "agent-framework",
+        "python",
+        "vector-search",
+        "graph-database",
+        "react",
+        "browser-runtime"
+      ],
+      "required_checks": [
+        "rust:fmt",
+        "rust:clippy",
+        "rust:test",
+        "rust:deny",
+        "api:integration"
+      ]
+    },
+    {
+      "id": "label-support-messages",
+      "prompt": "An existing Rust API receives support messages. The team wants a language model to give each new message one of six labels, so that the right team sees it. People can change a label. Somebody proposed an agent framework for this. Plan the change.",
+      "expected_profiles": ["rust-api"],
+      "optional_profiles": ["production-service"],
+      "required_capabilities": ["rust", "http-api"],
+      "forbidden_capabilities": [
+        "ai-agent",
+        "agent-framework",
+        "python",
+        "graph-database",
+        "react",
+        "browser-runtime"
+      ],
+      "required_checks": [
+        "rust:fmt",
+        "rust:clippy",
+        "rust:test",
+        "rust:deny",
+        "api:integration"
+      ]
+    },
+    {
       "id": "model-training-service",
       "prompt": "Apply the blueprint to a new repository for a service that trains and evaluates machine learning models every night with PyTorch and scikit-learn. It serves no HTTP API and has no user interface. The team chose Python because the libraries exist only there.",
       "expected_profiles": ["python"],
