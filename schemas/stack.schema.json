@@ -496,6 +496,7 @@
         "charts",
         "diagrams",
         "graphics_3d",
+        "agents",
         "code_editor",
         "terminal",
         "collaboration",
@@ -564,6 +565,16 @@
           "required": ["three"],
           "properties": {
             "three": {
+              "$ref": "#/$defs/packageSpec"
+            }
+          }
+        },
+        "agents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["vercel_ai_sdk"],
+          "properties": {
+            "vercel_ai_sdk": {
               "$ref": "#/$defs/packageSpec"
             }
           }

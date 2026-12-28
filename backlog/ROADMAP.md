@@ -153,7 +153,7 @@ rather than executable application boilerplate.
 
 - [x] When a project needs an [agent, and a framework](../stack/agents.md) (`ADR-059`)
 - [x] A tested [agent in Rust](../templates/rust-agent.md), without a framework
-- [ ] A tested template for TypeScript, with Vercel AI SDK
+- [x] A tested [agent in TypeScript](../templates/typescript-agent.md), with Vercel AI SDK and a page in React
 - [ ] A tested template for Python, with Pydantic AI
 
 ### Later — Extended Targets

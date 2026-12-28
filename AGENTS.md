@@ -23,6 +23,7 @@ rules in `agents/` describe consuming projects, not this one.
 | A Rust template                           | `templates/rust-*.md`                                                                           | `pnpm test:rust-templates`      |
 | A Go template, or a banned Go module      | `templates/go-*.md`; bans in `stack.yaml`                                                       | `pnpm test:go-templates`        |
 | A Python template                         | `templates/python-*.md`                                                                         | `pnpm test:python-templates`    |
+| The agent in TypeScript                   | `templates/typescript-agent.md`                                                                 | `pnpm test:agent-template`      |
 | The template with React and Rust          | `templates/react-rust.md`                                                                       | `pnpm test:full-stack-template` |
 | A queue template in TypeScript            | `templates/cloudflare-queues.md`, `templates/postgres-jobs.md`                                  | `pnpm test:queue-templates`     |
 
@@ -46,6 +47,8 @@ Never edit them by hand.
   a Postgres where it can create databases.
 - `pnpm test:queue-templates` tests the two TypeScript templates for jobs. It needs the network,
   and `DATABASE_URL` for the Postgres one.
+- `pnpm test:agent-template` tests the agent in TypeScript, without a real model. It needs the network, and `DATABASE_URL`
+  for a Postgres where it can create databases and users.
 - `pnpm test:compatibility-dates` starts a Worker with each compatibility date in the
   documents. It needs the network.
 - `pnpm test:security-template` runs the scripts of the security review workflow against the
