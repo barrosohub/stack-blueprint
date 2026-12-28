@@ -9,7 +9,11 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.8.0 (2026-12-28)
+## Current: v4.8.1 (2026-12-28)
+
+- [x] **The limit of cost of the agents in Rust and TypeScript:** a timeout of the model counts in full, with a test for each case
+
+## Previous: v4.8.0 (2026-12-28)
 
 - [x] When a project needs an [agent, and a framework](../stack/agents.md) (`ADR-059`)
 - [x] A tested [agent in Rust](../templates/rust-agent.md), without a framework

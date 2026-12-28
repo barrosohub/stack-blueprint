@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.8.0"
+version: "4.8.1"
 updated: "2026-12-28"
 tier: 2
 ---
@@ -8,6 +8,15 @@ tier: 2
 # Migration Paths
 
 > How to migrate from common legacy setups to the Stack Blueprint.
+
+## Blueprint 4.8.0 → 4.8.1
+
+Configurations stay valid, and the checker asks nothing new. Do one step when you copied the agent in Rust or TypeScript.
+Without it, a timeout of the model can stay out of the limit of cost for each person.
+
+1. **[The agent in Rust](../templates/rust-agent.md):** copy `NoAnswer::from_status` of `src/model.rs`.
+2. **[The agent in TypeScript](../templates/typescript-agent.md):** copy `mayCost`, `providerError`, `errorType`, and
+   `describe` of `src/models.ts`.
 
 ## Blueprint 4.7 → 4.8
 
@@ -192,7 +201,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.1 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 
