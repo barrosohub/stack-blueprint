@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The worker of [Background Jobs in TypeScript](templates/postgres-jobs.md)** could stop when Postgres restarted, because nothing listened for a connection that broke while nobody used it. If you copied `src/worker.ts`, add the `pool.on("error", …)` of the page. The API needs the same, and the page says where. The errors of pg-boss now have their message in the log.
+
 ## [4.7.0] — 2026-12-27
 
 The checker asks nothing new. It shows a warning, and does not fail, for a project that uses SurrealDB or FalkorDB. A project that uses Motion for simple effects still conforms. If you copied a template, or have a Python project without a profile, follow [Blueprint 4.6 → 4.7](guides/migration-paths.md#blueprint-46--47).
