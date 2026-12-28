@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.8.1"
+version: "4.8.2"
 updated: "2026-12-28"
 tier: 2
 ---
@@ -8,6 +8,24 @@ tier: 2
 # Migration Paths
 
 > How to migrate from common legacy setups to the Stack Blueprint.
+
+## Blueprint 4.8.1 → 4.8.2
+
+Configurations stay valid, and no project starts to fail. Do one step when you copied the connection to Postgres in Rust
+or TypeScript. Without it, an address can name a local host and connect to another server, without a certificate.
+
+1. **[Rust](../templates/rust-postgres.md#srcdbrs):** copy `LOCAL_HOSTS`, `read_options`, and `has_hostaddr` of `src/db.rs`,
+   and add `ConnectOptions` to its `use sqlx::{…}`.
+2. **[TypeScript](../templates/postgres-jobs.md#srcdatabasets):** copy `src/database.ts`. The
+   [agent](../templates/typescript-agent.md) uses the same file. The address can now have only `sslmode` and
+   `sslrootcert`, so remove others, such as `channel_binding`, before you deploy. Remove the variable
+   `NODE_TLS_REJECT_UNAUTHORIZED=0` too, because the program does not start with it when the database is on another machine
+   that is not in `PRIVATE_HOSTS`.
+
+Look at the addresses that you use now: `host` or `hostaddr` after the `?`, two times `sslmode`, and the variable
+`PGHOSTADDR` in Rust. If one of them pointed to a server outside your machine, change the password. Change it too when a
+program in TypeScript used a database on another machine with `NODE_TLS_REJECT_UNAUTHORIZED=0`, and when the
+log of a program in TypeScript has the message `Invalid URL`, because the address with the password is next to it.
 
 ## Blueprint 4.8.0 → 4.8.1
 
@@ -201,7 +219,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.1 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.2 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

@@ -1,7 +1,7 @@
 ---
 title: "Security & Supply Chain"
-version: "4.7.0"
-updated: "2026-12-27"
+version: "4.8.2"
+updated: "2026-12-28"
 tier: 1
 scope: "mandatory"
 ---
@@ -158,6 +158,10 @@ certificate with `require`. The templates for [Rust](../templates/rust-postgres.
 [Python](../templates/python-postgres.md#the-address-of-the-database), and
 [TypeScript](../templates/postgres-jobs.md#srcdatabasets) do this. A private network without TLS is an exception to
 record: name the host, who can reach that network, and when to review it.
+
+Check what the driver uses, and not only the name before the `/`. `host` and `hostaddr` after the `?` change the server,
+and with two `sslmode`, sqlx and `pg` use the last one. The templates refuse an address that gets around the certificate
+this way.
 
 ## Post-Quantum Key Exchange
 

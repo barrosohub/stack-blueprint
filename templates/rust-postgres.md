@@ -1,7 +1,7 @@
 ---
 title: "Template: Rust with Postgres"
-version: "4.7.0"
-updated: "2026-12-27"
+version: "4.8.2"
+updated: "2026-12-28"
 tier: 2
 ---
 
@@ -89,11 +89,12 @@ use std::time::Duration;
 
 use anyhow::{Context, ensure};
 use sqlx::{
-    PgPool,
+    ConnectOptions, PgPool,
     postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
 };
 
-const LOCAL_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
+// sqlx keeps the brackets of `@[::1]`, and `?host=::1` has none.
+const LOCAL_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "[::1]", "::1"];
 /// Hosts of a private network without TLS. Record the reason for each one.
 const PRIVATE_HOSTS: &[&str] = &[];
 
@@ -101,13 +102,27 @@ const PRIVATE_HOSTS: &[&str] = &[];
 fn read_options(url: &str) -> anyhow::Result<PgConnectOptions> {
     let options: PgConnectOptions = url.parse().context("read DATABASE_URL")?;
     let host = options.get_host();
-    let trusted =
-        host.starts_with('/') || LOCAL_HOSTS.contains(&host) || PRIVATE_HOSTS.contains(&host);
+    let hostaddr = has_hostaddr(&options);
+    let trusted = !hostaddr
+        && (host.starts_with('/') || LOCAL_HOSTS.contains(&host) || PRIVATE_HOSTS.contains(&host));
     ensure!(
         trusted || matches!(options.get_ssl_mode(), PgSslMode::VerifyFull),
-        "add sslmode=verify-full to DATABASE_URL"
+        "add sslmode=verify-full to DATABASE_URL{}",
+        if hostaddr {
+            ", or remove hostaddr and PGHOSTADDR"
+        } else {
+            ""
+        }
     );
     Ok(options)
+}
+
+/// With `hostaddr`, in the address or in `PGHOSTADDR`, sqlx connects there, and `get_host` still says `localhost`.
+fn has_hostaddr(options: &PgConnectOptions) -> bool {
+    // Only the address that sqlx writes shows it, and that stops the program when a user or a host is not usual.
+    let options = options.clone().username("user").host("host");
+    let url = options.to_url_lossy();
+    url.query_pairs().any(|(key, _)| key == "hostaddr")
 }
 
 pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
@@ -355,6 +370,8 @@ These tests do not use the database, so their pool never connects.
 ### `tests/db.rs`
 
 ```rust
+use std::{env, process::Command};
+
 use sqlx::{ConnectOptions, PgPool};
 
 #[sqlx::test]
@@ -382,6 +399,47 @@ async fn a_remote_database_needs_a_verified_certificate() {
         let error = api::db::connect(&url).await.unwrap_err();
         assert!(error.to_string().contains("sslmode=verify-full"), "{error}");
     }
+}
+
+// sqlx connects to `hostaddr` and `host`, and not to the name before the `/`. The last `sslmode` wins.
+#[tokio::test]
+async fn a_parameter_does_not_go_around_the_certificate() {
+    for address in [
+        "localhost/app?hostaddr=192.0.2.1",
+        "localhost/app?host=192.0.2.1",
+        "db.example.com/app?sslmode=verify-full&sslmode=disable",
+    ] {
+        let url = format!("postgres://user:postgres@{address}");
+        let error = api::db::connect(&url).await.unwrap_err();
+        assert!(error.to_string().contains("sslmode=verify-full"), "{error}");
+    }
+}
+
+// A test cannot change its own environment without `unsafe`, so it starts itself again with the variable.
+#[tokio::test]
+async fn a_variable_does_not_go_around_the_certificate() {
+    if env::var_os("PGHOSTADDR").is_none() {
+        let output = Command::new(env::current_exe().unwrap())
+            .args(["--exact", "a_variable_does_not_go_around_the_certificate"])
+            .env("PGHOSTADDR", "192.0.2.1")
+            .output()
+            .unwrap();
+        // With a wrong name, the program runs no test and has no error.
+        let report = String::from_utf8_lossy(&output.stdout);
+        assert!(report.contains("1 passed"), "{report}");
+        return;
+    }
+    let url = "postgres://user:postgres@localhost/app";
+    let error = api::db::connect(url).await.unwrap_err();
+    assert!(error.to_string().contains("PGHOSTADDR"), "{error}");
+}
+
+// Nothing listens on port 1, so an address that passes the check gives the error of the connection.
+#[tokio::test]
+async fn a_local_database_needs_no_certificate() {
+    let url = "postgres://user:postgres@[::1]:1/app";
+    let error = api::db::connect(url).await.unwrap_err();
+    assert_eq!(error.to_string(), "connect to Postgres");
 }
 ```
 

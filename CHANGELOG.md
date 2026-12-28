@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The page about agents says what was not tested in Rust:** no answer of the real Claude, as in TypeScript and Python. It also explains why a project installs an exact version while `stack.yaml` has a range.
 
+## [4.8.2] — 2026-12-28
+
+Corrects the check of the address of Postgres in two templates, and two errors of the checker. Configurations stay valid. If you copied the connection to Postgres in Rust or TypeScript, follow [Blueprint 4.8.1 → 4.8.2](guides/migration-paths.md#blueprint-481--482).
+
+### Security
+
+- **The connection to Postgres in [Rust](templates/rust-postgres.md#srcdbrs) and [TypeScript](templates/postgres-jobs.md#srcdatabasets)** demands `sslmode=verify-full` outside your own computer, but some addresses got around it, and the password went to another server as plain text. In Rust it was `hostaddr` in the address, or the variable `PGHOSTADDR`. In TypeScript it was `host` after the `?`, two times `sslmode`, or an encoded name of the parameter, also with `PGSSLMODE=no-verify`, which accepts any certificate. The variable `NODE_TLS_REJECT_UNAUTHORIZED=0` accepts any certificate too. Both templates now refuse them. The agent and the jobs in TypeScript use the same file. If you copied one of the pages, follow [Blueprint 4.8.1 → 4.8.2](guides/migration-paths.md#blueprint-481--482).
+- **The same check in TypeScript** wrote the whole `DATABASE_URL`, with the password, in the log when the address was not valid. Now the error does not have the address.
+
+### Fixed
+
+- **The connection to Postgres in [Rust](templates/rust-postgres.md#srcdbrs)** refused `[::1]`, which is your own computer.
+- **The checker reads the installed version of an npm package.** It took `react@^19.0.0` as React 19.0.0, and called a project old that had 19.3.1 installed. Now the lockfile of npm, pnpm, Yarn, or Bun decides when the range alone is not enough, as `Cargo.lock` already did for Rust. A project that passed before still passes.
+- **The checker accepts `test` in place of `test:unit`** when the command starts a program for unit tests, such as Vitest or Jest, does not wait for changes, and names no browser tool. With `--run`, it then runs `test`, but not in a project with a decision or a waiver for `frontend.script-unit`.
+
 ## [4.8.1] — 2026-12-28
 
 Corrects the limit of cost of two agents. Configurations stay valid. If you copied the agent in Rust or TypeScript, follow [Blueprint 4.8.0 → 4.8.1](guides/migration-paths.md#blueprint-480--481).
