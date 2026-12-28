@@ -49,7 +49,7 @@ It is not a boilerplate: there is no app to clone. It works in new projects and 
 Install the skill. The installer asks which agents you use:
 
 ```sh
-npx skills add barrosohub/stack-blueprint --skill apply-stack-blueprint
+npx skills add 'barrosohub/stack-blueprint#v4.8.1' --skill apply-stack-blueprint
 ```
 
 Then ask for what you want, for example:
@@ -63,10 +63,10 @@ Then ask for what you want, for example:
 
 ```md
 Before you change dependencies, configuration, or project structure, read
-https://raw.githubusercontent.com/barrosohub/stack-blueprint/main/agents/frontend.md
+https://raw.githubusercontent.com/barrosohub/stack-blueprint/v4.8.1/agents/frontend.md
 ```
 
-That address is for a React frontend. For a backend or a tool, end it with `agents/rust.md`, `agents/go.md`, or `agents/python.md`.
+The number is a release: the guide changes only when you raise it. That address is for a React frontend. For a backend or a tool, end it with `agents/rust.md`, `agents/go.md`, or `agents/python.md`.
 
 Codex, Cursor, Copilot, opencode, and Claude Code (v2.1.277 or later) read `AGENTS.md`. If your project also has a `CLAUDE.md`, add the line `@AGENTS.md` to it, because Claude Code then reads only that file by default.
 

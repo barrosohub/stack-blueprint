@@ -132,16 +132,29 @@ To choose between SQLite, D1, and Postgres, read [Choose a Database](databases.m
 
 ## Postgres Edge Acceleration (optional, Cloudflare Workers): Cloudflare Hyperdrive
 
-| Attribute | Value                                                          |
-| --------- | -------------------------------------------------------------- |
-| Role      | Global Postgres connection pooling & query caching for Workers |
-| Targets   | Neon Postgres and external PostgreSQL databases                |
-| Status    | ⭐ Recommended optional                                        |
-| Tooling   | `pnpm dlx wrangler@4 <command>`                                |
+| Attribute | Value                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| Role      | Global Postgres connection pooling for Workers. Its cache is [on by default](#hyperdrive-cache) |
+| Targets   | Neon Postgres and external PostgreSQL databases                                                 |
+| Status    | ⭐ Recommended optional                                                                         |
+| Tooling   | `pnpm dlx wrangler@4 <command>`                                                                 |
 
 - Use **Hyperdrive** whenever a Cloudflare Worker connects to **Neon Postgres** (or external PostgreSQL with Prisma 7 driver adapters) to avoid per-isolate connection overhead.
 - Do NOT add Hyperdrive to static-only apps or D1-native workloads; keep bindings (`env.HYPERDRIVE`) strictly on trusted Workers.
 - See [rationale/why-cloudflare-hyperdrive.md](../rationale/why-cloudflare-hyperdrive.md).
+
+### Hyperdrive Cache
+
+**Hyperdrive caches reads by default,** for 60 seconds and up to 15 more, and a write does not clear them. A session that you
+ended, or a role that you removed, can keep working for up to 75 seconds.
+[Cloudflare](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/) says to read sessions, permissions, and
+billing without this cache. Read on 2026-12-28.
+
+- **By default, turn it off:** `pnpm exec wrangler hyperdrive update <id> --caching-disabled`. The shared connections, which are
+  the reason to use Hyperdrive, stay.
+- **When a measured read needs it,** create a second configuration of the same database with the cache, and use its binding
+  only for public data that may be a minute old. Login and permissions stay on the one without it: give that client to
+  Better Auth.
 
 ## Bot Protection (optional): Cloudflare Turnstile
 

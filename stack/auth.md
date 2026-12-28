@@ -40,6 +40,8 @@ Earlier releases have a critical flaw
 - TanStack Query remains the standard for non-auth server state
 - Zustand remains the standard for local UI state
 - Never mirror auth session or tokens into Zustand
+- Behind Hyperdrive, give Better Auth a connection [without the cache](managed-services.md#hyperdrive-cache). Otherwise a
+  session can work for up to 75 seconds after the logout
 
 ### Official CLI-First + Impact Preflight
 

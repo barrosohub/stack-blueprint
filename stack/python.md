@@ -133,7 +133,7 @@ client received a 201: when the commit fails, the client believes that the data 
 offers the [post-quantum key exchange](security.md#post-quantum-key-exchange). `python -c "import ssl;
 print(ssl.OPENSSL_VERSION)"` shows yours.
 
-asyncpg connects without TLS when the address does not ask for it, and with `require` it accepts any certificate. The
+asyncpg tries TLS first, and connects without it when the server offers none. With `require` it accepts any certificate. The
 template asks for [`sslmode=verify-full`](../templates/python-postgres.md#the-address-of-the-database).
 
 ## What it costs

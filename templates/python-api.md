@@ -132,6 +132,9 @@ openapi:
 ```text
 .venv
 *.env
+.env.*
+!.env.example
+.dev.vars*
 ```
 
 `uv lock` uses only releases that are at least a week old, also when Dependabot runs it. When pip-audit finds a
@@ -313,7 +316,7 @@ from urllib.parse import urlsplit
 
 import structlog
 from fastapi import HTTPException, Request
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.body_limit import MAX_BODY_SIZE_SCOPE_KEY
 from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -344,6 +347,9 @@ class Guard:
             nonlocal status, started
             if message["type"] == "http.response.start":
                 status, started = message["status"], True
+                # Cloudflare would keep /api/me/export.csv for two hours, and give it to another
+                # person. A route with public data sets another value.
+                MutableHeaders(scope=message).setdefault("cache-control", "no-store")
             await send(message)
 
         try:
@@ -550,7 +556,7 @@ from typing import Annotated, Literal
 import pytest
 from fastapi import Depends, FastAPI, HTTPException, WebSocket
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field, field_validator
 from starlette.websockets import WebSocketDisconnect
@@ -722,6 +728,20 @@ def test_another_site_cannot_open_a_websocket(app: FastAPI, client: TestClient) 
         client.websocket_connect("/talk", headers={"origin": "https://another.example"}),
     ):
         pass
+
+
+def test_no_shared_cache_keeps_an_answer(app: FastAPI, client: TestClient) -> None:
+    @app.get("/api/me/export.csv")
+    async def export() -> PlainTextResponse:
+        return PlainTextResponse("private")
+
+    @app.get("/api/prices.csv")
+    async def prices() -> PlainTextResponse:
+        return PlainTextResponse("1", headers={"cache-control": "public, max-age=60"})
+
+    for path in ("/api/clock/America/Sao_Paulo", "/api/me/export.csv", "/api/missing.csv"):
+        assert client.get(path).headers["cache-control"] == "no-store"
+    assert client.get("/api/prices.csv").headers["cache-control"] == "public, max-age=60"
 
 
 def test_a_slow_request_ends() -> None:
@@ -914,6 +934,8 @@ ENTRYPOINT ["/app/.venv/bin/python", "-m", "api"]
 
 ```text
 *.env
+.env.*
+.dev.vars*
 .git
 .venv
 ```

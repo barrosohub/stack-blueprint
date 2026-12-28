@@ -114,6 +114,9 @@ openapi:
 
 ```text
 *.env
+.env.*
+!.env.example
+.dev.vars*
 ```
 
 ## Code
@@ -255,7 +258,16 @@ func protect(router http.Handler) http.Handler {
 	protected := http.NewCrossOriginProtection().Handler(router)
 	// Keeps the answer until it is complete, so a route that streams must stay outside of it.
 	limited := http.TimeoutHandler(logPanic(protected), RequestTimeout, "the request took too long")
-	return answerPanic(limited)
+	return noStore(answerPanic(limited))
+}
+
+// noStore keeps private answers out of shared caches: Cloudflare would keep /api/me/export.csv for
+// two hours. A route with public data sets another value.
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // OpenAPI describes the routes, without starting anything.
@@ -562,6 +574,29 @@ func TestAnotherSiteCannotWrite(t *testing.T) {
 	}
 }
 
+func TestNoSharedCacheKeepsAnAnswer(t *testing.T) {
+	router, _ := routes()
+	router.HandleFunc("GET /api/me/export.csv", func(http.ResponseWriter, *http.Request) {})
+	router.HandleFunc("GET /api/prices.csv", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=60")
+	})
+	router.HandleFunc("GET /fails", func(http.ResponseWriter, *http.Request) { panic("failed") })
+	for path, want := range map[string]string{
+		"/api/clock/America/Sao_Paulo": "no-store",
+		"/api/me/export.csv":           "no-store",
+		"/api/missing.csv":             "no-store",
+		"/fails":                       "no-store",
+		"/api/prices.csv":              "public, max-age=60",
+	} {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		protect(router).ServeHTTP(recorder, request)
+		if got := recorder.Header().Get("Cache-Control"); got != want {
+			t.Errorf("%s: got %q, want %q", path, got, want)
+		}
+	}
+}
+
 // Fails when openapi.json is stale. `just openapi` updates it.
 func TestCommittedContractIsCurrent(t *testing.T) {
 	current, err := json.MarshalIndent(OpenAPI(), "", "  ")
@@ -672,6 +707,8 @@ ENTRYPOINT ["/api"]
 
 ```text
 *.env
+.env.*
+.dev.vars*
 .git
 ```
 

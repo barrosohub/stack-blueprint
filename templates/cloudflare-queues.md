@@ -87,6 +87,17 @@ your own deploy before the process depends on it.
 
 ## Code
 
+### `.gitignore`
+
+```text
+node_modules
+.wrangler
+*.env
+.env.*
+!.env.example
+.dev.vars*
+```
+
 ### `wrangler.jsonc`
 
 ```jsonc

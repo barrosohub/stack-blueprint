@@ -67,6 +67,14 @@ The report keeps two things apart:
 
 Use `--run` only on projects you trust, because it executes their code.
 
+**To check a project that you do not trust,** also start `npx` outside of it, in an empty folder. Inside the project, npm
+obeys its `.npmrc`, and one line there runs a program of the project before the checker starts:
+
+```sh
+cd "$(mktemp -d)"
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.1 check --project <absolute path of the project>
+```
+
 For automation, use `--format json`. Exit code `0` means all error-severity
 requirements pass or have a decision or an active waiver, and that every executed
 check passed; `1` means conformance failed; `2`
@@ -169,7 +177,7 @@ data, or other secrets in a waiver or report.
 When the client supports skills, install the consumer skill in the project:
 
 ```sh
-npx skills add barrosohub/stack-blueprint --skill apply-stack-blueprint
+npx skills add 'barrosohub/stack-blueprint#v4.8.1' --skill apply-stack-blueprint
 ```
 
 It includes a copy of the guide and needs no clone. Otherwise give the agent

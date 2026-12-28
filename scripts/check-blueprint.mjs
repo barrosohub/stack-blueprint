@@ -402,8 +402,9 @@ for (const path of [
 }
 
 // Install commands pin a release tag; it must be the release they are part of.
-const releaseTag = /barrosohub\/stack-blueprint#v(\d+\.\d+\.\d+)/g;
-const withoutTag = /github:barrosohub\/stack-blueprint(?!#)/;
+const releaseTag = /barrosohub\/stack-blueprint(?:#|\/)v(\d+\.\d+\.\d+)/g;
+const withoutTag =
+  /(?:github:|skills add '?)barrosohub\/stack-blueprint(?!#)|barrosohub\/stack-blueprint\/main\/agents\//;
 const keepsOldText = /^(?:CHANGELOG\.md|docs\/|evals\/results\/)/;
 
 // The security skill runs with the agent's permissions, so documents name one commit.
@@ -486,7 +487,7 @@ for (const absolutePath of walk(root)) {
   const path = absolutePath.slice(root.length + 1);
   if (withoutTag.test(source) && !keepsOldText.test(path)) {
     failures.push(
-      `${path}: github:barrosohub/stack-blueprint needs #v${version}`,
+      `${path}: an address of barrosohub/stack-blueprint needs v${version}`,
     );
   }
   for (const target of links(parse(source))) {
