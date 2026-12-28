@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [Unreleased]
-
 ### Fixed
 
 - **The page about agents says what was not tested in Rust:** no answer of the real Claude, as in TypeScript and Python. It also explains why a project installs an exact version while `stack.yaml` has a range.
