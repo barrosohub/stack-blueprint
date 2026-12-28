@@ -62,24 +62,25 @@ works and suggest recording it as a decision, instead of migrating without being
 Install a row only when the project needs it. "Tested" is the version the blueprint
 was verified with, not necessarily the newest one.
 
-| Technology        | Range                | Tested  | When                                                                             | Install                         |
-| ----------------- | -------------------- | ------- | -------------------------------------------------------------------------------- | ------------------------------- |
-| Python            | `>=3.11.0 <4.0.0`    | 3.14.11 | Always                                                                           |                                 |
-| fastapi           | `>=0.168.3 <0.169.0` | 0.168.3 | Routes, validation, and the OpenAPI contract                                     | `fastapi>=0.168.3,<0.169`       |
-| uvicorn           | `>=0.58.0 <0.59.0`   | 0.58.0  | The HTTP server                                                                  | `uvicorn>=0.58.0,<0.59`         |
-| pydantic-settings | `>=2.16.4 <3.0.0`    | 2.16.4  | Configuration from the environment                                               | `pydantic-settings>=2.16.4,<3`  |
-| structlog         | `>=26.1.0 <27.0.0`   | 26.1.0  | Logs in JSON                                                                     | `structlog>=26.1.0,<27`         |
-| sqlalchemy        | `>=2.1.9 <3.0.0`     | 2.1.10  | Tables, queries, and the pool                                                    | `sqlalchemy[asyncio]>=2.1.9,<3` |
-| asyncpg           | `>=0.32.0 <0.33.0`   | 0.32.0  | Postgres driver                                                                  | `asyncpg>=0.32,<0.33`           |
-| alembic           | `>=1.20.0 <2.0.0`    | 1.20.1  | Database migrations                                                              | `alembic>=1.20,<2`              |
-| httpx2            | `>=2.18.0 <3.0.0`    | 2.18.1  | HTTP client, and requests in tests                                               | `httpx2>=2.18.0,<3`             |
-| litestar          | `>=2.25.0 <3.0.0`    | 2.25.0  | A large API that wants more structure (alternative)                              | `litestar>=2.25.0,<3`           |
-| django-ninja      | `>=1.8.0 <2.0.0`     | 1.8.0   | An API in a product that needs the admin, login, and ORM of Django (alternative) | `django-ninja>=1.8.0,<2`        |
-| uv                | `>=0.14.0 <0.15.0`   | 0.14.0  | Python versions, packages, and the lockfile                                      | `uv==0.14.0`                    |
-| ruff              | `>=0.17.8 <0.18.0`   | 0.17.8  | Lint and formatting                                                              | `ruff>=0.17.8,<0.18`            |
-| ty                | `>=1.5.0 <2.0.0`     | 1.5.0   | Types                                                                            | `ty==1.5.0`                     |
-| pytest            | `>=9.2.0 <10.0.0`    | 9.2.0   | Tests                                                                            | `pytest>=9.2.0,<10`             |
-| pip-audit         | `>=2.10.1 <3.0.0`    | 2.10.1  | Known vulnerabilities in the installed packages                                  | `pip-audit>=2.10.1,<3`          |
+| Technology        | Range                | Tested  | When                                                                             | Install                                         |
+| ----------------- | -------------------- | ------- | -------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Python            | `>=3.11.0 <4.0.0`    | 3.14.11 | Always                                                                           |                                                 |
+| fastapi           | `>=0.168.3 <0.169.0` | 0.168.3 | Routes, validation, and the OpenAPI contract                                     | `fastapi>=0.168.3,<0.169`                       |
+| uvicorn           | `>=0.58.0 <0.59.0`   | 0.58.0  | The HTTP server                                                                  | `uvicorn>=0.58.0,<0.59`                         |
+| pydantic-settings | `>=2.16.4 <3.0.0`    | 2.16.4  | Configuration from the environment                                               | `pydantic-settings>=2.16.4,<3`                  |
+| structlog         | `>=26.1.0 <27.0.0`   | 26.1.0  | Logs in JSON                                                                     | `structlog>=26.1.0,<27`                         |
+| sqlalchemy        | `>=2.1.9 <3.0.0`     | 2.1.10  | Tables, queries, and the pool                                                    | `sqlalchemy[asyncio]>=2.1.9,<3`                 |
+| asyncpg           | `>=0.32.0 <0.33.0`   | 0.32.0  | Postgres driver                                                                  | `asyncpg>=0.32,<0.33`                           |
+| alembic           | `>=1.20.0 <2.0.0`    | 1.20.1  | Database migrations                                                              | `alembic>=1.20,<2`                              |
+| httpx2            | `>=2.18.0 <3.0.0`    | 2.18.1  | HTTP client, and requests in tests                                               | `httpx2>=2.18.0,<3`                             |
+| pydantic-ai-slim  | `>=2.83.0 <3.0.0`    | 2.83.0  | Agent framework (optional)                                                       | `pydantic-ai-slim[anthropic,openai]>=2.83.0,<3` |
+| litestar          | `>=2.25.0 <3.0.0`    | 2.25.0  | A large API that wants more structure (alternative)                              | `litestar>=2.25.0,<3`                           |
+| django-ninja      | `>=1.8.0 <2.0.0`     | 1.8.0   | An API in a product that needs the admin, login, and ORM of Django (alternative) | `django-ninja>=1.8.0,<2`                        |
+| uv                | `>=0.14.0 <0.15.0`   | 0.14.0  | Python versions, packages, and the lockfile                                      | `uv==0.14.0`                                    |
+| ruff              | `>=0.17.8 <0.18.0`   | 0.17.8  | Lint and formatting                                                              | `ruff>=0.17.8,<0.18`                            |
+| ty                | `>=1.5.0 <2.0.0`     | 1.5.0   | Types                                                                            | `ty==1.5.0`                                     |
+| pytest            | `>=9.2.0 <10.0.0`    | 9.2.0   | Tests                                                                            | `pytest>=9.2.0,<10`                             |
+| pip-audit         | `>=2.10.1 <3.0.0`    | 2.10.1  | Known vulnerabilities in the installed packages                                  | `pip-audit>=2.10.1,<3`                          |
 
 Add a package with `uv add`, and a tool with `uv add --dev`. uv is a release binary.
 Packages marked "alternative" replace FastAPI; do not add them next to it.

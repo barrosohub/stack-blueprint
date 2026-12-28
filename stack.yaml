@@ -1124,6 +1124,14 @@ python:
       evaluated: "2026-12-26"
       install: "httpx2>=2.18.0,<3"
       note: "The continuation of httpx, which the test client of FastAPI uses."
+    pydantic-ai-slim:
+      role: "Agent framework"
+      status: "optional"
+      min: ">=2.83.0 <3.0.0"
+      current: "2.83.0"
+      evaluated: "2026-12-28"
+      install: "pydantic-ai-slim[anthropic,openai]>=2.83.0,<3"
+      note: "Only for an agent: templates/python-agent.md. Read stack/agents.md first, because most products need no agent. Never use requires_approval for an effect. The package without -slim installs every provider."
     litestar:
       role: "A large API that wants more structure"
       status: "alternative"

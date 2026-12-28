@@ -33,7 +33,8 @@ record are two steps, and the process can die between them.
    official SDK of Claude, and with a second provider for a model on your own machine.
 4. **When a framework gives a part that the project needs,** it is Vercel AI SDK for TypeScript, with TanStack AI as the
    alternative, and Pydantic AI for Python, with LangGraph and Google ADK as alternatives. Each stays "in test" until a
-   template runs in CI. TypeScript [has one](../../templates/typescript-agent.md) since `2026-12-27`.
+   template runs in CI. [TypeScript](../../templates/typescript-agent.md) has one since `2026-12-27`, and
+   [Python](../../templates/python-agent.md) since `2026-12-28`.
 5. **Cloudflare Agents, below 1.0,** needs a recorded reason: an agent with a memory for each user on Workers.
 6. **Pipecat and LiveKit Agents, for voice,** are under evaluation. We choose none now.
 7. **The contract has the rule `activation.agents`,** for every stack.

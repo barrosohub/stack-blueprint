@@ -1,8 +1,9 @@
 // Builds the Python project documented in templates/, runs the checker on it with --run,
 // starts its image, and reads its contract from the web half of the React template.
 // Docker and DATABASE_URL are optional on a workstation and required in CI.
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
+import { testAgentChat } from "./agent-chat.mjs";
 import { available, backendProject } from "./backend-project.mjs";
 import {
   applyDocumentedChanges,
@@ -12,6 +13,7 @@ import {
 } from "./template-project.mjs";
 
 const project = backendProject("python");
+const VERSIONS = "src/api/db/migrations/versions";
 
 function check() {
   project.run("uv", ["lock"]);
@@ -20,16 +22,32 @@ function check() {
   project.conforms(5);
 }
 
-// The commands of the page after a change of a model, on a database of their own.
-function writeMigration(server) {
+// The first value of a statement, as text.
+const QUERY = `import asyncio, asyncpg, sys
+async def main():
+    connection = await asyncpg.connect(sys.argv[1])
+    print(await connection.fetchval(sys.argv[2]))
+    await connection.close()
+asyncio.run(main())`;
+const sql = (address, statement) =>
+  project.run("uv", ["run", "python", "-c", QUERY, address, statement], {
+    capture: true,
+  });
+
+async function withDatabase(use) {
+  const address = new URL(process.env.DATABASE_URL);
   const name = `blueprint_${process.pid}`;
-  const sql = (statement) =>
-    project.run("uv", [
-      ...["run", "python", "-c"],
-      "import asyncio, asyncpg, sys\nasync def main():\n    await (await asyncpg.connect(sys.argv[1])).execute(sys.argv[2])\nasyncio.run(main())",
-      server,
-      statement,
-    ]);
+  sql(process.env.DATABASE_URL, `create database ${name}`);
+  address.pathname = name;
+  try {
+    await use(address.href);
+  } finally {
+    sql(process.env.DATABASE_URL, `drop database ${name} with (force)`);
+  }
+}
+
+// The commands of the page after a change of a model. `id` is the number of the migration.
+async function writeMigration(id) {
   const file = "src/api/notes/__init__.py";
   const model = readFileSync(resolve(project.api, file), "utf8");
   const column = "    text: Mapped[str] = mapped_column(Text)\n";
@@ -44,20 +62,39 @@ function writeMigration(server) {
   );
   const commands = template("python-postgres").match(/^uv run alembic .+$/gm);
   if (commands?.length !== 2) throw new Error("the page has other commands");
-  const address = new URL(server);
-  address.pathname = name;
-  sql(`create database ${name}`);
-  try {
+  await withDatabase((address) => {
     for (const command of commands) {
-      project.run("sh", ["-c", command], {
-        env: { DATABASE_URL: address.href },
-      });
+      project.run(
+        "sh",
+        ["-c", command.replace("--rev-id 0002", `--rev-id ${id}`)],
+        {
+          env: { DATABASE_URL: address },
+        },
+      );
     }
-  } finally {
-    sql(`drop database ${name} with (force)`);
-  }
+  });
   // The new file passes the lint, and the tests find the column in it.
   project.conforms(5);
+}
+
+// The owner of the tables applies the migrations, and the API logs in as `app`.
+async function testAgentPrograms(owner) {
+  const app = new URL(owner);
+  [app.username, app.password] = ["app", "app"];
+  const env = { ...process.env, DATABASE_URL: app.href };
+  const migrate = ["run", "python", "-m", "api", "migrate"];
+  // The second time is the next deploy, which has nothing to do.
+  for (let deploy = 0; deploy < 2; deploy += 1) {
+    project.run("uv", migrate, { env: { DATABASE_URL: owner } });
+  }
+  sql(owner, "alter role app login password 'app'");
+  await testAgentChat("uv", ["run", "python", "dev/chat.py"], {
+    cwd: project.api,
+    env: { ...env, PYTHONUNBUFFERED: "1" },
+    waits: '[waits: give_credit {"customer_id": 7, "cents": 500}]',
+    credits: () => sql(owner, "select coalesce(sum(cents), 0) from credits"),
+  });
+  await project.testAgentImage(owner, app.href);
 }
 
 try {
@@ -69,7 +106,22 @@ try {
     writeDocumentedFiles("python-postgres", project.api);
     applyDocumentedChanges("python-postgres", project.api);
     check();
-    writeMigration(process.env.DATABASE_URL);
+    await writeMigration("0002");
+
+    // The agent brings its own 0002, so the project goes back to the one before the example.
+    rmSync(resolve(project.api, VERSIONS, "0002_add_a_column.py"));
+    writeDocumentedFiles("python-postgres", project.api);
+    const migrations = resolve(project.api, "src/api/db");
+    for (const page of ["rust-agent-records", "rust-agent"]) {
+      const skip = ["src/", "tests/", "examples/"];
+      writeDocumentedFiles(page, migrations, { skip });
+    }
+    writeDocumentedFiles("python-agent", project.api);
+    applyDocumentedChanges("python-agent", project.api);
+    project.run("uv", ["lock"]);
+    project.updateContract();
+    await writeMigration("0003");
+    await withDatabase(testAgentPrograms);
   }
   console.log("Python templates OK.");
 } finally {
