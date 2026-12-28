@@ -16,6 +16,9 @@ export function profileGraphFailures(profileDocuments) {
         failures.push(`${path}: unknown parent profile ${parent}`);
       }
     }
+    if (profile.replaces && !profilesById.has(profile.replaces)) {
+      failures.push(`${path}: replaces unknown profile ${profile.replaces}`);
+    }
   }
 
   const state = new Map();
@@ -72,4 +75,15 @@ export function requirementIdFailures(profileDocuments) {
   }
 
   return failures;
+}
+
+// A ban ends for the profile in `except_profile`. A wrong name would end nothing, and nobody would see it.
+export function banExceptionFailures(banned, profileDocuments) {
+  const ids = new Set(profileDocuments.map(([, { id }]) => id));
+  return banned
+    .filter(({ except_profile: id }) => id !== undefined && !ids.has(id))
+    .map(
+      ({ name, except_profile: id }) =>
+        `stack.yaml: the ban of ${name} names unknown profile ${id}`,
+    );
 }

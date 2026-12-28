@@ -71,14 +71,29 @@ const stack = YAML.parse(
   readFileSync(resolve(blueprintRoot, "stack.yaml"), "utf8"),
 );
 
-function bannedNames(field) {
-  return [...new Set(stack.banned.flatMap((entry) => entry[field] ?? []))];
+// A ban can end for the projects of one profile, and stay for every other project.
+function bannedNames(field, profiles) {
+  const allowed = ({ except_profile: id }) =>
+    id !== undefined && profiles.some((profile) => profile.id === id);
+  const entries = stack.banned.filter((entry) => !allowed(entry));
+  return [...new Set(entries.flatMap((entry) => entry[field] ?? []))];
 }
 
 function resolveProfiles(selected, available) {
   const ordered = [];
   const visiting = new Set();
+  // A UI profile extends `frontend`, which asks for Vite. A project that selects a profile with
+  // `replaces` keeps its UI profiles, and gets that profile instead of the replaced one.
   const visited = new Set();
+  for (const id of selected) {
+    const replaced = available.get(id)?.replaces;
+    if (selected.includes(replaced)) {
+      throw new Error(
+        `${id} takes the place of ${replaced}; select one of them`,
+      );
+    }
+    if (replaced) visited.add(replaced);
+  }
 
   function visit(id) {
     if (visited.has(id)) return;
@@ -492,8 +507,16 @@ function specifierSatisfiesRange(specifier, range) {
     : isIndirectSpecifier(specifier);
 }
 
+// A package with two maintained lines has one range for each: ">=1.2.3 <2.0.0 || >=2.3.4 <3.0.0".
 function satisfiesRange(parsedVersion, range) {
-  const clauses = range.trim().split(/\s+/).filter(Boolean);
+  return range
+    .split("||")
+    .some((line) => satisfiesClauses(parsedVersion, line));
+}
+
+function satisfiesClauses(parsedVersion, line) {
+  const clauses = line.trim().split(/\s+/).filter(Boolean);
+  if (clauses.length === 0) return false;
   for (const clause of clauses) {
     const match = clause.match(/^(>=|<=|>|<|=)?(.+)$/);
     if (!match) return false;
@@ -738,6 +761,9 @@ function inspectProject({
       const present = requirement.any_of.filter(
         (name) => versionsOf(name).length > 0,
       );
+      // The project may have none of these packages, but no old one.
+      const ifInstalled = requirement.when === "installed";
+      if (ifInstalled && present.length === 0) continue;
       if (!isCrate && !requirement.min_version) {
         add(
           profile.id,
@@ -762,7 +788,9 @@ function inspectProject({
         }
       }
 
-      const satisfied = requirementSatisfied(requirement, valid);
+      const satisfied = ifInstalled
+        ? outdated.length === 0
+        : requirementSatisfied(requirement, valid);
       const observed = satisfied
         ? observedMatches(valid)
         : observedMatches(outdated);
@@ -807,12 +835,12 @@ function inspectProject({
     }
   }
 
-  const bannedModules = new Set(bannedNames("modules"));
+  const bannedModules = new Set(bannedNames("modules", profiles));
   const installedBanned = [
-    ...bannedNames("packages")
+    ...bannedNames("packages", profiles)
       .filter((name) => installedVersions.has(name))
       .map((name) => `${name}@${installedVersions.get(name)}`),
-    ...bannedNames("crates").flatMap((name) =>
+    ...bannedNames("crates", profiles).flatMap((name) =>
       (crateVersions.get(name) ?? []).map((version) => `${name}@${version}`),
     ),
     ...[...moduleVersions]
@@ -820,7 +848,7 @@ function inspectProject({
       .flatMap(([name, versions]) =>
         versions.map((version) => `${name}@${version}`),
       ),
-    ...bannedNames("pypi").flatMap((name) =>
+    ...bannedNames("pypi", profiles).flatMap((name) =>
       (pythonVersions.get(name) ?? []).map((version) => `${name}@${version}`),
     ),
   ];

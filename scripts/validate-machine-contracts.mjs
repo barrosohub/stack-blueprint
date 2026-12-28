@@ -5,6 +5,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import {
+  banExceptionFailures,
   profileGraphFailures,
   requirementIdFailures,
 } from "./lib/profile-graph.mjs";
@@ -84,6 +85,7 @@ for (const scenario of scenarios.scenarios) {
 failures.push(
   ...profileGraphFailures(profileDocuments),
   ...requirementIdFailures(profileDocuments),
+  ...banExceptionFailures(stack.banned, profileDocuments),
   ...rustContractFailures(stack, profileDocuments),
   ...goContractFailures(stack, profileDocuments),
   ...pythonContractFailures(stack, profileDocuments),

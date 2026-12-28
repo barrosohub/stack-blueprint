@@ -9,17 +9,26 @@ const { banned } = YAML.parse(
   readFileSync(new URL("../stack.yaml", import.meta.url), "utf8"),
 );
 const bannedPackages = new Map(
-  banned.flatMap(({ packages = [], reason }) =>
-    packages.map((name) => [name, reason]),
+  banned.flatMap((entry) =>
+    (entry.packages ?? []).map((name) => [name, entry]),
   ),
 );
 
-function rule(description, messages, create) {
+function rule(description, messages, create, schema = []) {
   return {
-    meta: { type: "problem", docs: { description }, messages, schema: [] },
+    meta: { type: "problem", docs: { description }, messages, schema },
     create,
   };
 }
+
+// The profiles of the project, for a ban that ends in one of them (`except_profile`).
+const profilesOption = [
+  {
+    type: "object",
+    additionalProperties: false,
+    properties: { profiles: { type: "array", items: { type: "string" } } },
+  },
+];
 
 // Calls check(node, specifier) for static, dynamic, and re-exported imports.
 function onImport(check) {
@@ -92,13 +101,17 @@ const rules = {
   "no-banned-packages": rule(
     "Do not import a package that stack.yaml bans.",
     { banned: "'{{name}}' is banned by the Stack Blueprint. {{reason}}." },
-    (context) =>
-      onImport((node, specifier) => {
+    (context) => {
+      const profiles = context.options[0]?.profiles ?? [];
+      return onImport((node, specifier) => {
         const name = packageName(specifier);
-        const reason = bannedPackages.get(name);
-        if (reason)
-          context.report({ node, messageId: "banned", data: { name, reason } });
-      }),
+        const ban = bannedPackages.get(name);
+        if (!ban || profiles.includes(ban.except_profile)) return;
+        const { reason } = ban;
+        context.report({ node, messageId: "banned", data: { name, reason } });
+      });
+    },
+    profilesOption,
   ),
 
   "no-class-components": rule(

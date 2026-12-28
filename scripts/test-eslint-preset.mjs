@@ -88,6 +88,21 @@ assert.deepEqual(
   ["no-restricted-imports", "stack-blueprint/no-banned-packages"],
 );
 
+// A profile ends one ban for its projects, and no other ban.
+const withProfiles = (...profiles) => [
+  ...preset,
+  { rules: { "stack-blueprint/no-banned-packages": ["error", { profiles }] } },
+];
+const imports = 'import "next/link"; import "moment";';
+for (const [profiles, count] of [
+  [["nextjs-app"], 1],
+  [["browser-app"], 2],
+  [[], 2],
+]) {
+  const found = linter.verify(imports, withProfiles(...profiles));
+  assert.equal(found.length, count, `profiles: ${profiles.join(", ")}`);
+}
+
 console.log(
   `ESLint preset tests OK: ${Object.values(rejected).flat().length} rejected and ${accepted.length} accepted samples.`,
 );

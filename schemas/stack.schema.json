@@ -950,6 +950,11 @@
             "type": "string",
             "minLength": 1
           },
+          "except_profile": {
+            "description": "The ban does not apply to a project that selects this profile.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
           "packages": {
             "type": "array",
             "minItems": 1,

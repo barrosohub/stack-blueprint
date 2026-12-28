@@ -1323,7 +1323,8 @@ banned:
     }
   - {
       name: "next.js",
-      reason: "Non-Vite meta-framework (Turbopack/webpack); use a Vite SPA or Vite-based SSR (React Router 8 framework mode)",
+      reason: "Non-Vite meta-framework (Turbopack/webpack); use a Vite SPA or Vite-based SSR (React Router 8 framework mode). A project that already uses Next.js, or that recorded why it needs it, selects the profile nextjs-app",
+      except_profile: "nextjs-app",
       packages: ["next"],
     }
   - {

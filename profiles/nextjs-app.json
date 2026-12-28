@@ -1,0 +1,141 @@
+{
+  "$schema": "../schemas/profile.schema.json",
+  "schema_version": "1.0",
+  "id": "nextjs-app",
+  "title": "Next.js application",
+  "description": "TypeScript, React, and Next.js baseline. It takes the place of the frontend profile, so it asks for nothing of Vite.",
+  "extends": ["core"],
+  "replaces": "frontend",
+  "activation": {
+    "mode": "stack",
+    "when": "The project already uses Next.js, or recorded why it needs Next.js instead of Vite. Add browser-app, design-system, or production-service when they apply."
+  },
+  "capabilities": ["typescript", "react", "nextjs"],
+  "requirements": {
+    "files": [
+      {
+        "id": "nextjs.package-json",
+        "description": "A package manifest exists.",
+        "any_of": ["package.json"],
+        "severity": "error"
+      },
+      {
+        "id": "nextjs.typescript-config",
+        "description": "A TypeScript configuration exists.",
+        "any_of": ["tsconfig.json"],
+        "severity": "error"
+      }
+    ],
+    "packages": [
+      {
+        "id": "nextjs.next",
+        "description": "Next.js is on a maintained line, with the last correction that an advisory of Next.js asks for.",
+        "any_of": ["next"],
+        "min_version": ">=15.5.31 <16.0.0 || >=16.5.2 <17.0.0",
+        "severity": "error"
+      },
+      {
+        "id": "nextjs.react",
+        "description": "React is installed.",
+        "any_of": ["react"],
+        "severity": "error"
+      },
+      {
+        "id": "nextjs.typescript",
+        "description": "TypeScript is installed, in a version that Next.js accepts.",
+        "any_of": ["typescript"],
+        "min_version": ">=5.1.0 <8.0.0",
+        "severity": "error"
+      },
+      {
+        "id": "nextjs.server-dom",
+        "description": "The project has none of these packages, or has them with the correction of GHSA-xqc2-xf4c-x3h3. Next.js brings its own copy.",
+        "any_of": [
+          "react-server-dom-webpack",
+          "react-server-dom-turbopack",
+          "react-server-dom-parcel"
+        ],
+        "min_version": ">=19.0.9 <19.1.0 || >=19.1.10 <19.2.0 || >=19.2.9 <19.3.0 || >=19.3.1 <20.0.0",
+        "when": "installed",
+        "severity": "error"
+      }
+    ],
+    "scripts": [
+      {
+        "id": "nextjs.script-typecheck",
+        "description": "Type checking has a stable command.",
+        "name": "typecheck",
+        "severity": "error",
+        "run": true
+      },
+      {
+        "id": "nextjs.script-lint",
+        "description": "Linting has a stable command. Next.js 16 has no `next lint`.",
+        "name": "lint",
+        "severity": "error",
+        "run": true
+      },
+      {
+        "id": "nextjs.script-unit",
+        "description": "Unit tests have a stable command.",
+        "name": "test:unit",
+        "severity": "error",
+        "run": true
+      },
+      {
+        "id": "nextjs.script-build",
+        "description": "Production build has a stable command.",
+        "name": "build",
+        "severity": "error",
+        "run": true
+      }
+    ],
+    "evidence": [
+      {
+        "id": "nextjs.lockfile",
+        "description": "Exactly one committed package-manager lockfile is expected.",
+        "any_of": [
+          "pnpm-lock.yaml",
+          "package-lock.json",
+          "yarn.lock",
+          "bun.lock",
+          "bun.lockb"
+        ],
+        "match_count": 1,
+        "severity": "error",
+        "scope": "workspace"
+      },
+      {
+        "id": "nextjs.recorded-reason",
+        "description": "A decision says why the project uses Next.js. For an existing project, one sentence is enough. A decision for this requirement in blueprint.config.json counts too.",
+        "any_of": ["docs/adr/*.md", "docs/decisions/*.md", "DECISIONS.md"],
+        "content_any_of": ["Next.js"],
+        "severity": "warning",
+        "scope": "repository"
+      },
+      {
+        "id": "nextjs.updates",
+        "description": "A program proposes the new versions, because an alert about Next.js can arrive weeks after the correction.",
+        "any_of": [
+          ".github/dependabot.yml",
+          ".github/dependabot.yaml",
+          "renovate.json",
+          "renovate.json5",
+          ".github/renovate.json",
+          ".github/renovate.json5",
+          ".renovaterc",
+          ".renovaterc.json"
+        ],
+        "severity": "warning",
+        "scope": "repository"
+      }
+    ]
+  },
+  "required_checks": ["typecheck", "lint", "test:unit", "build"],
+  "references": [
+    "templates/nextjs.md",
+    "docs/adr/0034-nextjs-second-option.md",
+    "stack/core.md",
+    "stack/architecture.md"
+  ]
+}

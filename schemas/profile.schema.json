@@ -43,6 +43,11 @@
         "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
       }
     },
+    "replaces": {
+      "description": "A stack profile that this one takes the place of. A project that selects this profile does not get the other one, also when a UI profile extends it.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
     "activation": {
       "type": "object",
       "additionalProperties": false,
@@ -197,6 +202,7 @@
             }
           },
           "min_version": {
+            "description": "Clauses such as \">=1.2.3 <2.0.0\". Separate the ranges of two maintained lines with \"||\".",
             "type": "string",
             "minLength": 1
           },
@@ -207,6 +213,10 @@
           "ecosystem": {
             "description": "cargo reads Cargo.toml and Cargo.lock, and takes each range from stack.yaml. The default is npm.",
             "const": "cargo"
+          },
+          "when": {
+            "description": "installed: the project may have none of the packages, and each one that it has must be in the range.",
+            "const": "installed"
           }
         }
       }
