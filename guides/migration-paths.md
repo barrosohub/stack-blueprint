@@ -1,13 +1,28 @@
 ---
 title: "Migration Paths"
-version: "4.7.0"
-updated: "2026-12-27"
+version: "4.8.0"
+updated: "2026-12-28"
 tier: 2
 ---
 
 # Migration Paths
 
 > How to migrate from common legacy setups to the Stack Blueprint.
+
+## Blueprint 4.7 → 4.8
+
+Configurations for 4.0 to 4.7 stay valid, and no project starts to fail.
+
+1. **Background jobs in TypeScript:** if you copied `src/worker.ts` from [Background Jobs](../templates/postgres-jobs.md), add
+   the `pool.on("error", …)` of the page. Without it, the worker can stop when Postgres restarts. An API that uses a `Pool`
+   of `pg` needs the same.
+2. **A project with an AI agent:** read [when a project needs one](../stack/agents.md). A tool of the model never causes an
+   effect. It proposes one, and your code runs it after a person or a rule allowed it. The approval of a framework is not
+   enough, because the same one can run a tool more than once.
+3. **The record of an agent, in Rust with Postgres:** optional. `propose` in the [template](../templates/rust-agent-records.md) now
+   takes a connection, and not the pool. Copy it when a proposal must be saved together with other rows.
+4. **A new agent:** start from the template in [Rust](../templates/rust-agent.md). When the project already has a server in
+   another language, use the one in [TypeScript](../templates/typescript-agent.md) or [Python](../templates/python-agent.md).
 
 ## Blueprint 4.6 → 4.7
 
@@ -177,7 +192,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.7.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.8.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

@@ -1,7 +1,7 @@
 ---
 title: "Roadmap"
-version: "4.7.0"
-updated: "2026-12-27"
+version: "4.8.0"
+updated: "2026-12-28"
 tier: 4
 ---
 
@@ -9,7 +9,14 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.7.0 (2026-12-27)
+## Current: v4.8.0 (2026-12-28)
+
+- [x] When a project needs an [agent, and a framework](../stack/agents.md) (`ADR-059`)
+- [x] A tested [agent in Rust](../templates/rust-agent.md), without a framework
+- [x] A tested [agent in TypeScript](../templates/typescript-agent.md), with Vercel AI SDK and a page in React
+- [x] A tested [agent in Python](../templates/python-agent.md), with Pydantic AI
+
+## Previous: v4.7.0 (2026-12-27)
 
 - [x] **Animation without a library first, and 3D (`ADR-055`):** [the steps](../stack/styling.md#animation), [when a page needs 3D](../stack/graphics-3d.md), and tested templates for [animation](../templates/animation.md) and [a scene](../templates/three-scene.md)
 - [x] **What we only watch (`ADR-056`):** SurrealDB, FalkorDB, and Semantica in `watching` of [stack.yaml](../stack.yaml), a warning in the checker, and a weekly check of their versions and licenses
@@ -148,13 +155,6 @@ rather than executable application boilerplate.
 - [ ] Tested templates for login, background jobs, vector search, and an MCP server in Python, when a real project needs one
 - [ ] A test of the Python API on Cloudflare Workers
 - [ ] A check of licenses for Python packages
-
-### v4.8.0 — AI Agents
-
-- [x] When a project needs an [agent, and a framework](../stack/agents.md) (`ADR-059`)
-- [x] A tested [agent in Rust](../templates/rust-agent.md), without a framework
-- [x] A tested [agent in TypeScript](../templates/typescript-agent.md), with Vercel AI SDK and a page in React
-- [x] A tested [agent in Python](../templates/python-agent.md), with Pydantic AI
 
 ### Later — Extended Targets
 

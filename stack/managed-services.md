@@ -1,7 +1,7 @@
 ---
 title: "Managed Services (optional)"
-version: "4.5.0"
-updated: "2026-12-26"
+version: "4.8.0"
+updated: "2026-12-28"
 tier: 1
 ---
 

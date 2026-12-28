@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.8.0] — 2026-12-28
+
+The checker asks nothing new. If you copied the worker in TypeScript, or have an AI agent, follow [Blueprint 4.7 → 4.8](guides/migration-paths.md#blueprint-47--48).
+
 ### Added
 
 - **[AI agents](stack/agents.md)** (`ADR-059`): when a project needs one, whether it needs a framework, twelve rules, and what a model costs. The rule `activation.agents` is in the contract of every stack.

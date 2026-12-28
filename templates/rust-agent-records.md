@@ -1,7 +1,7 @@
 ---
 title: "Template: Records of an Agent in Postgres"
-version: "4.7.0"
-updated: "2026-12-27"
+version: "4.8.0"
+updated: "2026-12-28"
 tier: 2
 ---
 
