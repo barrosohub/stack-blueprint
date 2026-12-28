@@ -43,8 +43,8 @@ Never edit them by hand.
   `QDRANT_URL`. Add `api`, `sqlite`, `mcp`, or `optional` to run only that part.
 - `pnpm test:go-templates` does the same for Go. It needs Go, golangci-lint, and sqlc, plus Docker for
   the image and `DATABASE_URL` for a Postgres where it can create databases.
-- `pnpm test:python-templates` does the same for Python. It needs uv, plus Docker for the image and `DATABASE_URL` for
-  a Postgres where it can create databases.
+- `pnpm test:python-templates` does the same for Python, with its agent. It needs uv, plus Docker for the image and
+  `DATABASE_URL` for a Postgres where it can create databases and users.
 - `pnpm test:queue-templates` tests the two TypeScript templates for jobs. It needs the network,
   and `DATABASE_URL` for the Postgres one.
 - `pnpm test:agent-template` tests the agent in TypeScript, without a real model. It needs the network, and `DATABASE_URL`

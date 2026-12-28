@@ -1,7 +1,7 @@
 ---
 title: "AI Agents (optional)"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-28"
 tier: 1
 ---
 
@@ -46,15 +46,15 @@ Add one when it gives you a part that you would have to write, and record which:
 A language model is HTTP and JSON, so it does not choose the language of the backend.
 [Rust stays first](../rationale/why-rust-first.md).
 
-| Language   | Choice                                                                                                               | State                                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Rust       | **No framework:** the SDK of the model, and the [template](../templates/rust-agent.md)                               | Tested in CI                               |
-| TypeScript | [Vercel AI SDK](https://ai-sdk.dev/), and the [template](../templates/typescript-agent.md). Alternative: TanStack AI | Tested in CI, without the real Claude      |
-| Python     | [Pydantic AI](https://pydantic.dev/docs/ai/overview/). Alternatives: LangGraph, Google ADK                           | Decided, in test. There is no template yet |
-| Go         | No framework: the SDK of the model, with the design of the Rust template                                             | Not tested                                 |
+| Language   | Choice                                                                                                                                       | State                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Rust       | **No framework:** the SDK of the model, and the [template](../templates/rust-agent.md)                                                       | Tested in CI                          |
+| TypeScript | [Vercel AI SDK](https://ai-sdk.dev/), and the [template](../templates/typescript-agent.md). Alternative: TanStack AI                         | Tested in CI, without the real Claude |
+| Python     | [Pydantic AI](https://pydantic.dev/docs/ai/overview/), and the [template](../templates/python-agent.md). Alternatives: LangGraph, Google ADK | Tested in CI, without the real Claude |
+| Go         | No framework: the SDK of the model, with the design of the Rust template                                                                     | Not tested                            |
 
-"In test" means that we compared it, and no test in CI builds a project with it. Tell the owner of the project before you
-use one.
+The alternatives were only [compared](../docs/research/2026-12-agent-frameworks.md): no test in CI builds a project with them.
+Tell the owner of the project before you use one.
 
 - **[Rig](https://rig.rs/), in Rust:** below 1.0, and [its README](https://github.com/0xPlaygrounds/rig/blob/v0.47.2/README.md) says that
   "releases break APIs". A run that it saved can only continue

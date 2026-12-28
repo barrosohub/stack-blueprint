@@ -176,6 +176,52 @@ export function backendProject(language) {
     }
   }
 
+  // The image of an agent: the owner applies the migrations, and the API logs in as `app`.
+  async function testAgentImage(owner, app) {
+    const agent = `blueprint-${language}-agent`;
+    const start = ["run", "--rm", "--network", "host", "--read-only"];
+    run("docker", ["build", "--tag", agent, "."]);
+    const databaseUrl = (address) => ["--env", `DATABASE_URL=${address}`];
+    run("docker", [...start, ...databaseUrl(owner), agent, "migrate"]);
+    const settings = [
+      ...["--env", "PORT=18080"],
+      ...["--env", "ANTHROPIC_API_KEY=not-a-key"],
+    ];
+    const asOwner = spawnSync(
+      "docker",
+      [...start, ...settings, ...databaseUrl(owner), agent],
+      { encoding: "utf8", timeout: 30_000 },
+    );
+    if (!`${asOwner.stdout}${asOwner.stderr}`.includes("connect as app")) {
+      throw new Error(`the image starts as the owner: ${asOwner.stderr}`);
+    }
+    const id = run(
+      "docker",
+      [...start, "--detach", ...settings, ...databaseUrl(app), agent],
+      { capture: true },
+    );
+    try {
+      const url = "http://127.0.0.1:18080";
+      const health = await waitFor(`${url}/health`);
+      if (!health.ok) throw new Error(`as app: ${health.status}`);
+      // The template has no login, so nobody gets an answer.
+      const response = await fetch(`${url}/api/assistant`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          conversation: crypto.randomUUID(),
+          text: "Hello",
+        }),
+      });
+      if (response.status !== 500) {
+        throw new Error(`without a login: ${response.status}`);
+      }
+    } finally {
+      run("docker", ["logs", id]);
+      run("docker", ["stop", id]);
+    }
+  }
+
   return {
     api,
     run,
@@ -188,6 +234,10 @@ export function backendProject(language) {
       if (!available("Docker", docker)) return;
       await testImage();
       await testCompose();
+    },
+    async testAgentImage(owner, app) {
+      const docker = spawnSync("docker", ["version"]).status === 0;
+      if (available("Docker", docker)) await testAgentImage(owner, app);
     },
     remove: () => rmSync(directory, { recursive: true, force: true }),
   };

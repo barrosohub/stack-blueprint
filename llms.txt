@@ -107,6 +107,7 @@ page for the layer you are changing.
 - [Template: Playwright Configuration](templates/playwright.config.md)
 - [Template: Background Jobs in TypeScript](templates/postgres-jobs.md)
 - [Template: Frontend Project Structure](templates/project-structure.md)
+- [Template: An AI Agent in Python](templates/python-agent.md)
 - [Template: Tailwind CSS v4](templates/tailwind.config.md)
 - [Template: 3D Scene](templates/three-scene.md)
 - [Template: TypeScript 7 project references](templates/tsconfig.json.md)

@@ -63,7 +63,8 @@ database that somebody asks every few minutes [never pauses](../guides/cost.md#f
 
 ## Templates
 
-- [An agent in Rust](../templates/rust-agent.md) uses the first page below, and shows how a model proposes an action.
+- An agent in [Rust](../templates/rust-agent.md), [TypeScript](../templates/typescript-agent.md), or
+  [Python](../templates/python-agent.md) uses the tables of the first page below, and shows how a model proposes an action.
 - [Rust with Postgres](../templates/rust-agent-records.md): the API cannot change a record, because it is not the
   owner of the table.
 - [Rust with SQLite](../templates/rust-sqlite-agent-records.md): the triggers stop a mistake in the code, and not
