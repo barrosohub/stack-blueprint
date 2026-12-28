@@ -280,10 +280,18 @@ equal(links(parse(document)), [
 
 equal(
   externalLinks(
-    "[a](https://a.dev/x#y), (see https://b.dev/z). `http://localhost:80` " +
+    "[a](https://a.dev/x#y), (see https://b.dev/z). `http://localhost:80` http://api:8080/x " +
       "<https://c.dev/w_(v)> https://api.example.com/ https://d.dev/{id} http://127.0.0.1/",
   ),
   ["https://a.dev/x", "https://b.dev/z", "https://c.dev/w_(v)"],
+);
+// Reserved names are examples. A real site can still have one of them inside its name.
+equal(
+  externalLinks(
+    "https://another.example https://a.example.net/x https://example.org https://a.test/ https://a.invalid " +
+      "https://app.localhost:3000 https://myexample.com https://example.dev https://test.dev",
+  ),
+  ["https://myexample.com", "https://example.dev", "https://test.dev"],
 );
 equal(
   oldDates(
