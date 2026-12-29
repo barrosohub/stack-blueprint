@@ -70,27 +70,29 @@ Read on 2026-12-28, and tested on that day with pnpm 12.29.0, npm 11.19.1, Cargo
 
 - **Write the setting of pnpm, also when 1 day is enough.** With only its default, pnpm installs a release of the same day
   when the command asks for that version, and adds the exception to `pnpm-workspace.yaml` alone. With the setting, it
-  refuses.
+  refuses in CI, and asks in a terminal. Answer no.
 - **CI checks the age again.** `pnpm install --frozen-lockfile` fails when the lockfile has a version that is too new. The
   pull request of an urgent fix needs the exception too, whoever opens it.
 - **Name also the packages that come with the fix.** In npm and uv, an exception for `oxlint` or `boto3` alone does not
-  include `@oxlint/*` or `botocore`. npm wrote a lockfile without them, and uv kept the old version, both without an error.
-- **In Cargo, raise the version in `Cargo.toml` too.** Without it, the next `cargo update` goes back to the version with the
-  vulnerability.
+  include `@oxlint/*` or `botocore`. npm wrote a lockfile without them, which only `npm ci` refuses, and uv
+  kept the old version without an error.
+- **In Cargo, the next `cargo update` goes back to the version with the vulnerability.** To prevent it, write the new version in
+  `Cargo.toml`, also when another crate brings this one. In that week, `cargo update` without a name then fails. Update one
+  crate at a time, with its name.
 - **Write the reason and the date next to the exception,** with the identifier of the vulnerability. Remove it a week later.
 
 If the bad version is already installed, follow [this guide](../guides/malicious-package.md).
 
 ### Which Vulnerability First
 
-A common version waits, and a security fix does not. These limits are our goals, and not a law:
+A security fix can pass the wait, and this order says when it is worth it. These limits are our goals, and not a law:
 
 1. **It is already being exploited, and your service is on the internet:** fix it in 3 days. The
    [catalog of CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) lists these vulnerabilities, and 3 days
    is also the limit that it gives to most of the recent ones.
 2. **Your code can reach it:** fix it next. govulncheck answers this for Go. For the others, look for the function that the
    advisory names.
-3. **The rest:** with the normal updates.
+3. **The rest:** with the normal updates, and with the wait.
 
 **No score does not mean low risk.** Since 2026-04-15, the American database NVD
 [adds details only to some vulnerabilities](https://www.nist.gov/news-events/news/2026/04/nist-updates-nvd-operations-address-record-cve-growth).
@@ -110,7 +112,8 @@ docker run --rm --network none --volume "$PWD:/repo:ro" ghcr.io/betterleaks/bett
 
 When it finds a secret:
 
-1. **Replace the secret at its provider first.** Anyone with a copy of the repository may have it, and
+1. **Replace the secret at its provider first,** unless a [malicious package](../guides/malicious-package.md) took it: then
+   isolate the computer first. Anyone with a copy of the repository may have the secret, and
    deleting it from the code does not remove it from the history.
 2. Move the new value to the secret store of the host.
 3. Only then, ignore the old value. Create `.betterleaksignore` with the SHA-256 of the value, and a

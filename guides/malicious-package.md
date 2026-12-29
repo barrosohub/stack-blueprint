@@ -7,91 +7,111 @@ tier: 2
 
 # I Installed a Malicious Package
 
-Follow the steps in this order. Fill in [the table of keys](#the-keys-of-this-project) before you need it, and keep it
-where you can open it without your computer.
+Follow the steps in this order. You can do the first two with a phone. Fill in
+[the table of keys](#the-keys-of-this-project) before you need it, and keep it where you can open it without your computer.
 
-**Do not revoke a key first.** In 2026, a malicious package watched the GitHub token that it stole, and
-[deleted the home folder of the user](https://infinum.com/blog/how-we-responded-to-mini-shai-hulud/) when the token was
-revoked. Take the computer off the network, and only then revoke.
+**Take the computer off the network before you revoke a key.** In 2026, some malicious packages watched the token that they
+stole. When it stopped working, they ran a command of the attacker, and one of them was made to
+[delete the home folder](https://infinum.com/blog/how-we-responded-to-mini-shai-hulud/). Without a network,
+[this does not happen](https://isc.sans.edu/diary/33218).
 
-## 1. Isolate the computer
+If you are sure that nobody installed the package, and it is only in a lockfile, go to [step 4](#4-clean-the-project).
 
-1. Turn off the network of the computer. Do not turn the computer off, and do not delete anything: you may need to know
-   what ran.
-2. Stop the deploys, and the workflows that publish. Cancel the ones that are running.
-3. Tell the people who work on the project not to install anything, and not to pull.
+## 1. Isolate
 
-A job in CI is also a computer. When the package was installed there, the attacker may have every secret that the job
-could read.
+1. Turn off the Wi-Fi and take out the cable of each computer that installed it. Do not turn the computer off, and do not
+   delete anything: it has the proof of what happened.
+2. **Never connect that computer again** before you install it from zero, in step 6.
+3. Turn off GitHub Actions for the repository, in Settings → Actions → General. Stop the automatic deploys of the host too.
+4. Tell the people on the project not to install, pull, or open it.
 
-## 2. Find out what happened
+A job in CI is also a computer. When a runner of GitHub installed the package, it no longer exists, so there is nothing to
+isolate: revoke every secret that the job could read. A runner of your own is like your computer.
 
-Use another computer, and a new clone. Do not install the packages of the project in it.
+## 2. Close the doors
 
-| Question                       | Where to look                                                                                                          |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Which versions are malicious?  | The [GitHub advisory](https://github.com/advisories), or [OSV](https://osv.dev)                                        |
-| When did it enter the project? | `git log -S 'name@1.2.3' -- pnpm-lock.yaml`, with the format of your lockfile                                          |
-| Who brought it?                | `pnpm why -r name`, `cargo tree --locked -i name`, `uv tree --frozen --invert --package name`, or `go mod why -m name` |
-| Which jobs installed it?       | `gh run list --created '>=2026-05-11'`, from the day when the version came out                                         |
+Use a phone, or a computer that never had the package.
 
-The commands of the third line read the lockfile, and install nothing in the project.
+1. **End the sessions** of GitHub, email, the package registry, and the host. Change these passwords, and create new recovery
+   codes. A stolen session can create new keys after you replace the old ones.
+2. **Revoke the keys that publish, push code, or deploy.** Do not create the new ones yet: the repository may still have a
+   workflow of the attacker.
+3. **Then the keys that open data:** the database, files, and backups. For a key that production uses, create the new one, put it
+   in the host by hand, revoke the old one, and check that the old one fails.
+4. **Then the rest:** everything that was in environment variables, `.env` files, `~/.ssh`, `~/.npmrc`, or the browser.
+
+## 3. Find out what happened
+
+Make a new clone on a clean computer. **Do not open it in an editor or with an agent, and do not install it.** Files in
+`.vscode/` and `.claude/` can run commands when the folder opens.
+
+| Question                       | Where to look                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Which versions are malicious?  | The [GitHub Advisory Database](https://github.com/advisories), or [OSV](https://osv.dev)    |
+| When did it enter the project? | `git log --all --oneline -S'name@1.2.3' -- pnpm-lock.yaml`                                  |
+| Which jobs installed it?       | `gh run list --limit 1000 --created '>=2026-05-11'`, from the day when the version came out |
+
+In `Cargo.lock`, `uv.lock`, and `package-lock.json`, the version is not on the line of the name. Search for `-S'"1.2.3"'`, and
+read the change with `git show`.
 
 **Did its code run?** In npm, it can run during the installation. pnpm blocks these scripts unless `allowBuilds` names the
 package, but its code still runs when you start the project, its tests, or its build. In Rust, `build.rs` and macros run
 during the build. When you are not sure, say yes.
 
-If its code did not run, remove the version (step 4), and stop there.
+## 4. Clean the project
 
-## 3. Replace the keys
+1. **Read what can run a command,** and compare it with the last version that you trust: `.github/workflows/`, `.vscode/`,
+   `.claude/`, `.pnpmfile.cjs`, `.cargo/config.toml`, and the scripts of `package.json`.
+2. **Look for what nobody recognizes in GitHub:** commits, branches, tags, deploy keys, webhooks, apps, and runners. Read
+   [your security log](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/reviewing-your-security-log),
+   and the audit log of the organization.
+3. **Go back to the last good version** in the manifest, and generate the lockfile again. Read its diff. To see who brings the
+   package, use `pnpm why -r name`, `cargo tree --locked --target all -i name`, or
+   `uv tree --frozen --universal --invert --package name`.
+4. **Delete the caches,** because a cache can bring the package back: `gh cache delete --all`, the Docker layers, and the
+   caches of pnpm, npm, Cargo, and uv in each computer and in each runner of your own.
 
-Do this **from another computer**. Replace every key that the infected one could read, also in environment variables,
-`~/.ssh`, `~/.npmrc`, the GitHub CLI, and the browser.
+## 5. Create the new keys
 
-1. First, the keys that publish packages, push code, or deploy.
-2. Then the ones that open data: the database, files, and backups.
-3. Then the rest.
+1. Create each key that you revoked, with the smallest permission and a date to end.
+2. Put them in the secret store, and turn GitHub Actions on again.
+3. Run the CI, and deploy from it.
 
-Revoke the old key. A new key next to an old one that still works solves nothing.
+## 6. Install the computer again
 
-## 4. Remove the package
+When its code ran, install the system from zero. Nobody can prove that the computer is clean. Before that, still without a
+network, copy the proof and your own files to a disk. Do not copy programs, projects, or configuration files: clone the
+projects again.
 
-1. Go back to the last good version in the manifest, and generate the lockfile again. Read its diff.
-2. Delete the caches: `gh cache delete --all` in CI. A cache can bring the package back.
-3. Install the infected computer again, from zero, when the code ran. Nobody can prove that it is clean.
+## 7. Tell people, and write it down
 
-## 5. Look for what the attacker left
-
-- In the repository: commits, branches, tags, and workflows that nobody recognizes. Look also in `package.json`,
-  `.vscode/`, and `.claude/`, because they can run commands.
-- In GitHub: new deploy keys, webhooks, apps, and tokens. Read
-  [your security log](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/reviewing-your-security-log).
-- In what you published since that day: packages, images, and deploys. When you did not make a version, tell its users.
-- In the host and the database: new users, and access from an unknown place.
-
-## 6. Write it down
-
-Write what happened, when, which keys you replaced, and what you changed so that it does not happen again. When personal
-data may have leaked, ask a lawyer about the time limit to report it.
+- Look at what was published since that day: packages, images, and deploys. When you did not make a version, tell its users.
+- Look in the host and in the database for new users, and for access from an unknown place.
+- Write what happened, when, which keys you replaced, and what you changed so that it does not happen again.
+- When personal data may have leaked, ask a lawyer about the time limit to report it.
 
 ## The keys of this project
 
 Copy this table to the private notes of the project. Write where each key is, and **never the key**.
 
-| Key                          | What it opens | Where to replace it                                                                     | Who can do it | Replaced on |
-| ---------------------------- | ------------- | --------------------------------------------------------------------------------------- | ------------- | ----------- |
-| GitHub tokens and SSH keys   |               | GitHub → Settings → Developer settings, and SSH keys                                    |               |             |
-| Secrets of GitHub Actions    |               | The repository → Settings → Secrets and variables                                       |               |             |
-| npm, crates.io, or PyPI      |               | The site of the registry. [In npm](https://docs.npmjs.com/revoking-access-tokens)       |               |             |
-| Cloudflare API token         |               | [Roll the token](https://developers.cloudflare.com/fundamentals/api/how-to/roll-token/) |               |             |
-| Secrets of the Worker        |               | `wrangler secret put`, after you replace each one at its provider                       |               |             |
-| SSH key of your own server   |               | `~/.ssh/authorized_keys` on the server                                                  |               |             |
-| Password of the database     |               | `alter role`, and the secret store of the host                                          |               |             |
-| Secret that signs sessions   |               | The secret store of the host. Everybody logs in again                                   |               |             |
-| Client secrets of the login  |               | The console of each provider, such as Google                                            |               |             |
-| Email, payments, and AI APIs |               | The console of each provider                                                            |               |             |
-| Keys of the backups          |               |                                                                                         |               |             |
-|                              |               |                                                                                         |               |             |
+| Key                            | What it opens | Where to replace it                                                                                                                                         | Who can do it | Replaced on |
+| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ----------- |
+| Sessions of GitHub             |               | [Settings → Sessions](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/viewing-and-managing-your-sessions)                    |               |             |
+| Sessions of email and the host |               | The security page of each account                                                                                                                           |               |             |
+| GitHub CLI, and other apps     |               | [Settings → Applications → Authorized OAuth Apps](https://docs.github.com/en/apps/oauth-apps/using-oauth-apps/reviewing-your-authorized-applications-oauth) |               |             |
+| GitHub tokens                  |               | Settings → Developer settings                                                                                                                               |               |             |
+| SSH keys of GitHub             |               | Settings → SSH and GPG keys, and the deploy keys of the repository                                                                                          |               |             |
+| Secrets of GitHub Actions      |               | The repository → Settings → Secrets and variables                                                                                                           |               |             |
+| npm, crates.io, or PyPI        |               | The site of the registry. [In npm](https://docs.npmjs.com/revoking-access-tokens)                                                                           |               |             |
+| Cloudflare API token           |               | [Roll the token](https://developers.cloudflare.com/fundamentals/api/how-to/roll-token/). The old one stops at once                                          |               |             |
+| Secrets of the Worker          |               | `wrangler secret put`, after you replace each one at its provider                                                                                           |               |             |
+| SSH key of your own server     |               | `~/.ssh/authorized_keys` on the server                                                                                                                      |               |             |
+| Password of the database       |               | `alter role`, and the secret store of the host                                                                                                              |               |             |
+| Secret that signs sessions     |               | The secret store of the host. Everybody logs in again                                                                                                       |               |             |
+| Client secrets of the login    |               | The console of each provider, such as Google                                                                                                                |               |             |
+| Email, payments, and AI APIs   |               | The console of each provider                                                                                                                                |               |             |
+| Keys of the backups            |               |                                                                                                                                                             |               |             |
+|                                |               |                                                                                                                                                             |               |             |
 
 ## Before it happens
 
