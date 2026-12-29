@@ -174,21 +174,24 @@ async function go(name) {
   };
 }
 
-/** `known` is a package that surely exists. When it is missing too, something else answers for the registry. */
+/**
+ * `text` refuses a second name, such as "zod@4,react@19": its answer would be only about the first.
+ * `known` is a package that surely exists. When it is missing too, something else answers for the registry.
+ */
 export const registries = {
   npm: {
     ask: npm,
     known: "react",
     banned: "packages",
     // `zod`, `zod@4`, or `@types/node@latest`. After the `@`, a `:` or a `/` names another place or another package.
-    text: /^((?:@[\w~][\w.~-]*\/)?[a-z\d~][\w.~-]*)(?:@(?!\.*$|~$)[^:/\s]*)?$/i,
+    text: /^((?:@[\w~][\w.~-]*\/)?[a-z\d~][\w.~-]*)(?:@(?!\.*$|~$)[^@,:/\s]*)?$/i,
     isPrivate: (name) => name.startsWith("@"),
   },
   crates: {
     ask: crates,
     known: "serde",
     banned: "crates",
-    text: /^([a-z][\w-]*)(?:@[^:/\s]*)?$/i,
+    text: /^([a-z][\w-]*)(?:@[^@,:/\s]*(?:,[<>=~^*\d][^@,:/\s]*)*)?$/i,
     isPrivate: () => false,
   },
   pypi: {
@@ -196,14 +199,14 @@ export const registries = {
     known: "requests",
     banned: "pypi",
     // `fastapi[standard]>=0.168,<0.169 ; python_version > "3.13"`
-    text: /^([a-z\d](?:[\w.-]*[a-z\d])?)\s*(?:\[[\w\s,.-]*\])?\s*(?:(?:[<>=!~]=?=?\s*[\w.*+!-]+\s*,?\s*)*)(?:;[^/]*)?$/i,
+    text: /^([a-z\d](?:[\w.-]*[a-z\d])?)\s*(?:\[[\w\s,.-]*\])?\s*(?:(?:[<>=!~]=?=?\s*[\w.*+!-]+\s*,?\s*)*)(?:;\s*\(*(?:python_|os_|sys_|platform_|implementation_|extra)[^/;\n]*)?$/i,
     isPrivate: () => false,
   },
   go: {
     ask: go,
     known: "github.com/google/uuid",
     banned: "modules",
-    text: /^([a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[\w.~-]+)*)(?:@[^:\s]*)?$/i,
+    text: /^([a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[\w.~-]+)*)(?:@[^@,:\s]*)?$/i,
     isPrivate: () => true,
   },
 };
