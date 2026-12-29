@@ -183,6 +183,9 @@ A package marked `unsafe` in [`stack.yaml`](../stack.yaml) has a known defect or
 a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. An
 [agent](project-stage.md) never writes this decision alone. Versions of the checker before 4.11 refuse `packages`.
 
+An established project with another bundler and another test runner needs four decisions: `core.no-banned-packages`, with the names of
+its packages, `frontend.vite`, `frontend.vite-config`, and `frontend.vitest`. The same reason can serve all of them.
+
 A technology that the blueprint [only watches](../docs/adr/0030-watched-technologies.md) gives a warning, such as
 `core.watching-surrealdb`. A decision with that ID keeps it. The checker reads npm, Cargo, Go, and
 Python projects.

@@ -34,7 +34,9 @@ This skill works on its own, without a clone of the blueprint:
 2. Say which stage the project is in: new, small, or established. The first rules of each reference say how to tell, and what
    each one allows. When the repository does not show who depends on it, ask, and treat it as established until you know.
    If the project has no supported stack, say that the blueprint does not cover it yet, and follow
-   [references/any-stack.md](references/any-stack.md) instead of the steps below: no profile, no checker, and no score.
+   [references/any-stack.md](references/any-stack.md) instead of the steps below: no profile, no checker, and no score. When only
+   a part of the repository has a supported stack, do this for the other part.
+   When the person reports a leak or an attack, contain it and correct it before the next steps.
 3. Select profiles from the "Profiles" table in the reference. `core` is implicit, and
    every UI profile already includes `frontend`, `rust-api` includes `rust`, `go-api` includes `go`, and
    `python-api` includes `python`; list a
@@ -75,6 +77,13 @@ This skill works on its own, without a clone of the blueprint:
       "reason": "Unit tests run on node --test; no component needs a DOM.",
       "owner": "web-team",
       "decided": "2026-12-24"
+    },
+    {
+      "id": "core.no-banned-packages",
+      "packages": ["redux", "react-redux"],
+      "reason": "Redux works here, and customers would gain nothing from a change.",
+      "owner": "web-team",
+      "decided": "2026-12-29"
     }
   ],
   "waivers": [
@@ -104,13 +113,14 @@ This skill works on its own, without a clone of the blueprint:
 - Do not weaken a project-local instruction to satisfy the blueprint silently.
   Surface the conflict and request direction when it changes the outcome.
 - In an established project, do not propose to replace what works. Offer the owner a `decision` for a banned package that
-  stays; it names each one in `packages`.
+  stays; it names each one in `packages`. When the owner refuses to leave a package marked `unsafe`, offer a waiver with a date.
 - Do not write a `decision` on your own. Ask the owner first, and never use one to
   silence a requirement the project should still meet.
 
 ## Output Contract
 
-Return these sections in order:
+Return these sections in order, after you read the repository. Without a supported stack, return only the stage, the practices that
+are missing and where, and what you did not verify.
 
 1. `profiles`: the stage of the project and what showed it, and the selected and resolved profiles, with activation evidence.
 2. `findings`: conformance failures and warnings before the changes.

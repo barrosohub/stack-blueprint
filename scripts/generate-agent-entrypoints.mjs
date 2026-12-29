@@ -276,8 +276,8 @@ function anyStackGuide() {
   anything else, such as C#, Ruby on Rails, PHP, Angular, or Vue, only this page applies.
 - Select no profile, do not run the checker, and give no score. Do not say that the project follows or passes the blueprint.
 - Do not propose another language or framework. When a part of the repository is in a covered one, use its guide for that part.
-- Start with the two or three practices that lower the most risk in this project, and show where each one is missing. Do not
-  apply the whole list.
+- Start with the two or three practices that lower the most risk in this project, and show where each one is missing after
+  you read the code. Before that, ask for what you need. Do not apply the whole list.
 
 ## Before you change anything
 

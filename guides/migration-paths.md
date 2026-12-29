@@ -276,7 +276,8 @@ Vite baseline moved from the `core` profile to the new `frontend` profile.
 1. **Vite-First Build Policy:** confirm Vite ≥8 is the only bundler and Vitest
    the unit runner. Remove `webpack`, `@rspack/*`, `@rsbuild/core`, `parcel`,
    `react-scripts`, and `next` direct dependencies, or record a time-boxed
-   `core.no-banned-packages` waiver with explicit developer approval.
+   `core.no-banned-packages` waiver with explicit developer approval. Since 4.11, an
+   established project can [keep them with a decision](agent-consumption.md#decisions).
 2. **Native-Speed Tooling Policy:** remove `@vitejs/plugin-react-oxc` in favor
    of `@vitejs/plugin-react` 6 (Oxc-based) and drop any esbuild minifier
    override so Vite 8 uses Oxc and Lightning CSS.

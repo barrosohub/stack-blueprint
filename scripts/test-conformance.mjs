@@ -644,6 +644,38 @@ try {
     );
   }
 
+  // The four decisions that guides/agent-consumption.md gives to a project that stays on webpack.
+  const onWebpack =
+    (...ids) =>
+    (project) => {
+      withConfig(
+        {
+          decisions: [
+            keep("webpack", "jest", "redux"),
+            ...ids.map((id) => decision(id)),
+          ],
+        },
+        (pkg) => {
+          delete pkg.devDependencies.vite;
+          delete pkg.devDependencies.vitest;
+          withPackages("webpack", "jest", "redux")(pkg);
+        },
+      )(project);
+      rmSync(resolve(project, "vite.config.ts"));
+    };
+  check(
+    "established-project-on-webpack",
+    onWebpack("frontend.vite", "frontend.vite-config", "frontend.vitest"),
+    0,
+    /"status": "pass"[\s\S]*"decided": 4\n/,
+  );
+  check(
+    "established-project-without-a-decision",
+    onWebpack("frontend.vite", "frontend.vite-config"),
+    1,
+    /"id": "frontend\.vitest",[^{]*"status": "fail"/,
+  );
+
   // A watched technology is only a warning, and a decision silences it.
   const withSurrealdb = (pkg) => (pkg.dependencies.surrealdb = "2.2.2");
   const watched = (warnings, status) =>

@@ -1,7 +1,7 @@
 ---
 title: "Frontend Stack: Complete Reference"
 version: "4.8.0"
-updated: "2026-12-28"
+updated: "2026-12-29"
 tier: 1
 tokens: "~3000"
 ---
@@ -46,8 +46,8 @@ Four cross-cutting policies apply to every layer:
 - **Vite-First Build Policy (mandatory, top priority):** Vite ≥8 (Rolldown +
   Oxc) is the dev server, build tool, and plugin host for every web UI, and
   Vitest runs on the same pipeline. SSR/SSG stays Vite-based; other bundlers and
-  non-Vite meta-frameworks are banned unless a time-boxed waiver records explicit
-  developer approval.
+  non-Vite meta-frameworks are banned in a new project. An existing project can
+  keep the one that works, with a [decision of its owner](../guides/agent-consumption.md#decisions).
 - **Native-Speed Tooling Policy:** prefer GA Rust/native-compiled tooling on the
   build and test critical path (Rolldown, Oxc, Lightning CSS, Tailwind Oxide,
   pnpm 12). Pre-1.0 tools stay under evaluation until their promotion gates pass.
