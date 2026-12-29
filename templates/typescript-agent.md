@@ -7,7 +7,7 @@ tier: 2
 
 # An AI Agent in TypeScript Template
 
-A page in React where a customer talks to a language model, and sees the answer and the tools while they run. The model
+A page in React where a customer talks to a language model, and sees the answer and what each tool did. The model
 reads the data of this customer, and asks an employee for what it may not do alone. Read [AI agents](../stack/agents.md)
 first: it says when a project needs one.
 
@@ -1140,9 +1140,9 @@ export class Agent {
         case "tool-error": {
           const isRefused =
             part.type === "tool-error" || isRefusal(part.output);
+          // Without an `id`: a model can use one again, and the page would replace the first line.
           writer.write({
             type: "data-tool",
-            id: part.toolCallId,
             data: { name: part.toolName, isRefused },
           });
           break;
@@ -1576,13 +1576,16 @@ import type { AssistantMessage } from "./agent.ts";
 import { explain, loadConversation, transport } from "./conversation.ts";
 
 /** What the person sees after a tool: when it ran, and when it was refused. */
-const WORK: Record<string, [done: string, refused: string]> = {
-  list_credits: ["Read your credits.", "Could not read your credits."],
-  give_credit: [
-    "Asked an employee for a credit.",
-    "Could not ask an employee for a credit.",
+const WORK = new Map<string, readonly [done: string, refused: string]>([
+  ["list_credits", ["Read your credits.", "Could not read your credits."]],
+  [
+    "give_credit",
+    [
+      "Asked an employee for a credit.",
+      "Could not ask an employee for a credit.",
+    ],
   ],
-};
+]);
 const OTHER_WORK = ["Worked on it.", "Could not do it."] as const;
 
 interface Props {
@@ -1641,7 +1644,7 @@ export function Assistant({ conversation, saved }: Props): React.JSX.Element {
               if (part.type === "text") return <p key={index}>{part.text}</p>;
               if (part.type !== "data-tool") return null;
               const { isRefused, name } = part.data;
-              const [done, refused] = WORK[name] ?? OTHER_WORK;
+              const [done, refused] = WORK.get(name) ?? OTHER_WORK;
               return (
                 <p key={index}>
                   <em>{isRefused ? refused : done}</em>
@@ -3330,6 +3333,33 @@ test("says when a request was not sent, also after a reload", async () => {
     const sent = screen.getAllByText("Asked an employee for a credit.");
     expect(sent).toHaveLength(3);
     screen.getByText("Could not ask an employee for a credit.");
+  };
+  check();
+  cleanup();
+  await open(conversation);
+  check();
+});
+
+test("keeps the line of each tool, also with an id or a name that is strange", async () => {
+  customer = CUSTOMER + 2;
+  const again = (name: string, cents?: number) => ({
+    ...toolUse(name, cents ? { cents, reason: "x" } : {}),
+    id: "call_0",
+  });
+  model.play(
+    () => [again("give_credit", 1)],
+    () => [again("give_credit", 5001)],
+    // Every object has something with this name.
+    () => [again("constructor")],
+    () => [text("Done.")],
+  );
+  const conversation = await open();
+  ask("Hello");
+  await screen.findByText("Done.");
+  const check = () => {
+    screen.getByText("Asked an employee for a credit.");
+    screen.getByText("Could not ask an employee for a credit.");
+    screen.getByText("Could not do it.");
   };
   check();
   cleanup();

@@ -1,7 +1,7 @@
 ---
 title: "AI Agents (optional)"
 version: "4.9.0"
-updated: "2026-12-28"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -37,7 +37,7 @@ The limits for each person, the record, and the rule "only once" are your code, 
 
 Add one when it gives you a part that you would have to write, and record which:
 
-- a web page that shows the answer and the tools while they run, as in the [TypeScript template](../templates/typescript-agent.md);
+- a web page that shows the answer while it arrives and what each tool did, as in the [TypeScript template](../templates/typescript-agent.md);
 - work that stops for days, or has branches, and continues after a restart;
 - many model providers in the same product.
 

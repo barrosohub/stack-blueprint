@@ -75,8 +75,11 @@ export default defineConfig({
 - **Service Worker:** `vite-plugin-pwa` generates the service worker using Workbox.
 - **Addresses of the server:** The service worker answers every navigation with the page of the app. Without
   `navigateFallbackDenylist`, the return of a social login and a download from the API never arrive at the server. Add
-  each address that the server answers, such as `/terms.pdf` when it is not in the build. The pattern reads the path and
-  the query. Offline, these addresses show the error of the browser.
+  each address that the server answers, and each file that people open by its address, such as a `terms.pdf` in
+  `public/`. The pattern reads the whole path, with `base`, and the query. Offline, these addresses show the error of the
+  browser.
+- **People who already have the app:** The old service worker goes on until the person accepts the update or closes every
+  tab, so a correction here arrives late. With `registerType: "prompt"`, nobody sees a question until you show one.
 - **Caching strategies:** Document caching, invalidation, and storage limits in `docs/pwa-cache-policy.md`. Never cache authenticated private responses into public runtime caches.
 - **Update recovery:** Prefer `registerType: "prompt"` with `useRegisterSW` from `virtual:pwa-register/react` so users can explicitly reload into new releases without breaking open stateful sessions; use `autoUpdate` only when silent reloads are safe.
 - **Offline E2E:** Verify installability, offline behavior, and update recovery in `e2e/pwa.spec.ts` against the production build (`vite preview`). Start with the [test below](#offline-test).

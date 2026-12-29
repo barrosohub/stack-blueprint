@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A test that opens the first page of a project at 320 pixels, and refuses content that is cut at the side.
+- A test that opens the first page of a project at 320 pixels, and refuses a page that scrolls to the side.
 
 ### Fixed
 
@@ -22,12 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer enter the cache of the browser, which does not know who asked.
 - **TanStack Query asked four times for a 404.** The page has [the options](stack/state-and-data.md#default-options) that repeat only what can
   work a moment later.
-- The page for an app that a person can install: its service worker answered the return of a social login and a download
-  from the API with the page of the app, so the server never saw them. The configuration is now complete, and has a test
-  that runs offline.
-- The page about languages: `lang` and `dir` of the page change with the text. Before, a screen reader went on with the
-  voice of the first language.
-- The agent in TypeScript: the page said that it had asked an employee, also when the request was refused.
+- **An app that a person can install answered the return of a social login with its own page,** and a download from the API too, so the
+  server never saw them. [The configuration](targets/pwa.md#configuration) now lists the addresses of the server, and has a test that runs
+  offline. A person who has the old version gets the correction only after the update, or after they close every tab.
+- **`lang` and `dir` of the page did not change with the language,** so a screen reader went on with the voice of the first one. The page has
+  [a provider](stack/i18n.md#setup) for both.
+- **[The agent in TypeScript](templates/typescript-agent.md) said that it had asked an employee when the request was refused.** The page
+  now shows what each tool did, after it ran.
 
 ## [4.12.0] — 2026-12-29
 

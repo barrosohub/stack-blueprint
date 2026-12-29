@@ -187,7 +187,7 @@ try {
   const e2e = ["test:e2e", "--project=chromium"];
   results.push(await expectResult("test:e2e", e2e, true));
 
-  // 3. The same project becomes an app that a person can install.
+  // 3. The same project gets a service worker. Nothing here looks at its icons.
   const offline = "e2e/pwa.spec.ts";
   for (const path of ["vite.config.ts", offline])
     write(path, blockOf("targets/pwa.md", `// ${path}`));

@@ -96,7 +96,9 @@ test("home fits a phone", async ({ page }) => {
 });
 ```
 
-Do not write `overflow-x: hidden` on the page to make this test pass. The content is still cut, and nobody can reach it.
+This test finds a page that scrolls to the side. When the page scrolls inside an element, as in an app with a fixed menu,
+measure that element. Do not write `overflow-x: hidden` to make the test pass: the content is still cut, and nobody can
+reach it.
 
 ## Test Rules
 

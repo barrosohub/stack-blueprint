@@ -21,7 +21,7 @@ my-project/
 ├── src/
 │   ├── app/
 │   │   ├── App.tsx              # Root component
-│   │   ├── providers.tsx        # QueryClient, IntlProvider, etc.
+│   │   ├── providers.tsx        # QueryClient, LocaleProvider, etc.
 │   │   ├── router.tsx           # Route tree
 │   │   ├── design-tokens.css    # Generated from DESIGN.md (optional)
 │   │   └── app.css              # Tailwind + generated token imports
