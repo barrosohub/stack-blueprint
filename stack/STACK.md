@@ -1,6 +1,6 @@
 ---
 title: "Frontend Stack: Complete Reference"
-version: "4.8.0"
+version: "4.11.0"
 updated: "2026-12-29"
 tier: 1
 tokens: "~3000"

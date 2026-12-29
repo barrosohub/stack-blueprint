@@ -1,6 +1,6 @@
 ---
 title: "Roadmap"
-version: "4.10.0"
+version: "4.11.0"
 updated: "2026-12-29"
 tier: 4
 ---
@@ -9,7 +9,13 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.10.0 (2026-12-29)
+## Current: v4.11.0 (2026-12-29)
+
+- [x] **The stage of the project first (`ADR-063`):** [new, small, or established](../guides/project-stage.md), a banned package that an existing project can keep, and [practices for any stack](../agents/any-stack.md)
+- [x] **The data of each person apart:** [the rules](../stack/security.md#access-to-each-object), and a tested part in the Postgres templates of Rust, Go, and Python
+- [x] **[When people can use the name and the logo](../TRADEMARKS.md)**
+
+## Previous: v4.10.0 (2026-12-29)
 
 - [x] **Safer workflows (`ADR-062`):** [the rules](../stack/security.md#github-actions-workflows), no stored token in the templates, and zizmor, recommended
 - [x] **The wait before a new version,** [in each package manager](../stack/security.md#wait-before-a-new-version), and which vulnerability to fix first

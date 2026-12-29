@@ -1,6 +1,6 @@
 ---
 title: "ADR-063: The Stage of the Project Comes First"
-version: "4.10.0"
+version: "4.11.0"
 updated: "2026-12-29"
 tier: 3
 ---

@@ -13,7 +13,7 @@
 </p>
 
 <p>
-  <a href="CHANGELOG.md"><img alt="Version 4.10.0" src="https://img.shields.io/badge/version-4.10.0-2563EB?style=flat-square&labelColor=111827"></a>
+  <a href="CHANGELOG.md"><img alt="Version 4.11.0" src="https://img.shields.io/badge/version-4.11.0-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="#the-stacks"><img alt="Stacks: React, Rust, Go, and Python" src="https://img.shields.io/badge/Stacks-React%20%C2%B7%20Rust%20%C2%B7%20Go%20%C2%B7%20Python-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="llms.txt"><img alt="Available as llms.txt" src="https://img.shields.io/badge/LLMs-llms.txt-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2563EB?style=flat-square&labelColor=111827"></a>
@@ -78,7 +78,7 @@ Create `blueprint.config.json` in the project, with the [profiles](#profiles) th
 
 ```json
 {
-  "blueprint_version": "4.10.0",
+  "blueprint_version": "4.11.0",
   "profiles": ["browser-app", "production-service"]
 }
 ```
@@ -90,7 +90,7 @@ For a Rust API, use `"profiles": ["rust-api"]`. For an API in Go or Python, use 
 You need Node.js, but no clone. npm 12 needs `--allow-git=root`, and older versions accept it:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.10.0 check --project .
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 check --project .
 ```
 
 This is part of the result for [Remote Jobs for Devs](https://github.com/barrosohub/remote-jobs-for-devs), on 2026-12-25:
