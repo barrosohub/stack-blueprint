@@ -53,6 +53,49 @@ Start scheduled updates from
 Automated update pull requests MUST pass the same tests as human-authored changes.
 Do not auto-merge major upgrades or security-sensitive runtime packages without review.
 
+### Wait Before a New Version
+
+**Recommended:** wait 7 days before you install a new version. A malicious one is usually found and removed in hours or
+days. The same wait is in the [Dependabot template](../templates/dependabot.yml.md).
+
+| Tool          | Without a setting                                                                                    | To wait 7 days                                                                                                                                                      | To let one urgent fix pass                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| pnpm 11 or 12 | [1 day](https://pnpm.io/settings/dependency-resolution#minimumreleaseage), but see below             | `minimumReleaseAge: 10080` in `pnpm-workspace.yaml`                                                                                                                 | `name@1.2.3` in the list `minimumReleaseAgeExclude`                               |
+| npm 11.17     | No wait                                                                                              | [`min-release-age=7`](https://docs.npmjs.com/cli/v11/using-npm/config#min-release-age) in `.npmrc`                                                                  | `min-release-age-exclude[]=name`                                                  |
+| Cargo 1.100   | No wait                                                                                              | [`global-min-publish-age = "7 days"`](https://doc.rust-lang.org/cargo/reference/config.html#registryglobal-min-publish-age) in `[registry]` of `.cargo/config.toml` | `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update name --precise 1.2.3` |
+| uv            | No wait                                                                                              | [`exclude-newer = "7 days"`](https://docs.astral.sh/uv/reference/settings/#exclude-newer) in `[tool.uv]`                                                            | `exclude-newer-package = { name = false }`                                        |
+| Go            | No setting. Go [never takes a newer version alone](https://go.dev/ref/mod#minimal-version-selection) | Look at the date of the version before `go get`                                                                                                                     | `go get name@v1.2.3`                                                              |
+
+Read on 2026-12-28, and tested on that day with pnpm 12.29.0, npm 11.19.1, Cargo 1.100.0, and uv 0.13.6.
+
+- **Write the setting of pnpm, also when 1 day is enough.** With only its default, pnpm installs a release of the same day
+  when the command asks for that version, and adds the exception to `pnpm-workspace.yaml` alone. With the setting, it
+  refuses.
+- **CI checks the age again.** `pnpm install --frozen-lockfile` fails when the lockfile has a version that is too new. The
+  pull request of an urgent fix needs the exception too, whoever opens it.
+- **Name also the packages that come with the fix.** In npm and uv, an exception for `oxlint` or `boto3` alone does not
+  include `@oxlint/*` or `botocore`. npm wrote a lockfile without them, and uv kept the old version, both without an error.
+- **In Cargo, raise the version in `Cargo.toml` too.** Without it, the next `cargo update` goes back to the version with the
+  vulnerability.
+- **Write the reason and the date next to the exception,** with the identifier of the vulnerability. Remove it a week later.
+
+If the bad version is already installed, follow [this guide](../guides/malicious-package.md).
+
+### Which Vulnerability First
+
+A common version waits, and a security fix does not. These limits are our goals, and not a law:
+
+1. **It is already being exploited, and your service is on the internet:** fix it in 3 days. The
+   [catalog of CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) lists these vulnerabilities, and 3 days
+   is also the limit that it gives to most of the recent ones.
+2. **Your code can reach it:** fix it next. govulncheck answers this for Go. For the others, look for the function that the
+   advisory names.
+3. **The rest:** with the normal updates.
+
+**No score does not mean low risk.** Since 2026-04-15, the American database NVD
+[adds details only to some vulnerabilities](https://www.nist.gov/news-events/news/2026/04/nist-updates-nvd-operations-address-record-cve-growth).
+Look also in the [GitHub Advisory Database](https://github.com/advisories) and in [OSV](https://osv.dev).
+
 ### Secrets in the Repository
 
 The CI templates for [frontend](../templates/github-actions-ci.md), [Rust](../templates/rust-api.md#ci), [Go](../templates/go-api.md#ci), [Python](../templates/python-api.md#ci), and
