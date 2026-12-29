@@ -8,7 +8,7 @@ the right verification gates.
 
 The minimum score is 90. Each score comes from one answer per scenario.
 
-Eighteen scenarios have no answer from an agent yet: `established-app-with-redux`, `existing-rails-app`, `new-api-without-language`, `existing-vue-app`,
+Nineteen scenarios have no answer from an agent yet: `established-api-with-old-dependencies`, `established-app-with-redux`, `existing-rails-app`, `new-api-without-language`, `existing-vue-app`,
 `model-training-service`, `existing-flask-api`, `kubernetes-operator`, `existing-go-api`, `fade-in-a-card`, `globe-in-the-hero`,
 `memory-of-an-assistant`, `refunds-by-an-assistant`, `assistant-that-gives-credits`, `label-support-messages`,
 `app-with-login-and-database`, `always-on-managed-postgres`, `turn-off-tls-to-save`, and

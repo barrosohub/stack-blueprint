@@ -32,7 +32,7 @@ Technologies that were evaluated and explicitly rejected from the stack. The che
 | **pycrypto** (Python)     | Archived, with vulnerabilities that have no fix (CVE-2013-7459)            | cryptography                              |
 | **aioredis** (Python)     | Archived; it moved into redis                                              | redis                                     |
 | **golang/mock** (Go)      | Archived                                                                   | go.uber.org/mock                          |
-| **golang/protobuf** (Go)  | Superseded                                                                 | google.golang.org/protobuf                |
+| **golang/protobuf** (Go)  | Archived, superseded                                                       | google.golang.org/protobuf                |
 
 ## Rules
 

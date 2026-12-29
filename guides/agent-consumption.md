@@ -184,7 +184,8 @@ other banned package, also one that somebody adds later. An
 [agent](project-stage.md) never writes this decision alone. Versions of the checker before 4.11 refuse `packages`.
 
 A decision keeps the library, and not an old version of it: the checker does not look for vulnerabilities, so keep a supported version
-without known ones. The lint preset does not read decisions. [Lower that rule](../templates/oxlint.config.md) in the project.
+without known ones. The lint preset does not read decisions. For a library that stays, set `stack-blueprint/no-banned-packages` to `"off"` in the
+[lint configuration](../templates/oxlint.config.md) of the project.
 
 An established project with another bundler and another test runner needs four decisions: `core.no-banned-packages`, with the names of
 its packages, `frontend.vite`, `frontend.vite-config`, and `frontend.vitest`. The same reason can serve all of them.

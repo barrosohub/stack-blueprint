@@ -205,8 +205,9 @@ ${bullets(contract.foundations)}
 
 ## Required
 
-A new project follows all of them. In an established project, the rules about security, data, and accessibility apply too. For one about
-structure, tools, or hosting, keep what works, and offer the owner a recorded decision instead of a migration.
+A new project follows all of them. In an existing one, small or established, they apply too, and you add what is missing in small steps.
+Only for structure, hosting, or a tool that does the same job, keep what works, and offer the owner a recorded decision. A scan for
+vulnerabilities and a supported version are security, and not a choice of tool.
 
 ${bullets(rulesFor(stackId, "required"))}
 

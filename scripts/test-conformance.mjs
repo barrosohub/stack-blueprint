@@ -642,11 +642,25 @@ try {
       /left-pad is not a banned package\n/,
     ],
     [
+      "kept-unsafe-by-the-name-of-the-technology",
+      { decisions: [keep("Create-React-App")] },
+      [],
+      2,
+      /Create-React-App has a known defect or no maintainer/,
+    ],
+    [
+      "kept-without-a-package",
+      { decisions: [keep("any (type)")] },
+      [],
+      2,
+      /the checker does not look for any \(type\), so it needs no decision/,
+    ],
+    [
       "kept-by-the-name-of-the-technology",
       { decisions: [keep("next.js")] },
       [],
       2,
-      /next\.js is not a banned package\. Use next\n/,
+      /next\.js is the name of a technology\. Write its packages: next\n/,
     ],
     [
       "kept-twice",
@@ -670,6 +684,18 @@ try {
       expected,
     );
   }
+
+  // The report for people shows it too.
+  check(
+    "banned-kept-in-markdown",
+    withConfig(
+      { decisions: [keep("redux")] },
+      withPackages("redux", "react-scripts"),
+    ),
+    1,
+    /\| fail \| error \| `core\.no-banned-packages` \| `core` \| react-scripts@1\.0\.0\. Kept by a decision: redux@1\.0\.0 \|/,
+    ["--format", "markdown"],
+  );
 
   // `unsafe` counts in every registry.
   for (const [checkIt, name] of [

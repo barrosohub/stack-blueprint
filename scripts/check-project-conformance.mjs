@@ -86,32 +86,37 @@ function checkKeptPackages(decisions) {
     REGISTRIES.flatMap((field) => bannedNames(field, entries));
   const known = names(stack.banned);
   const unsafe = names(stack.banned.filter((entry) => entry.unsafe));
+  const refuse = (message) => {
+    throw new Error(`Invalid consumer config: ${message}`);
+  };
   for (const { id, packages } of decisions) {
     if (id !== BANNED) {
       if (!packages) continue;
-      throw new Error(
-        `Invalid consumer config: only a decision for ${BANNED} has packages, not ${id}`,
-      );
+      refuse(`only a decision for ${BANNED} has packages, not ${id}`);
     }
     if (!packages) {
-      throw new Error(
-        `Invalid consumer config: a decision for ${BANNED} needs packages, with the name of each one to keep`,
+      refuse(
+        `a decision for ${BANNED} needs packages, with the name of each one to keep`,
       );
     }
     for (const name of packages) {
-      if (!known.includes(name)) {
-        // The guides show the name of the technology, such as `next.js`.
-        const entry = stack.banned.find((one) => one.name === name);
-        const packages = entry ? names([entry]) : [];
-        throw new Error(
-          `Invalid consumer config: ${name} is not a banned package${packages.length > 0 ? `. Use ${packages.join(", ")}` : ""}`,
+      // The guides show the name of the technology, such as `next.js`.
+      const technology = stack.banned.find(
+        (entry) => entry.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (unsafe.includes(name) || technology?.unsafe) {
+        refuse(
+          `${name} has a known defect or no maintainer, so it accepts only an expiring waiver`,
         );
       }
-      if (unsafe.includes(name)) {
-        throw new Error(
-          `Invalid consumer config: ${name} has a known defect or no maintainer, so it accepts only an expiring waiver`,
-        );
-      }
+      if (known.includes(name)) continue;
+      if (!technology) refuse(`${name} is not a banned package`);
+      const own = names([technology]);
+      refuse(
+        own.length > 0
+          ? `${name} is the name of a technology. Write its packages: ${own.join(", ")}`
+          : `the checker does not look for ${name}, so it needs no decision`,
+      );
     }
   }
 }

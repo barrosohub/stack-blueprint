@@ -29,9 +29,10 @@ The README said "If your project already has a stack, keep it". Three things sai
 1. **An agent says the stage first:** new, small, or established. What decides is who depends on the project, and what a mistake or a
    change costs. Commits, lines, and age are only hints. When it is not clear, the agent asks, and the project counts as established.
 2. **An agent does not propose a migration in an established project** unless a person asks for it. Security has no stage: it always
-   reports a dependency with a known defect, without a maintainer, or without support, and proposes its replacement with a date.
-3. **An existing project can keep a banned technology with a decision,** without a date. The decision names each package, so a new
-   one still fails.
+   reports a dependency with a known vulnerability, without a maintainer, or without support. It proposes first the corrected version of
+   the same one, and another library only when no such version exists.
+3. **An existing project can keep a banned technology with a decision,** without a date. The decision names each package. Without a
+   waiver, a new one still fails.
 4. **What is not safe cannot stay without a date.** An entry with `unsafe` in `stack.yaml` has a known defect without a correction, or no
    maintainer. The manifesto puts safety first.
 5. **A technology that we do not cover gets practices and no approval:** no profile, no checker, and no score. The page

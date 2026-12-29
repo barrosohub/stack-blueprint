@@ -45,8 +45,9 @@ happens if nothing changes. One at a time.
 
 "Our tool is faster" and "the blueprint recommends it" are not reasons to migrate.
 
-**Security has no stage.** An agent always reports a dependency with a known defect, without a maintainer, or without support, and proposes
-its replacement with a date. A decision keeps a library, and not an old version of it: stay on a supported version without known
+**Security has no stage.** An agent always reports a dependency with a known vulnerability, without a maintainer, or without support. It
+proposes first the corrected or supported version of the same one: an old Next.js needs a newer Next.js, and not another framework. It
+proposes another library only when no such version exists, with a date. A decision keeps a library, and not an old version of it: stay on a supported version without known
 vulnerabilities.
 
 ### When somebody asks for a migration

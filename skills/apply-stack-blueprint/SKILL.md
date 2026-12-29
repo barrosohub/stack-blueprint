@@ -36,7 +36,8 @@ This skill works on its own, without a clone of the blueprint:
    If the project has no supported stack, say that the blueprint does not cover it yet, and follow
    [references/any-stack.md](references/any-stack.md) instead of the steps below: no profile, no checker, and no score. When only
    a part of the repository has a supported stack, do this for the other part.
-   When the person reports a leak or an attack, contain it and correct it before the next steps.
+   When the person reports a leak or an attack, that comes before the next steps: propose how to contain it, ask before you touch
+   production, keys, or data, and keep the logs.
 3. Select profiles from the "Profiles" table in the reference. `core` is implicit, and
    every UI profile already includes `frontend`, `rust-api` includes `rust`, `go-api` includes `go`, and
    `python-api` includes `python`; list a
@@ -113,7 +114,8 @@ This skill works on its own, without a clone of the blueprint:
   or source tokens. When active, treat it as the visual contract.
 - Do not weaken a project-local instruction to satisfy the blueprint silently.
   Surface the conflict and request direction when it changes the outcome.
-- In an established project, do not propose to replace what works. Always report what is not safe, and propose its replacement with a date. Offer the owner a `decision` for a banned package that
+- In an established project, do not propose to replace what works. Always report what is not safe, and propose first the
+  corrected version of the same library. Offer the owner a `decision` for a banned package that
   stays; it names each one in `packages`. For one with a known defect or without a maintainer,
   offer a waiver with a date and a plan to leave it.
 - Do not write a `decision` on your own. Ask the owner first, and never use one to

@@ -14,7 +14,7 @@
     },
     {
       "id": "foundation.stage-advice",
-      "rule": "In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement at a time, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and do not propose a migration that nobody asked for. Security has no stage: always report a dependency with a known defect, without a maintainer, or without support, and propose its replacement with a date."
+      "rule": "In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement at a time, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and do not propose a migration that nobody asked for. Security has no stage: always report a dependency with a known vulnerability, without a maintainer, or without support. Propose first the corrected or supported version of the same one. Propose another one only when no such version exists, with a date."
     },
     {
       "id": "foundation.preflight",
@@ -34,7 +34,7 @@
     },
     {
       "id": "foundation.security-review",
-      "rule": "When a change touches login, permissions, file uploads, secrets, payments, or personal data, review the diff for security before you finish: who can reach the code, which input they control, and which check stops them. Report the result. In every stage, each query for the data of a person has the person or the team of the session. When somebody reports a leak or an attack, first contain it and correct it, before profiles, the checker, or any other recommendation. Use the `security-audit` skill when it is installed."
+      "rule": "When a change touches login, permissions, file uploads, secrets, payments, or personal data, review the diff for security before you finish: who can reach the code, which input they control, and which check stops them. Report the result. In every stage, each query for the data of a person has the person or the team of the session. When somebody reports a leak or an attack, that comes before profiles, the checker, or any other recommendation: propose how to contain it, and then correct it. Ask before you touch production, keys, or data, and keep the logs. Use the `security-audit` skill when it is installed."
     },
     {
       "id": "foundation.priorities",
@@ -738,14 +738,14 @@
       "id": "any.stage",
       "stack": "any",
       "level": "required",
-      "rule": "In every stage, keep the language and the framework. In a project that people depend on, change what is there in small steps that can go back, and do not propose a migration that nobody asked for. Security has no stage: always report a dependency with a known defect, without a maintainer, or without support, and propose its replacement with a date.",
+      "rule": "In every stage, keep the language and the framework. In a project that people depend on, change what is there in small steps that can go back, and do not propose a migration that nobody asked for. Security has no stage: always report a dependency with a known vulnerability, without a maintainer, or without support. Propose first the corrected or supported version of the same one. Propose another one only when no such version exists, with a date.",
       "verified_by": ["review"]
     },
     {
       "id": "any.dependencies",
       "stack": "any",
       "level": "required",
-      "rule": "When the package manager has a lockfile, commit it, and install from it in CI. Run the scanner of known vulnerabilities of that language in CI, and turn on automatic updates. Fix first what is already exploited in a service on the internet, and then replace what lost its support. Wait about a week before a new version, except for a security fix.",
+      "rule": "When the package manager has a lockfile, commit it, and install from it in CI. Run the scanner of known vulnerabilities of that language in CI, and turn on automatic updates. Fix first what is already exploited in a service on the internet, and then update what lost its support. Wait about a week before a new version, except for a security fix.",
       "verified_by": ["review"]
     },
     {
@@ -780,7 +780,7 @@
       "id": "any.workflows",
       "stack": "any",
       "level": "required",
-      "rule": "In CI, fix each external action, image, and plugin to an exact version or commit, give each job the least permissions, and never run code from a fork with the secrets of the repository.",
+      "rule": "In CI, fix each external action, image, and plugin to a full commit or digest, or to an exact version when the platform has neither, give each job the least permissions, and never run code from a fork with the secrets of the repository.",
       "verified_by": ["review"]
     },
     {
