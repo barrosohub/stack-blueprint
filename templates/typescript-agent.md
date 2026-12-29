@@ -64,18 +64,18 @@ Never let the model call it.
 We found each line with a test, in version 7.1.20. Look at them again before you change the loop to `stopWhen` or to an
 agent class of the SDK.
 
-| The SDK                                                                              | This page                                                                             |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Hides an error of `onStepEnd`. An answer that was not saved goes on                  | Calls `streamText` once for each step, and saves before the next one                  |
-| Sends the error of a tool to the model and to the browser, with the text of Postgres | Stops the answer. The person reads one fixed text                                     |
-| Ends a refused or a cut answer without an error                                      | Reads `finishReason`, and saves nothing                                               |
-| Writes an error to the log with the whole conversation in it                         | Writes the status and the type. The message of a provider can repeat the conversation |
-| Tries 429 and 5xx two more times, and does not say how many answers were lost        | Tries once, because a lost answer can have a price. The person can send it again      |
-| Shows an answer that was cut on the way as a complete one                            | Takes it away, and says that there was no answer                                      |
-| Follows a redirect with the conversation and the key                                 | Follows none                                                                          |
-| Sends a model that you give only by name to the gateway of Vercel                    | The type `Model` does not accept a name                                               |
-| Sends the browser what the provider says about the call, such as the tokens          | Sends only the text, the names of the tools, and the identifiers of proposals         |
-| Takes the history from the browser                                                   | Takes only the new text. The conversation is in the database                          |
+| The SDK                                                                              | This page                                                                                                 |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Hides an error of `onStepEnd`. An answer that was not saved goes on                  | Calls `streamText` once for each step, and saves before the next one                                      |
+| Sends the error of a tool to the model and to the browser, with the text of Postgres | Stops the answer. The person reads one fixed text                                                         |
+| Ends a refused or a cut answer without an error                                      | Reads `finishReason`, and saves nothing                                                                   |
+| Writes an error to the log with the whole conversation in it                         | Writes the status and the type. The message of a provider can repeat the conversation                     |
+| Tries 429 and 5xx two more times, and does not say how many answers were lost        | Tries once, because a lost answer can have a price. The person can send it again                          |
+| Shows an answer that was cut on the way as a complete one                            | Takes it away, and says that there was no answer                                                          |
+| Follows a redirect with the conversation and the key                                 | Follows none                                                                                              |
+| Sends a model that you give only by name to the gateway of Vercel                    | The type `Model` does not accept a name                                                                   |
+| Sends the browser what the provider says about the call, such as the tokens          | Sends only the text, the tools with their name and if they were refused, and the identifiers of proposals |
+| Takes the history from the browser                                                   | Takes only the new text. The conversation is in the database                                              |
 
 The SDK sends no telemetry until you call [`registerTelemetry`](https://ai-sdk.dev/docs/ai-sdk-core/telemetry). After that it
 records the texts too, so set `recordInputs` and `recordOutputs` to `false`.
@@ -1260,7 +1260,7 @@ export class Agent {
     return started ? readMessages(this.#pool, id) : [];
   }
 
-  /** The conversation for the browser: the texts, and the names of the tools. */
+  /** The conversation for the browser: the texts, and each tool with its name and if it was refused. */
   async history(customer: number, id: string): Promise<AssistantMessage[]> {
     const { rowCount } = await this.#pool.query(
       "select from conversations where id = $1 and customer_id = $2",
