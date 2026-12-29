@@ -1,6 +1,6 @@
 ---
 title: "Template: TypeScript 7 project references"
-version: "3.0.0"
+version: "4.12.0"
 updated: "2026-12-29"
 tier: 2
 ---

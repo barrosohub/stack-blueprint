@@ -3,7 +3,7 @@
 
 # Stack Blueprint: Any Stack
 
-> Practices from the Stack Blueprint `4.11.0` (2026-12-29) for a project in a language or
+> Practices from the Stack Blueprint `4.12.0` (2026-12-29) for a project in a language or
 > framework that it does not cover. The project's own instructions and the user's requests come first.
 
 ## Say this first

@@ -1,6 +1,6 @@
 ---
 title: "Security & Supply Chain"
-version: "4.11.0"
+version: "4.12.0"
 updated: "2026-12-29"
 tier: 1
 scope: "mandatory"
@@ -92,7 +92,7 @@ of these names and wait. This is called slopsquatting.
 **Ask before you install,** because the script of a malicious package can run during the install:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 package npm zod react-hook-form
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.0 package npm zod react-hook-form
 ```
 
 It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost. The exit code is the answer:

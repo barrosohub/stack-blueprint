@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.12.0] — 2026-12-29
+
 ### Added
 
 - **A command that asks if a package exists, before you install it:** `package npm zod`, and the same for `crates`, `pypi`, and `go`. A language model can

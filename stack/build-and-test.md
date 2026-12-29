@@ -1,6 +1,6 @@
 ---
 title: "Frontend Build & Test"
-version: "4.11.0"
+version: "4.12.0"
 updated: "2026-12-29"
 tier: 1
 ---

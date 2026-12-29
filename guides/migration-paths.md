@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.11.0"
+version: "4.12.0"
 updated: "2026-12-29"
 tier: 2
 ---
@@ -11,6 +11,21 @@ tier: 2
 
 **First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
 already decided to move.
+
+## Blueprint 4.11 → 4.12
+
+Configurations stay valid, and no project starts to fail. These steps are recommended:
+
+1. **The skill:** install it again. It now asks the public registry [if a package exists](../stack/security.md#packages-that-nobody-published)
+   before it installs one. The command needs version 4.12, because an older one answers "Unknown argument".
+2. **Next.js:** read [the decision](nextjs.md) before you plan to leave it. First, install the corrected version of the line
+   that you use.
+3. **shadcn/ui:** if the components went to a folder named `@`, add the `paths` of
+   [the TypeScript template](../templates/tsconfig.json.md) to the root `tsconfig.json`, and move them. The
+   [Oxlint](../templates/oxlint.config.md) and [ESLint](../templates/eslint.config.md) templates have an exception for their style.
+4. **ESLint with Playwright:** ignore `playwright-report/` and `test-results/`, or a browser test that fails makes the lint fail.
+5. **Another bundler and another test runner:** if you keep both, the project needs
+   [five decisions](agent-consumption.md#decisions), and not four. The missing one is `frontend.vitest-config`.
 
 ## Blueprint 4.10 → 4.11
 
@@ -258,7 +273,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 
