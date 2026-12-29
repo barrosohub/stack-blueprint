@@ -73,6 +73,8 @@ const REFUSED = [
   "private.zip",
   "a?b=c",
   "a b",
+  "zod@4 react@19",
+  "private@1 --registry=h.test",
 ];
 for (const [registry, right, wrong] of [
   [
@@ -85,7 +87,7 @@ for (const [registry, right, wrong] of [
       JSONStream: "JSONStream",
       "socket.io": "socket.io",
       "zod@~4": "zod",
-      "zod@>=4 <5": "zod",
+      "robots.txt": "robots.txt",
       "@_scope/name": "@_scope/name",
     },
     [
@@ -109,6 +111,7 @@ for (const [registry, right, wrong] of [
       "ruamel.yaml == 0.18": "ruamel.yaml",
       "torch~=2.9 ; python_version > '3.13'": "torch",
       PyYAML: "PyYAML",
+      "discord.py": "discord.py",
       "torch==2.0.0-rc1": "torch",
     },
     [
@@ -129,6 +132,7 @@ for (const [registry, right, wrong] of [
       "github.com/jackc/pgx/v5@v5.14.1": "github.com/jackc/pgx/v5",
       "gopkg.in/yaml.v3": "gopkg.in/yaml.v3",
       "gocloud.dev": "gocloud.dev",
+      "github.com/nats-io/nats.go": "github.com/nats-io/nats.go",
       "golang.org/x/vuln/cmd/govulncheck": "golang.org/x/vuln/cmd/govulncheck",
     },
     ["fmt", "net/http", "./...", "h.test/a/../b", "main.go"],
@@ -517,6 +521,10 @@ globalThis.fetch = async (url) => {
     result.output,
     /Only the module is confirmed: h\.test\/module\/inside\.[^\n]*\n$/,
   );
+  // A module with a sign keeps this line too.
+  result = run("package", "go", "github.com/golang/mock/inside");
+  assert.equal(result.status, 3);
+  assert.match(result.output, /\nRead the signs [^\n]*\nOnly the module is /);
   result = run("package", "npm", "redux");
   assert.equal(result.status, 3);
   assert.match(result.output, /does not recommend it \(Use Zustand\)/);

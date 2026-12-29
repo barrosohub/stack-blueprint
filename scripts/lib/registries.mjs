@@ -181,7 +181,7 @@ export const registries = {
     known: "react",
     banned: "packages",
     // `zod`, `zod@4`, or `@types/node@latest`. After the `@`, a `:` or a `/` names another place or another package.
-    text: /^((?:@[\w~][\w.~-]*\/)?[a-z\d~][\w.~-]*)(?:@(?!\.*$|~$)[^:/]*)?$/i,
+    text: /^((?:@[\w~][\w.~-]*\/)?[a-z\d~][\w.~-]*)(?:@(?!\.*$|~$)[^:/\s]*)?$/i,
     isPrivate: (name) => name.startsWith("@"),
   },
   crates: {
@@ -211,8 +211,9 @@ export const registries = {
 /** The name in what an install command takes. Null for an option, a path, an address, a file, or another place. */
 export function nameIn(registry, text) {
   const name = registries[registry].text.exec(text)?.[1];
+  // `discord.py` and `github.com/nats-io/nats.go` are packages, so only the names of real files are refused.
   const isFile =
-    /\.(?:tgz|tar|gz|bz2|xz|zip|whl|egg|go|py|toml)$|^requirements[\w-]*\.txt$/i.test(
+    /\.(?:tgz|tar|gz|bz2|xz|zip|whl|egg)$|^(?:setup\.py|pyproject\.toml|requirements[\w-]*\.txt|[^/]+\.go)$/i.test(
       name ?? "",
     );
   return name && !isFile && !name.includes("/.") ? name : null;
@@ -246,8 +247,9 @@ async function answerFor(registry, name, now, banned) {
         name,
         state: "look",
         text: `${text}. LOOK: ${signs.join(", ")}`,
+        onlyModule,
       };
-    return { name, state: onlyModule ? "module" : "exists", text };
+    return { name, state: onlyModule ? "module" : "exists", text, onlyModule };
   } catch (error) {
     // A registry can also change the form of its answer.
     const reason =

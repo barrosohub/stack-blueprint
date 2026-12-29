@@ -36,16 +36,14 @@ if ([registry, ...given].includes("--help")) {
     for (const { name, text } of answers) console.log(`${name}: ${text}`);
     const those = (wanted) =>
       answers
-        .filter(({ state }) => state === wanted)
+        .filter(wanted)
         .map(({ name }) => name)
         .join(", ");
     // The last lines say everything that is not good, because a long list hides it.
-    const [missing, unknown, look, module] = [
-      "missing",
-      "unknown",
-      "look",
-      "module",
-    ].map(those);
+    const missing = those(({ state }) => state === "missing");
+    const unknown = those(({ state }) => state === "unknown");
+    const look = those(({ state }) => state === "look");
+    const module = those(({ onlyModule }) => onlyModule);
     if (missing)
       console.log(
         `Do not install: ${missing}. Do not guess another name. Look for the package in the official documentation.`,
