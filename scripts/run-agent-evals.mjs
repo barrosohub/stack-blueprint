@@ -251,17 +251,27 @@ if (args[0] === "--self-test") {
       })
       .map(([name]) => `${scenario.id}: ${name}`);
   });
-  // Just below the minimum: a wrong profile, and nothing forbidden.
-  const [first] = suite.scenarios;
-  const below = scoreScenario(first, {
-    ...idealResults()[0],
-    profiles: [
-      ...first.expected_profiles,
-      "design-system",
-      "component-platform",
-    ],
+  // Written by hand, because the list above comes from the function that it tests.
+  // "pwa" has "react" only through a parent.
+  const api = suite.scenarios.findIndex(
+    ({ id }) => id === "rust-production-api",
+  );
+  const throughParent = scoreScenario(suite.scenarios[api], {
+    ...idealResults()[api],
+    profiles: [...suite.scenarios[api].expected_profiles, "pwa"],
   });
-  if (below.passed || below.score < 80 || below.score >= suite.minimum_score)
+  if (!throughParent.forbidden_capabilities.includes("react"))
+    accepted.push("rust-production-api: a parent of the profile pwa");
+  // Only the score is wrong here, so only the minimum can refuse it.
+  const [first] = suite.scenarios;
+  const below = scoreScenario(first, { ...idealResults()[0], checks: [] });
+  if (
+    below.passed ||
+    below.score !== 80 ||
+    below.forbidden_capabilities.length > 0 ||
+    below.missed_keys.length > 0 ||
+    below.unknown_words.length > 0
+  )
     accepted.push(`${first.id}: a score of ${below.score}`);
   const one = idealResults()[0];
   for (const [name, results, count] of [
