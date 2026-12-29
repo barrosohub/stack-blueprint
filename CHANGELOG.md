@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A command that asks if a package exists, before you install it:** `package npm zod`, and the same for `crates`, `pypi`, and `go`. A language model can
+  invent a name, and an attacker can register it. It also shows signs, such as a package that is very new. Read
+  [Packages That Nobody Published](stack/security.md#packages-that-nobody-published).
+
 ### Changed
 
 - **The guide to leave Next.js is now [a decision](guides/nextjs.md), and the default is to stay.** It says which versions have support, how to

@@ -83,6 +83,28 @@ Read on 2026-12-28, and tested on that day with pnpm 12.29.0, npm 11.19.1, Cargo
 
 If the bad version is already installed, follow [this guide](../guides/malicious-package.md).
 
+### Packages That Nobody Published
+
+A language model can invent the name of a package. In a [study of 2025](https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen)
+with 16 models, at least 5.2% of the packages that commercial models named did not exist, and 21.7% with open models. An attacker can register one
+of these names and wait. This is called slopsquatting.
+
+**Ask before you install,** because the script of a malicious package runs during the install:
+
+```sh
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 package npm zod react-hook-form
+```
+
+It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost:
+
+- **A package that does not exist** gives the exit code 1. So does a name that npm keeps empty after it removed the package.
+- **`LOOK` shows a sign,** and the exit code stays 0: the package is younger than 30 days, its author withdrew it or marked it as deprecated, PyPI archived it or
+  put it in quarantine, it names no source code, or we do not recommend it.
+- **No answer** gives the exit code 2, and proves nothing.
+- **A package that exists is not proved good.** The attack works because somebody registered the name. Read its page, and compare the name with the one in the
+  official documentation of the tool.
+- **The names go to the public registry,** so do not ask about a private package. The command never reads your project.
+
 ### Which Vulnerability First
 
 A security fix can pass the wait, and this order says when it is worth it. These limits are our goals, and not a law:
