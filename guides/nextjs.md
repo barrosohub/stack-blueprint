@@ -25,19 +25,22 @@ For most projects, this is more urgent than anything else on this page:
 | 15           | Only security, [until 2027-01-31](https://nextjs.org/support-policy) | 15.5.31                                          |
 | 14 and older | Ended                                                                | None                                             |
 
-- **Go to 16, and not to 15.** Move one major version at a time, with the [upgrade guides](https://nextjs.org/docs/app/guides/upgrading) and
-  their [codemods](https://nextjs.org/docs/app/guides/upgrading/codemods). A large application can need weeks.
+- **First install the corrected version of your own line, today:** 15.5.31, or 16.5.2 or later.
+- **Then plan the move to 16,** because 15 loses its support on 2027-01-31. Move one major version at a time, with the
+  [upgrade guides](https://nextjs.org/docs/app/guides/upgrading) and their [codemods](https://nextjs.org/docs/app/guides/upgrading/codemods). From 14 or older,
+  15.5.31 is a stop on the way, and not the end. A large application can need weeks.
 - **Do not wait for your scanner.** On 2026-12-29, `npm audit` found nothing in 16.5.1, two weeks after Next.js published eight vulnerabilities that
-  16.5.2 corrects. In its [repository](https://github.com/vercel/next.js/security/advisories), choose Watch, Custom, and Security alerts, and update within
-  days.
+  16.5.2 corrects. Follow its [security posts](https://nextjs.org/blog/security), also by [RSS](https://nextjs.org/feed.xml). They announce most releases days
+  before, so reserve the time.
 
-The versions come from that list, read on 2026-12-29. It had 59 entries for 2026, and 25 were high or critical.
+The versions come from the [advisories of Next.js](https://github.com/vercel/next.js/security/advisories), read on 2026-12-29. They had 59 entries for 2026, and 25 were high or critical.
 
 ### Check the person where the data is
 
 - **In each server function, route handler, and read of data.** Anybody can call a server function with a direct POST, also when no page uses it.
   Next.js says to [verify who calls and what they may do in each one](https://nextjs.org/docs/app/guides/data-security).
-- **Not only in [Proxy](https://nextjs.org/docs/app/api-reference/file-conventions/proxy), or in a layout.** A layout
+- **Not only in [Proxy](https://nextjs.org/docs/app/api-reference/file-conventions/proxy), or in a layout.** Since 2026-12-15, Next.js treats a way around Proxy as
+  [a normal bug, and not as a vulnerability](https://nextjs.org/blog/december-2026-security-release), so nobody will warn you. A layout
   [does not run again](https://nextjs.org/docs/app/guides/authentication) when the person goes to another page.
 - **In the query too,** as in [Access to Each Object](../stack/security.md#access-to-each-object).
 
@@ -50,8 +53,8 @@ The versions come from that list, read on 2026-12-29. It had 59 entries for 2026
 
 ### Record that it stays
 
-Use the profile `browser-app`. The owner writes one [decision](agent-consumption.md#decisions) for each of these, without a date to leave. An
-agent never writes them alone:
+Use the profile `browser-app`. The owner writes one [decision](agent-consumption.md#decisions) for each of these, without a date to leave. An agent
+never writes them alone. Only this one has `packages`:
 
 ```json
 {
@@ -103,21 +106,25 @@ These are stories that each company tells about itself, and not a test of ours. 
 
 ## How to leave, when you decided
 
+In a large application, try one real route before you write a date, and before you prepare all the code. Prepare only what that route uses.
+
 ### Before the first change
 
 1. **Write the numbers of today:** the time of a build and which part belongs to Next.js, the Web Vitals of real people, the errors, and the memory of the
    server. Without them, nobody can say if it was worth it.
-2. **Choose one target for the whole application.** If a page needs a server, use the framework mode of React Router 8 for everything. If none does, use a
+2. **Choose one target for the whole application.** If a page needs a server, use the framework mode of React Router 8
+   for everything. A public page that search engines read counts as one. If none does, use a
    Vite single-page application with [one router](../stack/core.md).
 3. **Write when to stop.** For example: the errors rise, or the measure does not get better after two groups of routes.
-4. **Change the date of the end.** The decision for `next` becomes a [waiver](agent-consumption.md#waivers) with the date when the migration should end.
+4. **Write when it should end.** Only `next` moves from the decision to a [waiver](agent-consumption.md#waivers) with that date. If you stop, the owner writes the
+   decision again.
 
 ### The code, still on Next.js
 
 1. **Put `next/link` and `next/navigation` behind one module of your own,** which still uses Next.js. Do not replace them with `<a>` now: each click would
    load a complete page.
 2. **Replace `next/image` and `next/font` only when something else does their work.** Compare LCP and CLS before and after.
-3. **Keep the shared code in one folder** that does not import `next`, and let the linter refuse it there.
+3. **Keep the shared code in one folder** that does not import `next`, and let the linter refuse it there. The module of step 1 stays outside.
 
 ### What people forget
 
@@ -127,7 +134,7 @@ These are stories that each company tells about itself, and not a test of ours. 
   person and of the input. Server functions compare `Origin` with `Host`, and your own API must
   [refuse changes from another site](../stack/security.md#credentials-sessions-and-storage) by itself.
 - **`next.config` and `proxy.ts` or `middleware.ts`.** Redirects, rewrites, languages, and security headers need a new place, with a test for each one.
-- **Search engines.** The addresses, the HTML of the server, the titles, the canonical links, the sitemap, `robots.txt`, and the codes 301, 308, and 404 stay
+- **Search engines.** The addresses, the HTML of the server, the titles and canonical links of `metadata`, the sitemap, `robots.txt`, and the codes 301, 308, and 404 stay
   equal. Compare the old and the new with a crawler before you open a group.
 - **Variables.** `NEXT_PUBLIC_*` becomes `VITE_*`. A variable of the server never gets that prefix, because it would go to the browser.
 
@@ -137,8 +144,8 @@ Change the framework in one pull request, without a new design or a new feature 
 
 ### A large application
 
-1. **Try one real route first,** with the real login and data. It shows the login, the navigation, the Web Vitals, and the memory of the server. It does not show the time
-   of the whole build.
+1. **Try one real route first,** with the real login and data. It shows the login, the navigation, the Web Vitals, and the memory of the server. It does not show
+   the time of the whole build. If the problem is still there, stop here.
 2. **Group the routes by journey.** To go from one framework to the other loads a complete page, so move together the routes that people use together.
 3. **Run both, with a proxy in front.** A flag says which one answers, and each person stays on the same one inside a group.
 4. **Look at the caches.** The flag is part of the key of a cached page, or that page is not cached. A change in one application does not clear the cache of the
@@ -152,5 +159,5 @@ Delete the old application when no route uses it, nobody needs to go back, and n
 
 ## What we did not verify
 
-- We did not migrate an application of this size.
+- We did not migrate a large application.
 - We did not test Next.js on Cloudflare or on Vercel for this page.
