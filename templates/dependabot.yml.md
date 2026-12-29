@@ -10,6 +10,9 @@ tier: 2
 Keep only the entries that the repository has: `npm` for a `package.json`, `cargo` and `rust-toolchain` for a
 Rust project, `gomod` for a Go project, `uv` for a Python project, and `docker` for a `Dockerfile`. `github-actions` applies to every project.
 
+`cooldown` waits 7 days before it proposes a new version, because a malicious one is often found and removed in its
+first days. Without it, Dependabot waits 3 days. [A security update never waits](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-).
+
 ```yaml
 # .github/dependabot.yml
 version: 2
@@ -22,6 +25,8 @@ updates:
       day: monday
       time: "09:00"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       development-dependencies:
@@ -38,6 +43,8 @@ updates:
       day: monday
       time: "09:30"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
 
   # The entries below are for a Rust project. In a repository with both, use /apps/api.
@@ -48,6 +55,8 @@ updates:
       day: monday
       time: "10:00"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       crates:
@@ -60,6 +69,8 @@ updates:
       day: monday
       time: "10:30"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
 
   # For a Go project, instead of the two entries above. It also updates govulncheck.
   - package-ecosystem: gomod
@@ -69,6 +80,8 @@ updates:
       day: monday
       time: "10:00"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       modules:
@@ -98,6 +111,8 @@ updates:
       day: monday
       time: "11:00"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
 ```
 
 For a crate or a Python package below 1.0, a new minor may break the API, so read its changelog before you merge.

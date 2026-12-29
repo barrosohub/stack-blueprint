@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Rules for GitHub Actions workflows** in the [security page](stack/security.md#github-actions-workflows): never run
+  code from a fork in `pull_request_target`, and never share a cache between pull requests and a release. They come from
+  the attack on TanStack of 2026-05-11.
+- **zizmor is recommended** to find insecure workflows ([ADR-062](docs/adr/0036-scan-workflows.md)). The checker does
+  not require it.
+
+### Changed
+
+- **Every `actions/checkout` in the templates has `persist-credentials: false`,** so later steps cannot read the token.
+  To do the same in your project, add it to each checkout, except in a job that pushes.
+- **Every entry of the Dependabot template waits 7 days** before it proposes a new version. Security updates do not wait.
+
 ## [4.9.0] — 2026-12-28
 
 Another license, and no change in the rules or in the checker. Configurations stay valid. Read [Blueprint 4.8 → 4.9](guides/migration-paths.md#blueprint-48--49).

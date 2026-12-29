@@ -68,6 +68,7 @@ in `docs/adr/` (ADR-027 and later).
 | ADR-058 | The Python stack                                                              | 2026-12-26 | [0032-python-stack.md](docs/adr/0032-python-stack.md)                                                                                       |
 | ADR-059 | An agent proposes, and the project acts                                       | 2026-12-27 | [0033-ai-agents.md](docs/adr/0033-ai-agents.md)                                                                                             |
 | ADR-061 | Apache 2.0, and also MIT for what you copy                                    | 2026-12-28 | [0035-license.md](docs/adr/0035-license.md)                                                                                                 |
+| ADR-062 | Scan the workflows with zizmor                                                | 2026-12-28 | [0036-scan-workflows.md](docs/adr/0036-scan-workflows.md)                                                                                   |
 
 ## Principles
 

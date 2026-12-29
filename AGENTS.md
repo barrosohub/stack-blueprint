@@ -52,6 +52,8 @@ Never edit them by hand.
   for a Postgres where it can create databases and users.
 - `pnpm test:compatibility-dates` starts a Worker with each compatibility date in the
   documents. It needs the network.
+- `pnpm check:workflows` runs zizmor on the workflows of this repository and on the ones that the pages show. It needs
+  Docker, and the network for the first run.
 - `pnpm test:security-template` runs the scripts of the security review workflow against the
   pinned skill, with a stand-in for the agent. It needs the network.
 - `pnpm check:external-links` looks for pages that no longer exist, and for dates such as "Read on
