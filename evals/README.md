@@ -97,8 +97,8 @@ rejected.
 - The scenarios test planning, not the code that an agent writes.
 - An agent that lists too many capabilities or checks from the lists is not penalized, so "exact
   profiles" is the stricter measure.
-- An answer can miss a required capability and still have 90. Each scenario with a clear point names
-  it in `key_capabilities`, and an answer without it fails.
+- An answer can miss a required capability and still have 90. A scenario can name its main point
+  in `key_capabilities`, and an answer that does not list it fails, also when a profile brings it.
 
 ## Run the Scenarios in an Agent
 
@@ -122,7 +122,8 @@ pnpm eval --results results.json
   opens the files outside the sandbox.
 - An answer is rejected when the agent's log shows that it opened this repository.
 - Add `--scenario <id>` to either command to run or score only some scenarios.
-- Answers are saved after each scenario. Run the same command again to resume.
+- Answers are saved after each scenario. Run the same command again to resume. It asks again
+  only when a scenario has no answer, an answer with an error, or only a withdrawn one.
 
 ## Result Format
 

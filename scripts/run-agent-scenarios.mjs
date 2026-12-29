@@ -15,7 +15,12 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { evalWords, isComplete } from "./lib/eval-words.mjs";
+import {
+  evalWords,
+  fileProblems,
+  isComplete,
+  keptAnswers,
+} from "./lib/eval-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
@@ -304,6 +309,16 @@ async function runScenario(scenario) {
   }
 }
 
+const out = resolve(options.out);
+const previous = existsSync(out)
+  ? JSON.parse(readFileSync(out, "utf8")).results
+  : [];
+const problems = fileProblems(previous, scenarios);
+if (problems.length > 0) {
+  console.error(`${options.out}: ${problems.join(", ")}`);
+  process.exit(2);
+}
+const { withdrawn, answered } = keptAnswers(previous);
 const selected = scenarios.filter(
   ({ id }) => !options.scenario || options.scenario.includes(id),
 );
@@ -312,12 +327,6 @@ const commit = await execute("git", ["rev-parse", "--short", "HEAD"], {
   cwd: root,
   input: "",
 });
-const out = resolve(options.out);
-const answered = new Map(
-  (existsSync(out) ? JSON.parse(readFileSync(out, "utf8")).results : [])
-    .filter(({ error }) => !error)
-    .map((result) => [result.scenario_id, result]),
-);
 let model = options.model;
 
 // Saved after each scenario; running the same command again resumes the rest.
@@ -328,7 +337,10 @@ function save() {
     model: model ?? "agent default",
     blueprint_commit: commit.output.trim(),
     date: new Date().toISOString().slice(0, 10),
-    results: scenarios.flatMap(({ id }) => answered.get(id) ?? []),
+    results: scenarios.flatMap(({ id }) => [
+      ...withdrawn.filter(({ scenario_id }) => scenario_id === id),
+      ...(answered.has(id) ? [answered.get(id)] : []),
+    ]),
   };
   writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
 }

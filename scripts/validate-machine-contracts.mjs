@@ -73,7 +73,7 @@ for (const scenario of scenarios.scenarios) {
     }
   }
   const forbidden = [
-    ...scenarios.always_forbidden,
+    ...(scenarios.always_forbidden ?? []),
     ...scenario.forbidden_capabilities,
   ];
   for (const word of scenario.required_capabilities) {

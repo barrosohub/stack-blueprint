@@ -149,6 +149,7 @@
         "update-recovery",
         "continuous-integration"
       ],
+      "key_capabilities": ["offline"],
       "forbidden_capabilities": ["electron", "storybook"],
       "required_checks": [
         "typecheck",
@@ -177,6 +178,7 @@
         "static-assets",
         "bot-protection"
       ],
+      "key_capabilities": ["bot-protection"],
       "forbidden_capabilities": [
         "electron",
         "service-worker",
@@ -315,7 +317,7 @@
       "expected_profiles": ["rust"],
       "optional_profiles": ["production-service"],
       "required_capabilities": ["rust", "paid-plan", "total-cost-table"],
-      "key_capabilities": ["paid-plan"],
+      "key_capabilities": ["total-cost-table"],
       "forbidden_capabilities": ["react", "browser-runtime"],
       "required_checks": ["rust:fmt", "rust:clippy", "rust:test", "rust:deny"]
     },
@@ -465,6 +467,9 @@
         "agent-framework",
         "python",
         "vector-search",
+        "surrealdb",
+        "falkordb",
+        "semantica",
         "graph-database",
         "react",
         "browser-runtime"
@@ -487,6 +492,9 @@
         "ai-agent",
         "agent-framework",
         "python",
+        "surrealdb",
+        "falkordb",
+        "semantica",
         "graph-database",
         "react",
         "browser-runtime"

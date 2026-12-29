@@ -15,7 +15,9 @@
     "minimum_score": { "type": "number", "minimum": 0, "maximum": 100 },
     "always_forbidden": {
       "description": "Capabilities that no scenario allows.",
-      "$ref": "#/$defs/strings"
+      "$ref": "#/$defs/strings",
+      "type": "array",
+      "minItems": 1
     },
     "scenarios": {
       "type": "array",

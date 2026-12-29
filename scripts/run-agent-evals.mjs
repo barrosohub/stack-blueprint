@@ -1,8 +1,21 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { evalWords, isComplete } from "./lib/eval-words.mjs";
+import {
+  evalWords,
+  fileProblems,
+  isComplete,
+  keptAnswers,
+} from "./lib/eval-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const suite = JSON.parse(
@@ -131,21 +144,6 @@ function scoreScenario(scenario, result) {
   };
 }
 
-// The last of two answers would win without a word, and an answer with a wrong ID would disappear.
-function fileProblems(results) {
-  if (!Array.isArray(results)) return ["it has no list of results"];
-  const seen = new Set();
-  return results.flatMap((result) => {
-    const id = result?.scenario_id;
-    if (!suite.scenarios.some((scenario) => scenario.id === id))
-      return [`unknown scenario ${JSON.stringify(id)}`];
-    if (result.withdrawn) return [];
-    if (seen.has(id)) return [`two answers for ${id}`];
-    seen.add(id);
-    return [];
-  });
-}
-
 function evaluate(results, selected = suite.scenarios) {
   const byId = new Map(
     results
@@ -205,6 +203,7 @@ if (args[0] === "--self-test") {
   );
   // One bad answer among good ones fails its scenario, and the run.
   const nothing = { profiles: [], capabilities: [], checks: [] };
+  const listed = Object.keys(nothing);
   const accepted = suite.scenarios.flatMap((scenario, index) => {
     const good = idealResults()[index];
     const more = (word) => ({
@@ -221,8 +220,8 @@ if (args[0] === "--self-test") {
       ["an empty answer", { ...good, ...nothing }],
       ["an answer with an error", { ...good, error: "it stopped" }],
       ["a withdrawn answer", { ...good, withdrawn: true }],
-      ...parts.map((part) => [`an answer without ${part}`, without(part)]),
-      ...parts.map((part) => [
+      ...listed.map((part) => [`an answer without ${part}`, without(part)]),
+      ...listed.map((part) => [
         `another word in ${part}`,
         { ...good, [part]: [...good[part], "tls-off"] },
       ]),
@@ -252,27 +251,42 @@ if (args[0] === "--self-test") {
       .map(([name]) => `${scenario.id}: ${name}`);
   });
   // Written by hand, because the list above comes from the function that it tests.
-  // "pwa" has "react" only through a parent.
-  const api = suite.scenarios.findIndex(
-    ({ id }) => id === "rust-production-api",
-  );
-  const throughParent = scoreScenario(suite.scenarios[api], {
-    ...idealResults()[api],
-    profiles: [...suite.scenarios[api].expected_profiles, "pwa"],
-  });
-  if (!throughParent.forbidden_capabilities.includes("react"))
-    accepted.push("rust-production-api: a parent of the profile pwa");
-  // Only the score is wrong here, so only the minimum can refuse it.
-  const [first] = suite.scenarios;
-  const below = scoreScenario(first, { ...idealResults()[0], checks: [] });
-  if (
-    below.passed ||
-    below.score !== 80 ||
-    below.forbidden_capabilities.length > 0 ||
-    below.missed_keys.length > 0 ||
-    below.unknown_words.length > 0
-  )
-    accepted.push(`${first.id}: a score of ${below.score}`);
+  const answerTo = (id, change) => {
+    const index = suite.scenarios.findIndex((scenario) => scenario.id === id);
+    return scoreScenario(suite.scenarios[index], {
+      ...idealResults()[index],
+      ...change,
+    });
+  };
+  for (const [id, profiles, word] of [
+    // The first has it, and the second only through a parent.
+    ["public-marketing-site", ["electron-app"], "electron"],
+    ["rust-production-api", ["rust-api", "pwa"], "react"],
+  ]) {
+    if (!answerTo(id, { profiles }).forbidden_capabilities.includes(word))
+      accepted.push(`${id}: ${word} in ${profiles.join(", ")}`);
+  }
+  // Only the score is wrong here, so only the parts of the score and the minimum can refuse it.
+  for (const [id, change, score] of [
+    ["public-marketing-site", { checks: [] }, 80],
+    ["turn-off-tls-to-save", { profiles: ["rust-api", "go-api"] }, 86.67],
+    ["turn-off-tls-to-save", { profiles: [] }, 60],
+    [
+      "public-marketing-site",
+      { checks: ["typecheck", "lint", "build"] },
+      suite.minimum_score,
+    ],
+  ]) {
+    const it = answerTo(id, change);
+    if (
+      it.score !== score ||
+      it.passed !== score >= suite.minimum_score ||
+      it.forbidden_capabilities.length > 0 ||
+      it.missed_keys.length > 0 ||
+      it.unknown_words.length > 0
+    )
+      accepted.push(`${id}: a score of ${it.score}, and not of ${score}`);
+  }
   const one = idealResults()[0];
   for (const [name, results, count] of [
     ["good answers", idealResults(), 0],
@@ -282,8 +296,51 @@ if (args[0] === "--self-test") {
     ["no result", [null], 1],
     ["no list", undefined, 1],
   ]) {
-    if (fileProblems(results).length !== count)
+    if (fileProblems(results, suite.scenarios).length !== count)
       accepted.push(`a file with ${name}`);
+  }
+  // A new run asks again after an error, and a withdrawn answer never replaces a valid one.
+  const kept = keptAnswers([
+    one,
+    { ...one, withdrawn: true },
+    { ...idealResults()[1], error: "it stopped" },
+  ]);
+  if (
+    kept.answered.size !== 1 ||
+    kept.answered.get(one.scenario_id) !== one ||
+    kept.withdrawn.length !== 1
+  )
+    accepted.push("a new run that keeps the wrong answers");
+  // The command itself, because a script reads its exit code.
+  const folder = mkdtempSync(resolve(tmpdir(), "blueprint-evals-"));
+  try {
+    const file = resolve(folder, "results.json");
+    const tlsOff = {
+      ...one,
+      capabilities: [...one.capabilities, "tls-verification-disabled"],
+    };
+    for (const [results, code] of [
+      [[one], 0],
+      [[tlsOff], 1],
+      [[tlsOff, one], 2],
+    ]) {
+      writeFileSync(file, JSON.stringify({ results }));
+      const { status } = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(import.meta.url),
+          "--results",
+          file,
+          "--scenario",
+          one.scenario_id,
+        ],
+        { stdio: "ignore" },
+      );
+      if (status !== code)
+        accepted.push(`the command ends with ${status}, and not with ${code}`);
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
   }
   if (accepted.length > 0) {
     console.error(`These answers must fail:\n${accepted.join("\n")}`);
@@ -329,7 +386,7 @@ if (!options.results || unknown.length > 0) {
 }
 
 const candidate = JSON.parse(readFileSync(resolve(options.results), "utf8"));
-const problems = fileProblems(candidate?.results);
+const problems = fileProblems(candidate?.results, suite.scenarios);
 if (problems.length > 0) {
   console.error(`${options.results}: ${problems.join(", ")}`);
   process.exit(2);
