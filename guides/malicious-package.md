@@ -15,18 +15,22 @@ stole. When it stopped working, they ran a command of the attacker, and one of t
 [delete the home folder](https://infinum.com/blog/how-we-responded-to-mini-shai-hulud/). Without a network,
 [this does not happen](https://isc.sans.edu/diary/33218).
 
-If you are sure that nobody installed the package, and it is only in a lockfile, go to [step 4](#4-clean-the-project).
+If you are sure that no computer and no CI job installed the package, go to [step 4](#4-clean-the-project).
+
+**With only one computer,** do the first two steps with a phone. Then save the proof, as step 3 begins, do step 6, and come
+back to step 3. Make the installation disk on a borrowed computer.
 
 ## 1. Isolate
 
 1. Turn off the Wi-Fi and take out the cable of each computer that installed it. Do not turn the computer off, and do not
    delete anything: it has the proof of what happened.
 2. **Never connect that computer again** before you install it from zero, in step 6.
-3. Turn off GitHub Actions for the repository, in Settings → Actions → General. Stop the automatic deploys of the host too.
+3. In GitHub, cancel the jobs that are running, and turn off Actions for the repository in Settings → Actions → General. Stop
+   the automatic deploys of the host too.
 4. Tell the people on the project not to install, pull, or open it.
 
-A job in CI is also a computer. When a runner of GitHub installed the package, it no longer exists, so there is nothing to
-isolate: revoke every secret that the job could read. A runner of your own is like your computer.
+A job in CI is also a computer. When a runner of GitHub installed the package, it disappears after the job, so there is
+nothing to isolate: revoke every secret that the job could read. A runner of your own is like your computer.
 
 ## 2. Close the doors
 
@@ -36,11 +40,18 @@ Use a phone, or a computer that never had the package.
    codes. A stolen session can create new keys after you replace the old ones.
 2. **Revoke the keys that publish, push code, or deploy.** Do not create the new ones yet: the repository may still have a
    workflow of the attacker.
-3. **Then the keys that open data:** the database, files, and backups. For a key that production uses, create the new one, put it
-   in the host by hand, revoke the old one, and check that the old one fails.
-4. **Then the rest:** everything that was in environment variables, `.env` files, `~/.ssh`, `~/.npmrc`, or the browser.
+3. **Look at what production runs.** When it may have the package, go back to a deploy from before the day when the bad version
+   came out, or take the service down. Otherwise, the package also reads the new keys.
+4. **Then the keys that open data:** the database, files, and backups. For a key that production uses, create the new one, put it
+   in the host by hand, revoke the old one, and check that the old one fails. The web console of the host can do this without
+   your SSH key.
+5. **Then the rest:** everything that was in environment variables, `.env` files, `~/.ssh`, `~/.npmrc`, or the browser.
 
 ## 3. Find out what happened
+
+**Save the proof in the first 24 hours,** because some of these packages delete their own files after that. Still without a
+network, copy to a disk the files of the package, the history of the terminal, and the programs that start alone. Do not open
+any of them.
 
 Make a new clone on a clean computer. **Do not open it in an editor or with an agent, and do not install it.** Files in
 `.vscode/` and `.claude/` can run commands when the folder opens.
@@ -60,15 +71,17 @@ during the build. When you are not sure, say yes.
 
 ## 4. Clean the project
 
-1. **Read what can run a command,** and compare it with the last version that you trust: `.github/workflows/`, `.vscode/`,
-   `.claude/`, `.pnpmfile.cjs`, `.cargo/config.toml`, and the scripts of `package.json`.
+1. **Read what can run a command,** and compare it with the last version that you trust: `.github/`, `.vscode/`, `.claude/`,
+   `.cursor/`, `.husky/`, `.cargo/`, `.pnpmfile.*`, `pnpm-workspace.yaml`, and the scripts of `package.json`.
 2. **Look for what nobody recognizes in GitHub:** commits, branches, tags, deploy keys, webhooks, apps, and runners. Read
    [your security log](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/reviewing-your-security-log),
    and the audit log of the organization.
-3. **Go back to the last good version** in the manifest, and generate the lockfile again. Read its diff. To see who brings the
-   package, use `pnpm why -r name`, `cargo tree --locked --target all -i name`, or
+3. **Bring back the manifest and the lockfile together** from the last good commit, also when another package brought the bad one.
+   When you need a new lockfile, `pnpm install --lockfile-only` installs nothing. Read its diff. To see who brings the package,
+   use `pnpm why -r name`, `cargo tree --locked --target all -i name`, or
    `uv tree --frozen --universal --invert --package name`.
-4. **Delete the caches,** because a cache can bring the package back: `gh cache delete --all`, the Docker layers, and the
+4. **Clean or delete each branch** that step 3 found. An open pull request runs again when Actions is back.
+5. **Delete the caches,** because a cache can bring the package back: `gh cache delete --all`, the Docker layers, and the
    caches of pnpm, npm, Cargo, and uv in each computer and in each runner of your own.
 
 ## 5. Create the new keys
@@ -80,8 +93,8 @@ during the build. When you are not sure, say yes.
 ## 6. Install the computer again
 
 When its code ran, install the system from zero. Nobody can prove that the computer is clean. Before that, still without a
-network, copy the proof and your own files to a disk. Do not copy programs, projects, or configuration files: clone the
-projects again.
+network, copy your own files to a disk. Do not copy programs, projects, or configuration files: clone the projects again. Save
+work that you did not push as a patch, and read it before you apply it.
 
 ## 7. Tell people, and write it down
 
