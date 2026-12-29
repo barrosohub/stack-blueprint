@@ -985,6 +985,10 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "unsafe": {
+            "description": "It has a known defect without a correction, or nobody maintains it. A project cannot keep it with a decision.",
+            "const": true
           }
         }
       }

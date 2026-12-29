@@ -560,12 +560,89 @@ try {
     /cannot have both a waiver and a decision/,
   );
 
-  check(
-    "banned-package-needs-waiver",
-    withConfig({ decisions: [decision("core.no-banned-packages")] }),
-    2,
-    /accepts only an expiring waiver/,
-  );
+  const BANNED = "core.no-banned-packages";
+  const keep = (...packages) => ({ ...decision(BANNED), packages });
+  const withPackages =
+    (...names) =>
+    (pkg) => {
+      for (const name of names) pkg.dependencies[name] = "1.0.0";
+    };
+  const banned = (status, observed) =>
+    new RegExp(
+      `"id": "core\\.no-banned-packages",[^{]*"status": "${status}"[^{]*"observed": \\[?\\s*"${observed}"`,
+    );
+  for (const [name, config, installed, code, expected] of [
+    [
+      "kept",
+      { decisions: [keep("redux", "next")] },
+      ["redux", "next"],
+      0,
+      banned("decided", 'redux@1\\.0\\.0",\\s*"next@1\\.0\\.0'),
+    ],
+    [
+      "kept-does-not-cover-another",
+      { decisions: [keep("redux")] },
+      ["redux", "moment"],
+      1,
+      banned("fail", "moment@1\\.0\\.0"),
+    ],
+    [
+      "kept-with-a-waiver-for-another",
+      { decisions: [keep("redux")], waivers: [waiver(BANNED)] },
+      ["redux", "react-scripts"],
+      0,
+      banned("waived", "react-scripts@1\\.0\\.0"),
+    ],
+    [
+      "kept-and-absent",
+      { decisions: [keep("redux")] },
+      [],
+      0,
+      /"id": "core\.no-banned-packages",[^{]*"status": "pass"/,
+    ],
+    [
+      "kept-without-names",
+      { decisions: [decision(BANNED)] },
+      [],
+      2,
+      /needs packages, with the name of each one to keep/,
+    ],
+    [
+      "kept-unsafe",
+      { decisions: [keep("react-scripts")] },
+      [],
+      2,
+      /react-scripts has a known defect or no maintainer/,
+    ],
+    [
+      "kept-unknown",
+      { decisions: [keep("left-pad")] },
+      [],
+      2,
+      /left-pad is not a banned package/,
+    ],
+    [
+      "kept-twice",
+      { decisions: [keep("redux"), keep("next")] },
+      [],
+      2,
+      /IDs must be unique/,
+    ],
+    [
+      "packages-in-another-decision",
+      { decisions: [{ ...decision("frontend.react"), packages: ["redux"] }] },
+      [],
+      2,
+      /only a decision for core\.no-banned-packages has packages/,
+    ],
+  ]) {
+    check(
+      `banned-${name}`,
+      withConfig(config, withPackages(...installed)),
+      code,
+      expected,
+    );
+  }
 
   // A watched technology is only a warning, and a decision silences it.
   const withSurrealdb = (pkg) => (pkg.dependencies.surrealdb = "2.2.2");

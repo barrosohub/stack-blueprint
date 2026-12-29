@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The stage of the project comes before the recommendation** ([ADR-063](docs/adr/0037-project-stage.md)). An agent first says if the
+  project is [new, small, or established](guides/project-stage.md), and never proposes a migration that nobody asked for.
+- **An existing project can keep a banned package without a date.** Record a [decision](guides/agent-consumption.md#decisions) that names
+  it, such as `redux`. A package with a known defect or without a maintainer still needs a waiver with a date.
+- **Practices for a technology that we do not cover yet,** such as C# or Ruby on Rails: [any stack](agents/any-stack.md). The skill
+  no longer stops there. It gives no profile and no score.
 - **When you can use the name and the logo,** in [plain words](TRADEMARKS.md). The license does not change: a modified version
   that you publish needs another name.
 - **The README says that nothing here is a guarantee,** and that a good score does not prove that a project is secure.

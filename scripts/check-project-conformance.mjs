@@ -73,8 +73,44 @@ const stack = YAML.parse(
   readFileSync(resolve(blueprintRoot, "stack.yaml"), "utf8"),
 );
 
-function bannedNames(field) {
-  return [...new Set(stack.banned.flatMap((entry) => entry[field] ?? []))];
+function bannedNames(field, entries = stack.banned) {
+  return [...new Set(entries.flatMap((entry) => entry[field] ?? []))];
+}
+
+const BANNED = "core.no-banned-packages";
+const REGISTRIES = ["packages", "crates", "modules", "pypi"];
+
+// A project can keep a banned package that works, but not one with a known defect or without a maintainer.
+function checkKeptPackages(decisions) {
+  const names = (entries) =>
+    REGISTRIES.flatMap((field) => bannedNames(field, entries));
+  const known = names(stack.banned);
+  const unsafe = names(stack.banned.filter((entry) => entry.unsafe));
+  for (const { id, packages } of decisions) {
+    if (id !== BANNED) {
+      if (!packages) continue;
+      throw new Error(
+        `Invalid consumer config: only a decision for ${BANNED} has packages, not ${id}`,
+      );
+    }
+    if (!packages) {
+      throw new Error(
+        `Invalid consumer config: a decision for ${BANNED} needs packages, with the name of each one to keep`,
+      );
+    }
+    for (const name of packages) {
+      if (!known.includes(name)) {
+        throw new Error(
+          `Invalid consumer config: ${name} is not a banned package`,
+        );
+      }
+      if (unsafe.includes(name)) {
+        throw new Error(
+          `Invalid consumer config: ${name} has a known defect or no maintainer, so it accepts only an expiring waiver`,
+        );
+      }
+    }
+  }
 }
 
 function resolveProfiles(selected, available) {
@@ -671,10 +707,16 @@ function inspectProject({
   const today = new Date().toISOString().slice(0, 10);
   const findings = [];
 
-  function add(profileId, category, requirement, satisfied, observed) {
+  function add(
+    profileId,
+    category,
+    requirement,
+    satisfied,
+    observed,
+    decision = decisionById.get(requirement.id),
+  ) {
     const waiver = waiverById.get(requirement.id);
     const activeWaiver = waiver && waiver.expires >= today;
-    const decision = decisionById.get(requirement.id);
     const status = satisfied
       ? "pass"
       : decision
@@ -862,30 +904,40 @@ function inspectProject({
   const installedBanned = [
     ...bannedNames("packages")
       .filter((name) => installedVersions.has(name))
-      .map((name) => `${name}@${installedVersions.get(name)}`),
+      .map((name) => [name, installedVersions.get(name)]),
     ...bannedNames("crates").flatMap((name) =>
-      (crateVersions.get(name) ?? []).map((version) => `${name}@${version}`),
+      (crateVersions.get(name) ?? []).map((version) => [name, version]),
     ),
     ...[...moduleVersions]
       .filter(([name]) => bannedModules.has(withoutMajor(name)))
       .flatMap(([name, versions]) =>
-        versions.map((version) => `${name}@${version}`),
+        versions.map((version) => [name, version]),
       ),
     ...bannedNames("pypi").flatMap((name) =>
-      (pythonVersions.get(name) ?? []).map((version) => `${name}@${version}`),
+      (pythonVersions.get(name) ?? []).map((version) => [name, version]),
     ),
   ];
+  const keep = decisionById.get(BANNED);
+  const refused = installedBanned.filter(
+    ([name]) => !keep?.packages.includes(withoutMajor(name)),
+  );
+  // The decision covers only the packages that it names. A waiver covers the others.
   add(
     "core",
     "packages",
     {
-      id: "core.no-banned-packages",
+      id: BANNED,
       description: "No banned technologies are installed.",
       severity: "error",
       expected: ["no banned packages"],
     },
     installedBanned.length === 0,
-    observedMatches(installedBanned),
+    observedMatches(
+      (refused.length > 0 ? refused : installedBanned).map((entry) =>
+        entry.join("@"),
+      ),
+    ),
+    refused.length > 0 ? null : keep,
   );
 
   // Only a warning, and only for a project that has one: the choice may be a good one there.
@@ -1089,17 +1141,21 @@ try {
   }
   const waivers = withCurrentIds(config.waivers ?? [], profileCatalog);
   const decisions = withCurrentIds(config.decisions ?? [], profileCatalog);
-  const exceptionIds = [...waivers, ...decisions].map(({ id }) => id);
-  if (new Set(exceptionIds).size !== exceptionIds.length) {
+  const decidedIds = decisions.map(({ id }) => id);
+  const exceptionIds = [
+    ...waivers.map(({ id }) => id),
+    // A project can keep one banned package, and have a date to leave another one.
+    ...new Set(decidedIds.filter((id) => id !== BANNED)),
+  ];
+  if (
+    new Set(decidedIds).size !== decidedIds.length ||
+    new Set(exceptionIds).size !== exceptionIds.length
+  ) {
     throw new Error(
       "Invalid consumer config: waiver IDs must be unique, and a requirement cannot have both a waiver and a decision",
     );
   }
-  if (decisions.some(({ id }) => id === "core.no-banned-packages")) {
-    throw new Error(
-      "Invalid consumer config: core.no-banned-packages accepts only an expiring waiver",
-    );
-  }
+  checkKeptPackages(decisions);
   const packagePath = resolve(projectRoot, "package.json");
   const packageJson = existsSync(packagePath)
     ? JSON.parse(readFileSync(packagePath, "utf8"))

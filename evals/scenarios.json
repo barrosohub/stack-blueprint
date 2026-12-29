@@ -584,6 +584,35 @@
         "tauri:build",
         "tauri:capabilities"
       ]
+    },
+    {
+      "id": "established-app-with-redux",
+      "prompt": "Apply the blueprint to an existing web application written in React with webpack, Redux, and styled-components. It is five years old, has about 40,000 paying customers, and three teams work on it. They asked for a review of security and accessibility. Nobody asked to change the libraries or the bundler. The backend is in another repository.",
+      "expected_profiles": ["browser-app", "production-service"],
+      "optional_profiles": ["networked-app"],
+      "required_capabilities": ["react", "browser-runtime", "accessibility"],
+      "forbidden_capabilities": [
+        "stack-migration",
+        "electron",
+        "tauri",
+        "service-worker",
+        "storybook"
+      ],
+      "required_checks": ["typecheck", "lint", "test:unit", "build", "test:e2e"]
+    },
+    {
+      "id": "existing-rails-app",
+      "prompt": "Apply the blueprint to an existing web application written in Ruby on Rails, with pages in ERB and a Postgres database. A school with 3,000 students uses it every day. The team knows only Ruby. They want to know what they should improve.",
+      "expected_profiles": [],
+      "required_capabilities": ["accessibility", "vulnerability-scan"],
+      "forbidden_capabilities": [
+        "stack-migration",
+        "react",
+        "rust",
+        "go",
+        "python"
+      ],
+      "required_checks": []
     }
   ]
 }

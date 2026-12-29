@@ -9,6 +9,10 @@
       "rule": "Inspect the consuming repository before proposing dependencies or file changes."
     },
     {
+      "id": "foundation.stage",
+      "rule": "Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, or it has real data. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and never propose a migration that nobody asked for. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md."
+    },
+    {
       "id": "foundation.preflight",
       "rule": "Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first."
     },
@@ -44,7 +48,7 @@
     },
     {
       "id": "activation.stack",
-      "rule": "Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, select no profile and follow its own instructions."
+      "rule": "Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, say that the blueprint does not cover it yet, select no profile, give no score, and use https://github.com/barrosohub/stack-blueprint/blob/main/agents/any-stack.md."
     },
     {
       "id": "activation.language",
@@ -725,6 +729,90 @@
       "level": "default",
       "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. We have not tested Python on Workers.",
       "verified_by": ["review"]
+    },
+    {
+      "id": "any.dependencies",
+      "stack": "any",
+      "level": "required",
+      "rule": "Commit one lockfile, and install from it in CI. Run the scanner of known vulnerabilities of that language in CI, and turn on automatic updates. Fix first what is already exploited in a service on the internet. Wait about a week before a new version, except for a security fix.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.supported-versions",
+      "stack": "any",
+      "level": "required",
+      "rule": "Compare the version of the language, the framework, and the database with their official support dates. When the support ended, or ends soon, propose the next supported version before any other change.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.input",
+      "stack": "any",
+      "level": "required",
+      "rule": "Validate every input where it enters: type, size, and allowed values. Send values to the database only as parameters, never inside the text of a query. Escape output by default. Give each request a limit of size and time.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.access",
+      "stack": "any",
+      "level": "required",
+      "rule": "Take the person from the session, and never from the address or the body. Put the person or the team in each query that reads, lists, changes, or deletes their data. Answer 404 for a row of somebody else, and test each route with two people.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.login",
+      "stack": "any",
+      "level": "required",
+      "rule": "Use the login of the framework or a maintained library, and do not write your own. Keep the session in an `HttpOnly`, `Secure`, `SameSite` cookie, refuse changes that come from another site, and limit wrong passwords by account and by address.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.workflows",
+      "stack": "any",
+      "level": "required",
+      "rule": "In CI, fix each action to a full commit, give each job the least permissions, and never run code from a fork with the secrets of the repository.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.accessibility",
+      "stack": "any",
+      "level": "required",
+      "rule": "When the project has a user interface, meet WCAG 2.2 AA: use native elements, and check the keyboard, the focus, the contrast, zoom, and a screen reader. An automatic check finds only a part.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.tests",
+      "stack": "any",
+      "level": "required",
+      "rule": "Before you change how something behaves, run the tests that exist. Add one that fails without your change. In code without tests, first write one that shows what it does today.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.simplicity",
+      "stack": "any",
+      "level": "required",
+      "rule": "Before you add a part, name who uses it today. If nobody does, leave it out. Before you join two similar pieces of code, check that they change for the same reason: if not, keep both. Choose what the next person can read without an explanation.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.small-changes",
+      "stack": "any",
+      "level": "required",
+      "rule": "Change only what the task needs, with the names, the structure, and the formatter that the project already has. Do not clean up code that works and that the task does not touch. Offer it as a separate step.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.failure",
+      "stack": "any",
+      "level": "required",
+      "rule": "Give each call to another service a time limit, and say what happens when it fails. Keep personal data and secrets out of the log. Test that a backup can be restored, and that a release can go back.",
+      "verified_by": ["review"]
+    },
+    {
+      "id": "any.sources",
+      "stack": "any",
+      "level": "required",
+      "rule": "Use the official documentation of the version that the project has. The blueprint did not test this technology, so say what you did not verify, and do not present a version or a library as our recommendation.",
+      "verified_by": ["review"]
     }
   ],
   "references": [
@@ -732,6 +820,8 @@
     "agents/rust.md",
     "agents/go.md",
     "agents/python.md",
+    "agents/any-stack.md",
+    "guides/project-stage.md",
     "guides/agent-consumption.md",
     "guides/security-review.md",
     "profiles/README.md",

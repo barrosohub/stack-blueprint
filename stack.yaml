@@ -47,7 +47,7 @@ build:
     css_minifier: "Lightning CSS (Rust)"
     node_requires: ">=22.22.0"
     policy: "Vite-First Build Policy: Vite is the mandatory dev server, build tool, and plugin host for every web UI, desktop renderer (Electron/Tauri), PWA, and Cloudflare Workers frontend; Vitest is the mandatory unit/integration runner on the same Vite pipeline."
-    ssr_policy: "SSR/SSG is optional and must stay Vite-based (React Router 8 framework mode today; TanStack Start and Void remain under evaluation). Non-Vite meta-frameworks (Next.js) and other bundlers are banned unless a time-boxed waiver records explicit developer approval."
+    ssr_policy: "SSR/SSG is optional and must stay Vite-based (React Router 8 framework mode today; TanStack Start and Void remain under evaluation). Non-Vite meta-frameworks (Next.js) and other bundlers are banned in a new project. An existing project can keep the one that works, with a recorded decision."
     performance_policy: "Native-Speed Tooling Policy: prefer GA, Rust/native-compiled tooling (Rolldown, Oxc, Lightning CSS, Tailwind Oxide, pnpm 12) on the build and test critical path; pre-1.0 or beta native tools stay in backlog/under-evaluation.md until they pass the promotion gates."
     note: "8.3.7 fixes GHSA-p4f5-76q4-ffq7 (critical) on the newest affected line. Do not add @vitejs/plugin-react-oxc (deprecated; @vitejs/plugin-react 6 already uses Oxc) or build.minify: 'esbuild' (Vite 8 no longer installs esbuild; use the default Oxc minifier)."
 
@@ -1323,6 +1323,7 @@ banned:
   - { name: "parcel", reason: "Use Vite (Rolldown/Oxc)", packages: ["parcel"] }
   - {
       name: "create-react-app",
+      unsafe: true,
       reason: "Deprecated by the React team; use pnpm create vite",
       packages: ["react-scripts"],
     }
@@ -1333,16 +1334,19 @@ banned:
     }
   - {
       name: "chrono",
+      unsafe: true,
       reason: "Use jiff; chrono is unmaintained (RUSTSEC-2026-0543)",
       crates: ["chrono"],
     }
   - {
       name: "dgrijalva/jwt-go",
+      unsafe: true,
       reason: "Archived, with an authorization bypass that has no fix (GO-2020-0017). It moved to golang-jwt/jwt",
       modules: ["github.com/dgrijalva/jwt-go"],
     }
   - {
       name: "golang/mock",
+      unsafe: true,
       reason: "Archived; it moved to go.uber.org/mock",
       modules: ["github.com/golang/mock"],
     }
@@ -1353,16 +1357,19 @@ banned:
     }
   - {
       name: "python-jose",
+      unsafe: true,
       reason: "A critical defect accepts forged tokens, and no version fixes it (GHSA-3qf3-8w2g-rqmx). Use PyJWT",
       pypi: ["python-jose"],
     }
   - {
       name: "pycrypto",
+      unsafe: true,
       reason: "Archived, with vulnerabilities that have no fix (CVE-2013-7459). Use cryptography",
       pypi: ["pycrypto"],
     }
   - {
       name: "aioredis",
+      unsafe: true,
       reason: "Archived; it moved into redis",
       pypi: ["aioredis"],
     }

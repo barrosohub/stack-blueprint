@@ -1,7 +1,7 @@
 ---
 title: "Deprecated / Decided Against"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-29"
 tier: 4
 ---
 
@@ -37,7 +37,7 @@ Technologies that were evaluated and explicitly rejected from the stack. The che
 ## Rules
 
 - Technologies on this list are **banned** from new projects
-- If an existing project uses them, see [guides/migration-paths.md](../guides/migration-paths.md)
+- If an existing project uses them, first [see its stage](../guides/project-stage.md). When its owner wants to leave one, [the migration guide](../guides/migration-paths.md) shows how
 - Agents MUST NOT suggest or install banned technologies
 - The end of a ban needs an issue, an ADR, the owner's decision, and a MAJOR version
-- Build-tool bans (webpack, Rspack/Rsbuild, Parcel, Create React App, Next.js) allow only a time-boxed `core.no-banned-packages` waiver that records explicit developer approval ([ADR-030](../docs/adr/0004-vite-first-native-speed-tooling.md))
+- The owner of an existing project can keep one that works, with a [decision that names it](../guides/agent-consumption.md#decisions) ([ADR-063](../docs/adr/0037-project-stage.md)). One marked `unsafe` in `stack.yaml` accepts only a waiver with a date

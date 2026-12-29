@@ -13,6 +13,7 @@ page for the layer you are changing.
 - [Rust guide](agents/rust.md): the same for Rust APIs, tools, and libraries
 - [Go guide](agents/go.md): the same for Go, the second choice for a backend
 - [Python guide](agents/python.md): the same for Python, for work that depends on its libraries
+- [Any stack](agents/any-stack.md): practices for a project in a technology that the blueprint does not cover
 - [stack.yaml](stack.yaml): versions and install commands, the source of truth
 - [Apply the blueprint](skills/apply-stack-blueprint/SKILL.md): agent skill
 - [Changing this repository](AGENTS.md): for maintainers only
@@ -88,6 +89,7 @@ page for the layer you are changing.
 - [Migration Paths](guides/migration-paths.md)
 - [New Frontend Project](guides/new-project-setup.md)
 - [Package Versions](guides/package-versions.md)
+- [Start From the Project You Have](guides/project-stage.md)
 - [Frontend Project Structure](guides/project-structure.md)
 - [Security Review](guides/security-review.md)
 

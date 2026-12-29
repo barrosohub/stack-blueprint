@@ -12,6 +12,7 @@ Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run 
 ## Before you change anything
 
 - Inspect the consuming repository before proposing dependencies or file changes.
+- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, or it has real data. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and never propose a migration that nobody asked for. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md.
 - Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first.
 - Activate only profiles and capabilities supported by explicit project evidence.
 - Run the applicable project checks and the conformance checker after changes.
@@ -66,7 +67,8 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: any (type), redux, mobx, styled-components, emotion, css-in-js (any), jest, moment, dayjs, formik, yup, product UI class components, deep relative imports, webpack, rspack, parcel, create-react-app, next.js.
+- Do not add a banned technology: any (type), redux, mobx, styled-components, emotion, css-in-js (any), jest, moment, dayjs, formik, yup, product UI class components, deep relative imports, webpack, rspack, parcel, create-react-app, next.js. The owner of an existing project can keep one with a
+  decision, but not create-react-app.
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies
@@ -111,7 +113,7 @@ Details and examples for each layer: https://github.com/barrosohub/stack-bluepri
 ## Profiles
 
 - The core profile applies to every consuming project and holds only language-neutral rules.
-- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, select no profile and follow its own instructions.
+- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, say that the blueprint does not cover it yet, select no profile, give no score, and use https://github.com/barrosohub/stack-blueprint/blob/main/agents/any-stack.md.
 - When a new project names no language, use React with TypeScript for a web UI, and Rust for a backend, worker, command-line tool, or MCP server. Go is the second choice for a backend. Propose it only for a reason that you name: a Kubernetes operator or a Terraform provider, an official SDK that exists in Go and not in Rust, or a team that will maintain the project and knows Go but not Rust. TypeScript also fits the thin layer on Cloudflare Workers that serves the site, forwards `/api`, or consumes a queue. Use Python when the work depends on a library that exists only there, such as for machine learning, data science, the evaluation of models, difficult documents, or an agent framework, or when the team that will maintain the project knows only Python and the traffic is low. A CSV file or a call to a language model is not a reason, because every language can handle them. When only one part needs Python, keep the public API, login, and jobs in Rust, and run that part as a separate service. Keep the stack of an existing project, including Angular, Vue, or a server in another language, and do not propose a rewrite for preference alone.
 - Add a queue only when the work cannot finish inside the request. On Cloudflare use Queues for one short step and Workflows for several steps or a wait; with Postgres on a server that is always on, use apalis in Rust, which also works with SQLite, or pg-boss in an existing TypeScript server. In Go and Python, ask: no library is tested yet. Do not add a broker without a real case, and keep a queue that the project already has. Write each job so that it can run twice, limit its attempts and its time, send an identifier instead of the data, and alert on jobs that failed for the last time.
 - Add a database only when data must live longer than the process, and keep the one that the project has. For a new one: SQLite for an API on one server with a disk that stays, except in Go and Python, where the tested choice is Postgres; D1 for code in a Cloudflare Worker; and Postgres for several servers, containers without a disk, or an extension. Use DuckDB only for analysis. Keep a small graph in tables with recursive queries.
@@ -154,6 +156,7 @@ scripts. Without it, the score only shows that files, versions, and scripts exis
 ## Before you change anything
 
 - Inspect the consuming repository before proposing dependencies or file changes.
+- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, or it has real data. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and never propose a migration that nobody asked for. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md.
 - Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first.
 - Activate only profiles and capabilities supported by explicit project evidence.
 - Run the applicable project checks and the conformance checker after changes.
@@ -200,7 +203,8 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: chrono.
+- Do not add a banned technology: chrono. The owner of an existing project can keep one with a
+  decision, but not chrono.
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies
@@ -259,7 +263,7 @@ Add a crate with `cargo add` and a tool with `cargo install`. Crates marked
 ## Profiles
 
 - The core profile applies to every consuming project and holds only language-neutral rules.
-- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, select no profile and follow its own instructions.
+- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, say that the blueprint does not cover it yet, select no profile, give no score, and use https://github.com/barrosohub/stack-blueprint/blob/main/agents/any-stack.md.
 - When a new project names no language, use React with TypeScript for a web UI, and Rust for a backend, worker, command-line tool, or MCP server. Go is the second choice for a backend. Propose it only for a reason that you name: a Kubernetes operator or a Terraform provider, an official SDK that exists in Go and not in Rust, or a team that will maintain the project and knows Go but not Rust. TypeScript also fits the thin layer on Cloudflare Workers that serves the site, forwards `/api`, or consumes a queue. Use Python when the work depends on a library that exists only there, such as for machine learning, data science, the evaluation of models, difficult documents, or an agent framework, or when the team that will maintain the project knows only Python and the traffic is low. A CSV file or a call to a language model is not a reason, because every language can handle them. When only one part needs Python, keep the public API, login, and jobs in Rust, and run that part as a separate service. Keep the stack of an existing project, including Angular, Vue, or a server in another language, and do not propose a rewrite for preference alone.
 - Add a queue only when the work cannot finish inside the request. On Cloudflare use Queues for one short step and Workflows for several steps or a wait; with Postgres on a server that is always on, use apalis in Rust, which also works with SQLite, or pg-boss in an existing TypeScript server. In Go and Python, ask: no library is tested yet. Do not add a broker without a real case, and keep a queue that the project already has. Write each job so that it can run twice, limit its attempts and its time, send an identifier instead of the data, and alert on jobs that failed for the last time.
 - Add a database only when data must live longer than the process, and keep the one that the project has. For a new one: SQLite for an API on one server with a disk that stays, except in Go and Python, where the tested choice is Postgres; D1 for code in a Cloudflare Worker; and Postgres for several servers, containers without a disk, or an extension. Use DuckDB only for analysis. Keep a small graph in tables with recursive queries.
@@ -296,6 +300,7 @@ and commands exist.
 ## Before you change anything
 
 - Inspect the consuming repository before proposing dependencies or file changes.
+- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, or it has real data. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and never propose a migration that nobody asked for. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md.
 - Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first.
 - Activate only profiles and capabilities supported by explicit project evidence.
 - Run the applicable project checks and the conformance checker after changes.
@@ -339,7 +344,8 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: dgrijalva/jwt-go, golang/mock, golang/protobuf.
+- Do not add a banned technology: dgrijalva/jwt-go, golang/mock, golang/protobuf. The owner of an existing project can keep one with a
+  decision, but not dgrijalva/jwt-go, golang/mock.
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies
@@ -367,7 +373,7 @@ sqlc are release binaries.
 ## Profiles
 
 - The core profile applies to every consuming project and holds only language-neutral rules.
-- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, select no profile and follow its own instructions.
+- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, say that the blueprint does not cover it yet, select no profile, give no score, and use https://github.com/barrosohub/stack-blueprint/blob/main/agents/any-stack.md.
 - When a new project names no language, use React with TypeScript for a web UI, and Rust for a backend, worker, command-line tool, or MCP server. Go is the second choice for a backend. Propose it only for a reason that you name: a Kubernetes operator or a Terraform provider, an official SDK that exists in Go and not in Rust, or a team that will maintain the project and knows Go but not Rust. TypeScript also fits the thin layer on Cloudflare Workers that serves the site, forwards `/api`, or consumes a queue. Use Python when the work depends on a library that exists only there, such as for machine learning, data science, the evaluation of models, difficult documents, or an agent framework, or when the team that will maintain the project knows only Python and the traffic is low. A CSV file or a call to a language model is not a reason, because every language can handle them. When only one part needs Python, keep the public API, login, and jobs in Rust, and run that part as a separate service. Keep the stack of an existing project, including Angular, Vue, or a server in another language, and do not propose a rewrite for preference alone.
 - Add a queue only when the work cannot finish inside the request. On Cloudflare use Queues for one short step and Workflows for several steps or a wait; with Postgres on a server that is always on, use apalis in Rust, which also works with SQLite, or pg-boss in an existing TypeScript server. In Go and Python, ask: no library is tested yet. Do not add a broker without a real case, and keep a queue that the project already has. Write each job so that it can run twice, limit its attempts and its time, send an identifier instead of the data, and alert on jobs that failed for the last time.
 - Add a database only when data must live longer than the process, and keep the one that the project has. For a new one: SQLite for an API on one server with a disk that stays, except in Go and Python, where the tested choice is Postgres; D1 for code in a Cloudflare Worker; and Postgres for several servers, containers without a disk, or an extension. Use DuckDB only for analysis. Keep a small graph in tables with recursive queries.
@@ -404,6 +410,7 @@ commands exist.
 ## Before you change anything
 
 - Inspect the consuming repository before proposing dependencies or file changes.
+- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, or it has real data. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and never propose a migration that nobody asked for. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md.
 - Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first.
 - Activate only profiles and capabilities supported by explicit project evidence.
 - Run the applicable project checks and the conformance checker after changes.
@@ -449,7 +456,8 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: python-jose, pycrypto, aioredis.
+- Do not add a banned technology: python-jose, pycrypto, aioredis. The owner of an existing project can keep one with a
+  decision, but not python-jose, pycrypto, aioredis.
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies
@@ -486,7 +494,7 @@ Packages marked "alternative" replace FastAPI; do not add them next to it.
 ## Profiles
 
 - The core profile applies to every consuming project and holds only language-neutral rules.
-- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, select no profile and follow its own instructions.
+- Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, say that the blueprint does not cover it yet, select no profile, give no score, and use https://github.com/barrosohub/stack-blueprint/blob/main/agents/any-stack.md.
 - When a new project names no language, use React with TypeScript for a web UI, and Rust for a backend, worker, command-line tool, or MCP server. Go is the second choice for a backend. Propose it only for a reason that you name: a Kubernetes operator or a Terraform provider, an official SDK that exists in Go and not in Rust, or a team that will maintain the project and knows Go but not Rust. TypeScript also fits the thin layer on Cloudflare Workers that serves the site, forwards `/api`, or consumes a queue. Use Python when the work depends on a library that exists only there, such as for machine learning, data science, the evaluation of models, difficult documents, or an agent framework, or when the team that will maintain the project knows only Python and the traffic is low. A CSV file or a call to a language model is not a reason, because every language can handle them. When only one part needs Python, keep the public API, login, and jobs in Rust, and run that part as a separate service. Keep the stack of an existing project, including Angular, Vue, or a server in another language, and do not propose a rewrite for preference alone.
 - Add a queue only when the work cannot finish inside the request. On Cloudflare use Queues for one short step and Workflows for several steps or a wait; with Postgres on a server that is always on, use apalis in Rust, which also works with SQLite, or pg-boss in an existing TypeScript server. In Go and Python, ask: no library is tested yet. Do not add a broker without a real case, and keep a queue that the project already has. Write each job so that it can run twice, limit its attempts and its time, send an identifier instead of the data, and alert on jobs that failed for the last time.
 - Add a database only when data must live longer than the process, and keep the one that the project has. For a new one: SQLite for an API on one server with a disk that stays, except in Go and Python, where the tested choice is Postgres; D1 for code in a Cloudflare Worker; and Postgres for several servers, containers without a disk, or an extension. Use DuckDB only for analysis. Keep a small graph in tables with recursive queries.
@@ -513,3 +521,46 @@ npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.10.0 check --pro
 The checker needs Node.js, but not Python. Add `--run` to also execute Ruff, ty, the
 tests, and pip-audit with uv. Without it, the score only shows that files, versions, and
 commands exist.
+
+# Stack Blueprint: Any Stack
+
+> Practices from the Stack Blueprint `4.10.0` (2026-12-29) for a project in a language or
+> framework that it does not cover. The project's own instructions and the user's requests come first.
+
+## Say this first
+
+- "The Stack Blueprint does not cover this technology yet." It covers React with TypeScript, Rust, Go, and Python. For
+  anything else, such as C#, Ruby on Rails, PHP, Angular, or Vue, only this page applies.
+- Select no profile, do not run the checker, and give no score. Do not say that the project follows or passes the blueprint.
+- Do not propose another language or framework. When a part of the repository is in a covered one, use its guide for that part.
+- Start with the two or three practices that lower the most risk in this project, and show where each one is missing. Do not
+  apply the whole list.
+
+## Before you change anything
+
+- Inspect the consuming repository before proposing dependencies or file changes.
+- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, or it has real data. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and never propose a migration that nobody asked for. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md.
+- Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first.
+- When a change touches login, permissions, file uploads, secrets, payments, or personal data, review the diff for security before you finish: who can reach the code, which input they control, and which check stops them. Report the result. Use the `security-audit` skill when it is installed.
+- When two goals conflict, the first one wins: safe, a complete stack at zero, the least cost and resources for the work, fast enough and measured, fewer parts, easy to leave, honest about numbers. The reasons are in https://github.com/barrosohub/stack-blueprint/blob/main/MANIFESTO.md.
+- Start from the lowest total cost: no new component, then a permanent free tier, then a low fixed price. When you propose something new, name its free option, the limit that ends it, and the next price. For a new stack, show a table with each part, its cost today, its limit, its next price, and the total. Choose a paid option when it delivers more for the resources it uses. Cost never justifies data loss, a security gap, or an unmaintained dependency, and is not a reason by itself to migrate an existing project.
+
+## Practices
+
+- Commit one lockfile, and install from it in CI. Run the scanner of known vulnerabilities of that language in CI, and turn on automatic updates. Fix first what is already exploited in a service on the internet. Wait about a week before a new version, except for a security fix.
+- Compare the version of the language, the framework, and the database with their official support dates. When the support ended, or ends soon, propose the next supported version before any other change.
+- Validate every input where it enters: type, size, and allowed values. Send values to the database only as parameters, never inside the text of a query. Escape output by default. Give each request a limit of size and time.
+- Take the person from the session, and never from the address or the body. Put the person or the team in each query that reads, lists, changes, or deletes their data. Answer 404 for a row of somebody else, and test each route with two people.
+- Use the login of the framework or a maintained library, and do not write your own. Keep the session in an `HttpOnly`, `Secure`, `SameSite` cookie, refuse changes that come from another site, and limit wrong passwords by account and by address.
+- In CI, fix each action to a full commit, give each job the least permissions, and never run code from a fork with the secrets of the repository.
+- When the project has a user interface, meet WCAG 2.2 AA: use native elements, and check the keyboard, the focus, the contrast, zoom, and a screen reader. An automatic check finds only a part.
+- Before you change how something behaves, run the tests that exist. Add one that fails without your change. In code without tests, first write one that shows what it does today.
+- Before you add a part, name who uses it today. If nobody does, leave it out. Before you join two similar pieces of code, check that they change for the same reason: if not, keep both. Choose what the next person can read without an explanation.
+- Change only what the task needs, with the names, the structure, and the formatter that the project already has. Do not clean up code that works and that the task does not touch. Offer it as a separate step.
+- Give each call to another service a time limit, and say what happens when it fails. Keep personal data and secrets out of the log. Test that a backup can be restored, and that a release can go back.
+- Use the official documentation of the version that the project has. The blueprint did not test this technology, so say what you did not verify, and do not present a version or a library as our recommendation.
+
+## Never
+
+- Do not place secrets in the repository, a container image, a log, a generated report, or an environment variable that the client can read.
+- Do not install a third-party agent skill before you scan it and read its instructions and scripts; `stack/security.md` has the command. Install a fixed commit or tag.

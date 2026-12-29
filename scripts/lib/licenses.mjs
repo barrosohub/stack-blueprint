@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 
 const SKILL = "skills/apply-stack-blueprint";
-const GUIDES = ["frontend", "rust", "go", "python"];
+const GUIDES = ["frontend", "rust", "go", "python", "any-stack"];
 
 /** The complete texts. After a change on purpose, read the file again, and write its new hash here. */
 const TEXTS = {

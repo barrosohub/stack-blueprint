@@ -94,6 +94,8 @@ The lockfile proves nothing when there are two, such as one in the project and o
 merge conflict. The checker does not read `bun.lockb`, a `package-lock.json` of npm 6, or a `pnpm-lock.yaml` of pnpm 8
 without a workspace. Then only the range counts.
 
+For a project that uses none of the four stacks, do not run the checker: use [the practices for any stack](../agents/any-stack.md).
+
 ## Rust Projects
 
 The checker reads `Cargo.toml`, `Cargo.lock`, and `rust-toolchain.toml`, and does not need
@@ -162,8 +164,24 @@ and it never expires:
 }
 ```
 
-Reports count decisions separately, so they stay visible. `core.no-banned-packages`
-does not accept decisions, only expiring waivers. A requirement cannot have both.
+Reports count decisions separately, so they stay visible. A requirement cannot have a decision and a waiver.
+
+**To keep a banned technology in an existing project,** name each package. A banned package that you do not name still fails,
+also when somebody adds it later:
+
+```json
+{
+  "id": "core.no-banned-packages",
+  "packages": ["redux", "react-redux", "@reduxjs/toolkit"],
+  "reason": "Redux works here, and a change would bring no benefit to the customers.",
+  "owner": "web-team",
+  "decided": "2026-12-29"
+}
+```
+
+A package marked `unsafe` in [`stack.yaml`](../stack.yaml) has a known defect or no maintainer, so it accepts only a waiver with
+a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. An
+[agent](project-stage.md) never writes this decision alone. Versions of the checker before 4.11 refuse `packages`.
 
 A technology that the blueprint [only watches](../docs/adr/0030-watched-technologies.md) gives a warning, such as
 `core.watching-surrealdb`. A decision with that ID keeps it. The checker reads npm, Cargo, Go, and
