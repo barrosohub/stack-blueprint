@@ -1,7 +1,7 @@
 ---
 title: "Package Versions"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -68,15 +68,15 @@ platform, or complex state matrix. See
 
 ## UI
 
-| Package        | Current | Install                                           |
-| -------------- | ------- | ------------------------------------------------- |
-| Base UI        | 1.9.0   | `@base-ui/react` or shadcn `--base base`          |
-| Radix Dialog   | 1.3.4   | `@radix-ui/react-dialog` or shadcn `--base radix` |
-| React Aria     | 1.23.0  | `react-aria-components` or shadcn `--base aria`   |
-| shadcn/ui CLI  | 4.24.1  | `pnpm dlx shadcn@4.24.1 init --base base`         |
-| Floating UI    | 0.27.20 | `@floating-ui/react`                              |
-| Embla Carousel | 8.6.0   | `embla-carousel-react`                            |
-| cmdk           | 1.1.1   | `cmdk`                                            |
+| Package        | Current | Install                                                 |
+| -------------- | ------- | ------------------------------------------------------- |
+| Base UI        | 1.9.0   | `@base-ui/react` or shadcn `--base base`                |
+| Radix Dialog   | 1.3.4   | `@radix-ui/react-dialog` or shadcn `--base radix`       |
+| React Aria     | 1.23.0  | `react-aria-components` or shadcn `--base aria`         |
+| shadcn/ui CLI  | 4.24.1  | `pnpm dlx shadcn@4.24.1 init --base base --preset nova` |
+| Floating UI    | 0.27.20 | `@floating-ui/react`                                    |
+| Embla Carousel | 8.6.0   | `embla-carousel-react`                                  |
+| cmdk           | 1.1.1   | `cmdk`                                                  |
 
 ## Styling
 

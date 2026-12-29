@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **[The guide for a new project](guides/new-project-setup.md) failed in its first and in its last step.** The first command asked three
+  questions, and the default answers made the next command fail. Later, the page left out `zod`, the first test, `<main>`, the local file of
+  the environment, the document about browsers, and two lines of `.gitignore`. Now a new project passes every command of step 13, and
+  `pnpm test:templates` runs the commands of the page, and no longer adds what is missing.
+- **shadcn/ui in a new project.** The command asked for a style, and for an agent it ended without an error and without a change. It also wrote
+  to a folder named `@`, and its components failed our linter. The guide has the whole command and the folders, `tsconfig.json` has the alias, and
+  the templates of [Oxlint](templates/oxlint.config.md) and [ESLint](templates/eslint.config.md) accept the style of `button`, `input`, and
+  `dialog` in that one folder.
 - **`pnpm eval` accepted an agent that did what a scenario forbids,** such as to turn off the verification of TLS, because its score was
   90, which is the minimum. One forbidden capability now fails its scenario, and one failed scenario fails the run.
 - **The list of decisions for an established project** left out `frontend.vitest-config`. A project with another bundler and another test

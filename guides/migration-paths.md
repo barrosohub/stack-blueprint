@@ -386,7 +386,7 @@ Land runtime/config prerequisites first, then tools, then optional capability ch
 
 ## From webpack / Rspack / Parcel → Vite
 
-1. Scaffold a reference app with `pnpm create vite@9.4.0 ref --template react-ts`
+1. Scaffold a reference app with `pnpm create vite@9.4.0 ref --template react-ts --no-interactive`
    and compare `vite.config.ts` and `index.html`.
 2. Remove the old bundler, its CLI, dev server, and loaders/plugins.
 3. Move the HTML entry to the root `index.html` with a module script tag.

@@ -18,7 +18,7 @@ desktop renderer (Electron and Tauri), PWA, and Cloudflare frontend. Vitest is
 the mandatory unit and integration runner on the same Vite pipeline.
 
 - Scaffold new projects with the official CLI:
-  `pnpm create vite@9.4.0 <project> --template react-ts`.
+  `pnpm create vite@9.4.0 <project> --template react-ts --no-interactive`.
 - Integrate frameworks and services through Vite plugins: `@vitejs/plugin-react`
   (Oxc Fast Refresh), `@tailwindcss/vite`, `@cloudflare/vite-plugin`,
   `vite-plugin-pwa`, and `@storybook/react-vite`.

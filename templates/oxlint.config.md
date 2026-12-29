@@ -1,7 +1,7 @@
 ---
 title: "Template: Oxlint Configuration"
 version: "4.5.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -27,6 +27,16 @@ export default defineConfig({
   ],
   // Rules of your project go here, and win over the shared ones.
   rules: {},
+  overrides: [
+    {
+      // The CLI of shadcn/ui writes these files in its own style. Remove this part without shadcn/ui.
+      files: ["src/shared/components/ui/**"],
+      rules: {
+        "react/only-export-components": "off",
+        "typescript/explicit-module-boundary-types": "off",
+      },
+    },
+  ],
 });
 ```
 

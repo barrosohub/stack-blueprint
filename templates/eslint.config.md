@@ -1,7 +1,7 @@
 ---
 title: "Template: ESLint Flat Config"
 version: "4.5.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -27,6 +27,8 @@ export default defineConfig(
     ignores: [
       "dist/",
       "node_modules/",
+      "playwright-report/",
+      "test-results/",
       "*.config.*",
       "src/shared/api/generated/",
     ],
@@ -55,6 +57,15 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // The CLI of shadcn/ui writes these files in its own style. Remove this part without shadcn/ui.
+    files: ["src/shared/components/ui/**"],
+    rules: {
+      "@typescript-eslint/consistent-type-imports": "off",
+      "@typescript-eslint/explicit-module-boundary-types": "off",
+      "react-refresh/only-export-components": "off",
+    },
+  },
 );
 ```
 
@@ -67,7 +78,7 @@ export default defineConfig(
 - `@typescript-eslint/no-explicit-any: "error"` enforces the no-`any` rule
 - `@typescript-eslint/explicit-module-boundary-types` enforces explicit types on exported/public boundaries while allowing clear local inference (aligning with `--max-warnings=0`)
 - `no-misused-promises` allows async JSX handlers such as `onSubmit={handleSubmit(onSubmit)}`; the handler itself must catch and surface its errors
-- `ignores` excludes build output, root config files, and [generated schemas](react-rust.md)
+- `ignores` excludes build output, the reports of the browser tests, root config files, and [generated schemas](react-rust.md)
 
 ## Stack Blueprint Rules
 

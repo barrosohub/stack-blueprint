@@ -1,7 +1,7 @@
 ---
 title: "Template: TypeScript 7 project references"
 version: "3.0.0"
-updated: "2026-12-24"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -19,8 +19,16 @@ into application code.
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" },
   ],
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+    },
+  },
 }
 ```
+
+TypeScript does not use these `paths`, because this file has no code. The CLI of shadcn/ui does: without them, it writes
+the components to a folder named `@`.
 
 ## `tsconfig.app.json`
 

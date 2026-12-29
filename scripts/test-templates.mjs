@@ -1,17 +1,60 @@
-// Builds a throwaway project from the documented templates and runs the
-// documented scripts, so a template that does not work fails CI.
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+// Follows the page for a new project in an empty folder, adds the other frontend templates, and runs the
+// documented scripts, so a page or a template that does not work fails CI.
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { availableParallelism, tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
   block,
   documentedPackages,
+  root,
+  template,
+  writeDataPages,
   writeFile,
-  writeFrontend,
 } from "./template-project.mjs";
+import { followSteps, runCommands } from "./lib/setup-page.mjs";
 
-const project = mkdtempSync(resolve(tmpdir(), "blueprint-templates-"));
+// A person has no variable `CI`, and then Playwright uses a server that is already there, so it would test another project.
+await new Promise((done, fail) => {
+  const server = createServer();
+  server.on("error", () =>
+    fail(
+      new Error(
+        "Port 4173 is in use. Stop what uses it, such as the server of a run that was interrupted.",
+      ),
+    ),
+  );
+  server.listen(4173, "127.0.0.1", () => server.close(done));
+});
+
+/** Stops what a command left in the folder of this test, such as a server after a time limit. */
+function stopLeftovers() {
+  if (process.platform !== "linux") return;
+  for (const id of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
+    try {
+      if (readlinkSync(`/proc/${id}/cwd`).startsWith(`${folder}/`))
+        process.kill(Number(id), "SIGKILL");
+    } catch {
+      // It ended, or it belongs to another person.
+    }
+  }
+}
+
+const folder = realpathSync(
+  mkdtempSync(resolve(tmpdir(), "blueprint-templates-")),
+);
+// The name that step 1 gives to it.
+const project = resolve(folder, "my-project");
 const write = (path, content) => writeFile(project, path, content);
 
 function run(command, args) {
@@ -53,84 +96,77 @@ async function expectResult(name, args, passes, pattern) {
   return ok;
 }
 
+const gates = [
+  ["typecheck", ["typecheck"], true],
+  ["lint", ["lint"], true],
+  ["test:unit", ["test:unit"], true],
+  ["build", ["build"], true],
+];
+
+/** The commands that install the packages of these templates. */
+function installOf(...names) {
+  const commands = names.flatMap((name) =>
+    template(name).match(/^pnpm add .+$/gm),
+  );
+  return commands.join("\n");
+}
+
 try {
-  writeFrontend(project);
-
-  write(
-    "src/shared/api/request.test.ts",
-    `import { z } from "zod";
-
-import { request } from "@/shared/api/request";
-
-const url = new URL("https://api.example.test/items");
-const schema = z.object({ id: z.number() });
-
-function stubFetch(respond: () => Response): void {
-  vi.stubGlobal("fetch", (_url: URL, init: RequestInit) =>
-    init.signal?.aborted
-      ? Promise.reject(init.signal.reason as Error)
-      : Promise.resolve(respond()),
-  );
-}
-
-function stubPendingFetch(): void {
-  vi.stubGlobal(
-    "fetch",
-    (_url: URL, { signal }: RequestInit) =>
-      new Promise((_resolve, reject) => {
-        signal?.addEventListener("abort", () => {
-          reject(signal.reason as Error);
-        });
-      }),
-  );
-}
-
-describe("request", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  // 1. A person who follows the page, and adds nothing. Not here: steps 9 and 11, the mocks of an API, and the steps
+  // after 13. Step 10 comes later, because a project can skip it.
+  const start = [1, 2, 3, 4, 5, 6, 7, 8, 12];
+  followSteps(start, folder, { skip: ["Network Contract Mocks"] });
+  const verify = [];
+  followSteps([13], project, {
+    run: (code) => verify.push(...code.split("\n")),
   });
-
-  it("returns validated data", async () => {
-    stubFetch(() => Response.json({ id: 1 }));
-    await expect(request(url, schema)).resolves.toEqual({ id: 1 });
-  });
-
-  it("reports HTTP and contract failures", async () => {
-    stubFetch(() => new Response(null, { status: 503 }));
-    await expect(request(url, schema)).rejects.toMatchObject({
-      kind: "http",
-      status: 503,
-    });
-    stubFetch(() => Response.json({ id: "1" }));
-    await expect(request(url, schema)).rejects.toMatchObject({ kind: "decode" });
-  });
-
-  it("separates timeouts from cancellation", async () => {
-    stubPendingFetch();
-    await expect(
-      request(url, schema, { timeoutMs: 5 }),
-    ).rejects.toMatchObject({ kind: "timeout" });
-
-    const controller = new AbortController();
-    const pending = request(url, schema, { signal: controller.signal });
-    controller.abort();
-    await expect(pending).rejects.toMatchObject({ kind: "cancelled" });
-  });
-});
-`,
-  );
-
-  const install = await run("pnpm", ["install", "--no-frozen-lockfile"]);
-  if (install.code !== 0) {
-    throw new Error(`Template project install failed:\n${install.output}`);
+  const commit = (message) =>
+    runCommands(
+      `git add --all\ngit -c user.name=test -c user.email=test@example.com commit -m "${message}"`,
+      project,
+    );
+  commit("chore: start");
+  // The hook of step 3 must also refuse a bad file.
+  write("src/bad.ts", "export const bad = (value: any): unknown => value;\n");
+  let refused = "nothing";
+  try {
+    commit("chore: a bad file");
+  } catch ({ message }) {
+    refused = message;
+  }
+  if (!refused.includes("no-explicit-any"))
+    throw new Error(`The hook did not refuse a bad file: ${refused}`);
+  runCommands("git reset -q --hard", project);
+  const results = [];
+  for (const line of verify) {
+    try {
+      runCommands(line, project);
+      results.push(true);
+    } catch ({ message }) {
+      console.error(`Template check failed: ${line}\n${message}`);
+      results.push(false);
+    }
+  }
+  const left = runCommands("git status --porcelain", project);
+  if (left.trim() !== "") {
+    throw new Error(`The checks left files that Git does not ignore:\n${left}`);
   }
 
-  const results = await runAll([
-    ["typecheck", ["typecheck"], true],
-    ["lint", ["lint"], true],
-    ["test:unit", ["test:unit"], true],
-    ["build", ["build"], true],
-  ]);
+  // 2. The same person adds shadcn/ui, and the other pages about the interface.
+  followSteps([10], project);
+  if (existsSync(resolve(project, "@"))) {
+    throw new Error("shadcn/ui wrote its files to a folder named @");
+  }
+  writeDataPages(project);
+  write(
+    "src/features/contact/ContactForm.tsx",
+    block("zod-form-example", "import { useForm }"),
+  );
+  runCommands(installOf("zod-form-example", "loading-skeleton"), project);
+  cpSync(resolve(root, "tests/fixtures/frontend"), project, {
+    recursive: true,
+  });
+  results.push(...(await runAll(gates)));
 
   // The gates must also reject bad code, not just accept good code.
   write("src/broken.ts", 'export const broken: number = "text";\n');
@@ -142,9 +178,12 @@ describe("request", () => {
     "stack-blueprint/no-raw-client-env":
       "export const url: unknown = import.meta.env.VITE_API_BASE_URL;",
   };
+  // The exception for the files of shadcn/ui is only about their style.
+  const generated = "src/shared/components/ui/rejected.ts";
   const writeRejected = () => {
     for (const [index, code] of Object.values(rejected).entries())
       write(`src/rejected/a/b/${index}.ts`, `${code}\n`);
+    write(generated, `${rejected["stack-blueprint/no-banned-packages"]}\n`);
   };
   writeRejected();
   // Oxlint writes "plugin(rule)", and ESLint writes "plugin/rule". Every rule must
@@ -158,11 +197,18 @@ describe("request", () => {
     ...(await runAll([
       ["typecheck rejects", ["typecheck"], false, /TS2322/],
       ["lint rejects", ["exec", "oxlint", "src/rejected"], false, everyRule],
+      [
+        "lint rejects it from shadcn/ui",
+        ["exec", "oxlint", generated],
+        false,
+        /no-banned-packages/,
+      ],
     ])),
   );
 
   // The same project on ESLint, the approved alternative.
   rmSync(resolve(project, "src/rejected"), { recursive: true });
+  rmSync(resolve(project, generated));
   rmSync(resolve(project, "src/broken.ts"));
   write("eslint.config.js", block("eslint.config", "import js"));
   const manifest = JSON.parse(readFileSync(resolve(project, "package.json")));
@@ -182,6 +228,14 @@ describe("request", () => {
   results.push(await expectResult("eslint", eslint, true));
   writeRejected();
   results.push(await expectResult("eslint rejects", eslint, false, everyRule));
+  results.push(
+    await expectResult(
+      "eslint rejects it from shadcn/ui",
+      ["exec", "eslint", generated],
+      false,
+      /no-banned-packages/,
+    ),
+  );
 
   if (results.includes(false)) process.exitCode = 1;
   else
@@ -189,5 +243,6 @@ describe("request", () => {
       `Template tests OK: ${results.length} checks on a generated project.`,
     );
 } finally {
-  rmSync(project, { recursive: true, force: true });
+  stopLeftovers();
+  rmSync(folder, { recursive: true, force: true });
 }
