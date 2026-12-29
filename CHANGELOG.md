@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **When you can use the name and the logo,** in [plain words](TRADEMARKS.md). The license does not change: a modified version
+  that you publish needs another name.
+- **The README says that nothing here is a guarantee,** and that a good score does not prove that a project is secure.
+
 ## [4.10.0] — 2026-12-29
 
 ### Added
