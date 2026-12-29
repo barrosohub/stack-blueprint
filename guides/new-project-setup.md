@@ -343,8 +343,8 @@ pnpm exec playwright install
 printf "test-results/\nplaywright-report/\n" >> .gitignore
 ```
 
-On Linux, a browser can need more libraries: use `pnpm exec playwright install --with-deps`, which asks for the
-password of the administrator.
+On Debian or Ubuntu, a browser can need more libraries: use `pnpm exec playwright install --with-deps`, which asks for
+your password.
 
 Copy [templates/playwright.config.md](../templates/playwright.config.md), define
 the browser/runtime matrix, and add the critical journeys before launch.

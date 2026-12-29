@@ -1,7 +1,7 @@
 // Follows guides/new-project-setup.md like a person who knows nothing else: it runs the commands of a step,
 // writes the files that the step shows, and copies the files of the templates that it links. What the page forgets
 // stays missing, and the checks of the project fail. It does not read the sentences, so an instruction that is only
-// in a sentence has no test.
+// in a sentence has no test. Neither has the folder for the hooks of shadcn/ui, which its first components do not use.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { posix, resolve } from "node:path";
@@ -50,7 +50,7 @@ export function runCommands(code, directory) {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 180_000,
-    maxBuffer: Infinity,
+    maxBuffer: 50_000_000,
     env: {
       ...process.env,
       SHELL: "/bin/bash",
@@ -65,7 +65,7 @@ export function runCommands(code, directory) {
   });
   if (status !== 0) {
     throw new Error(
-      `Exit ${error?.code ?? status}:\n${code}\n${stdout}${stderr}`,
+      `Exit ${error?.code ?? status}:\n${code}\n${`${stdout}${stderr}`.slice(-20_000)}`,
     );
   }
   return stdout;

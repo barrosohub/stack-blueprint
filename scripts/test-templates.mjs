@@ -1,7 +1,17 @@
 // Follows the page for a new project in an empty folder, adds the other frontend templates, and runs the
 // documented scripts, so a page or a template that does not work fails CI.
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { availableParallelism, tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
@@ -14,7 +24,35 @@ import {
 } from "./template-project.mjs";
 import { followSteps, runCommands } from "./lib/setup-page.mjs";
 
-const folder = mkdtempSync(resolve(tmpdir(), "blueprint-templates-"));
+// A person has no variable `CI`, and then Playwright uses a server that is already there, so it would test another project.
+await new Promise((done, fail) => {
+  const server = createServer();
+  server.on("error", () =>
+    fail(
+      new Error(
+        "Port 4173 is in use. Stop what uses it, such as the server of a run that was interrupted.",
+      ),
+    ),
+  );
+  server.listen(4173, "127.0.0.1", () => server.close(done));
+});
+
+/** Stops what a command left in the folder of this test, such as a server after a time limit. */
+function stopLeftovers() {
+  if (process.platform !== "linux") return;
+  for (const id of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
+    try {
+      if (readlinkSync(`/proc/${id}/cwd`).startsWith(`${folder}/`))
+        process.kill(Number(id), "SIGKILL");
+    } catch {
+      // It ended, or it belongs to another person.
+    }
+  }
+}
+
+const folder = realpathSync(
+  mkdtempSync(resolve(tmpdir(), "blueprint-templates-")),
+);
 // The name that step 1 gives to it.
 const project = resolve(folder, "my-project");
 const write = (path, content) => writeFile(project, path, content);
@@ -205,5 +243,6 @@ try {
       `Template tests OK: ${results.length} checks on a generated project.`,
     );
 } finally {
+  stopLeftovers();
   rmSync(folder, { recursive: true, force: true });
 }
