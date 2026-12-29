@@ -1,7 +1,7 @@
 ---
 title: "Template: Rust with SQLite"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -104,6 +104,8 @@ copy from time to time, to know that it works.
 - **Expect a busy file under load.** A write waits up to 5 seconds for the others. Then the API answers 503 with the
   code `busy`. That transaction saved nothing, so the client can send the request again.
 - **Keep text as text.** SQLite has no date type. `strict` tables reject a value of the wrong type.
+- **When the API has a login,** put the person in the `where` of each query, as in
+  [the Postgres page](rust-postgres.md#data-of-each-person).
 
 ## Code
 

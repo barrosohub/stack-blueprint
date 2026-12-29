@@ -1,7 +1,7 @@
 ---
 title: "Template: Rust with Postgres"
 version: "4.8.2"
-updated: "2026-12-28"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -26,7 +26,7 @@ this page against a real Postgres.
 
 4. Set `DATABASE_URL` in the environment. Run `cargo sqlx migrate run` and then
    `cargo sqlx prepare`, and commit the `.sqlx` directory.
-5. Run `just openapi`, because the API has two new routes.
+5. Run `just openapi`, because the API has new routes.
 
 sqlx checks every `query!` against a real schema at compile time. It reads the schema from
 `DATABASE_URL`, or from `.sqlx` when there is no database, as in the image build. Run
@@ -289,6 +289,7 @@ A client that gets no answer sends the request again. With the same `Idempotency
 first request saved, and there is no second note. The jobs in
 [Cloudflare Queues](cloudflare-queues.md) send this header. When the API has users, make the key unique for each
 one, `unique (user_id, idempotency_key)`: otherwise a person could read the note of another one with a guessed key.
+Start from [Data of each person](#data-of-each-person).
 
 ## Changes
 
@@ -527,6 +528,360 @@ async fn unknown_note_is_not_found(pool: PgPool) {
     let (status, body) = send(&api::app(pool), request).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["code"], "not_found");
+}
+```
+
+## Data of each person
+
+Use this part when the API has a [login](../stack/rust.md#login), and skip it when it has none. Each query has the
+person of the session, and not only the ID, so a person reads, changes, and deletes only their own rows.
+An ID of another person gets the same answer as one that does not exist, so the answer does not say that it exists. The
+[security page](../stack/security.md#access-to-each-object) has the rules, also for keys, files, and caches.
+
+**Connect your login.** The template has none, so until then these routes answer 401 to everybody. Write a middleware that reads
+the session, and adds `Person` to the extensions of the request when the session is valid. It lets the other requests pass,
+because each route with `Person` refuses them. So `/health` stays open, and the tests below stay the same.
+
+When the project has a table of users, add `references users (id) on delete cascade` to `person_id`. When another migration
+already has the number 0008, use the next free one.
+
+**A route that does not ask for the person stays open to everybody,** such as the notes above. Ask for the person in each route
+that is not public, and add it to the last test.
+
+### `migrations/0008_reminders.sql`
+
+```sql
+create table reminders (
+    id bigint generated always as identity primary key,
+    person_id bigint not null,
+    text text not null check (char_length(text) between 1 and 500)
+);
+
+create index reminders_person on reminders (person_id, id);
+```
+
+### Change `src/lib.rs`
+
+```diff
+ pub mod error;
++pub mod login;
+@@
+ pub mod notes;
++pub mod reminders;
+@@
+-    let api = notes::router().merge(clock::router().with_state(()));
++    let api = notes::router()
++        .merge(reminders::router())
++        .merge(clock::router().with_state(()));
+```
+
+### Change `src/error.rs`
+
+```diff
+ pub enum ApiError {
++    #[error("log in first")]
++    LoggedOut,
+@@
+         let (status, code) = match &self {
++            Self::LoggedOut => (StatusCode::UNAUTHORIZED, "logged_out"),
+```
+
+### `src/login.rs`
+
+```rust
+//! Who sent the request.
+
+use axum::{extract::FromRequestParts, http::request::Parts};
+
+use crate::error::ApiError;
+
+/// The person of the session. Your login adds it to the extensions of the request, and no route
+/// reads it from the address or from the body.
+#[derive(Clone, Copy)]
+pub struct Person(pub i64);
+
+impl<S: Sync> FromRequestParts<S> for Person {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, ApiError> {
+        parts.extensions.get().copied().ok_or(ApiError::LoggedOut)
+    }
+}
+```
+
+### `src/reminders.rs`
+
+```rust
+//! Example feature with data of one person. Every query has `person_id`.
+
+use anyhow::Context;
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
+use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    error::{ApiError, ErrorBody},
+    login::Person,
+};
+
+pub fn router() -> OpenApiRouter<PgPool> {
+    OpenApiRouter::new()
+        .routes(routes!(create_reminder, list_reminders))
+        .routes(routes!(read_reminder, change_reminder, delete_reminder))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct NewReminder {
+    pub text: String,
+}
+
+impl NewReminder {
+    // Postgres cannot store the character NUL in a text.
+    fn text(&self) -> Result<&str, ApiError> {
+        let text = self.text.trim();
+        if text.is_empty() || text.chars().count() > 500 || text.contains('\0') {
+            return Err(ApiError::Invalid(
+                "text must have 1 to 500 characters, without NUL",
+            ));
+        }
+        Ok(text)
+    }
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct Reminder {
+    pub id: i64,
+    pub text: String,
+}
+
+/// Create a reminder.
+#[utoipa::path(
+    post,
+    path = "/reminders",
+    request_body = NewReminder,
+    responses(
+        (status = 201, body = Reminder),
+        (status = 401, body = ErrorBody),
+        (status = 422, body = ErrorBody),
+    ),
+)]
+async fn create_reminder(
+    State(pool): State<PgPool>,
+    Person(person): Person,
+    Json(input): Json<NewReminder>,
+) -> Result<(StatusCode, Json<Reminder>), ApiError> {
+    let reminder = sqlx::query_as!(
+        Reminder,
+        "insert into reminders (person_id, text) values ($1, $2) returning id, text",
+        person,
+        input.text()?,
+    )
+    .fetch_one(&pool)
+    .await
+    .context("insert reminder")?;
+    Ok((StatusCode::CREATED, Json(reminder)))
+}
+
+/// List the last 100 reminders.
+#[utoipa::path(
+    get,
+    path = "/reminders",
+    responses((status = 200, body = Vec<Reminder>), (status = 401, body = ErrorBody)),
+)]
+async fn list_reminders(
+    State(pool): State<PgPool>,
+    Person(person): Person,
+) -> Result<Json<Vec<Reminder>>, ApiError> {
+    let reminders = sqlx::query_as!(
+        Reminder,
+        "select id, text from reminders where person_id = $1 order by id desc limit 100",
+        person,
+    )
+    .fetch_all(&pool)
+    .await
+    .context("list reminders")?;
+    Ok(Json(reminders))
+}
+
+/// Read a reminder.
+#[utoipa::path(
+    get,
+    path = "/reminders/{id}",
+    params(("id" = i64, Path)),
+    responses(
+        (status = 200, body = Reminder),
+        (status = 401, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    ),
+)]
+async fn read_reminder(
+    State(pool): State<PgPool>,
+    Person(person): Person,
+    Path(id): Path<i64>,
+) -> Result<Json<Reminder>, ApiError> {
+    let reminder = sqlx::query_as!(
+        Reminder,
+        "select id, text from reminders where id = $1 and person_id = $2",
+        id,
+        person,
+    )
+    .fetch_optional(&pool)
+    .await
+    .context("select reminder")?;
+    reminder.map(Json).ok_or(ApiError::NotFound("reminder"))
+}
+
+/// Change a reminder.
+#[utoipa::path(
+    put,
+    path = "/reminders/{id}",
+    params(("id" = i64, Path)),
+    request_body = NewReminder,
+    responses(
+        (status = 200, body = Reminder),
+        (status = 401, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 422, body = ErrorBody),
+    ),
+)]
+async fn change_reminder(
+    State(pool): State<PgPool>,
+    Person(person): Person,
+    Path(id): Path<i64>,
+    Json(input): Json<NewReminder>,
+) -> Result<Json<Reminder>, ApiError> {
+    let reminder = sqlx::query_as!(
+        Reminder,
+        "update reminders set text = $3 where id = $1 and person_id = $2 returning id, text",
+        id,
+        person,
+        input.text()?,
+    )
+    .fetch_optional(&pool)
+    .await
+    .context("update reminder")?;
+    reminder.map(Json).ok_or(ApiError::NotFound("reminder"))
+}
+
+/// Delete a reminder.
+#[utoipa::path(
+    delete,
+    path = "/reminders/{id}",
+    params(("id" = i64, Path)),
+    responses(
+        (status = 204),
+        (status = 401, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    ),
+)]
+async fn delete_reminder(
+    State(pool): State<PgPool>,
+    Person(person): Person,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+    let deleted = sqlx::query!(
+        "delete from reminders where id = $1 and person_id = $2",
+        id,
+        person,
+    )
+    .execute(&pool)
+    .await
+    .context("delete reminder")?;
+    if deleted.rows_affected() == 0 {
+        return Err(ApiError::NotFound("reminder"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+```
+
+### `tests/reminders.rs`
+
+```rust
+use api::login::Person;
+use axum::{
+    Extension, Router,
+    body::Body,
+    http::{Method, Request, StatusCode, header::CONTENT_TYPE},
+};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+
+const LIST: &str = "/api/reminders";
+
+async fn send(app: &Router, method: Method, path: &str, text: &str) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(json!({ "text": text }).to_string()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    // The answer to a delete has no body.
+    (status, serde_json::from_slice(&body).unwrap_or_default())
+}
+
+#[sqlx::test]
+async fn a_person_cannot_reach_the_data_of_another(pool: PgPool) {
+    let app = api::app(pool);
+    let owner = app.clone().layer(Extension(Person(1)));
+    let other = app.layer(Extension(Person(2)));
+    let (status, reminder) = send(&owner, Method::POST, LIST, "mine").await;
+    assert_eq!(status, StatusCode::CREATED);
+    let path = format!("{LIST}/{}", reminder["id"]);
+
+    for method in [Method::GET, Method::PUT, Method::DELETE] {
+        let answer = send(&other, method.clone(), &path, "changed").await;
+        assert_eq!(answer.0, StatusCode::NOT_FOUND, "{method}");
+        let unknown = send(&other, method, "/api/reminders/999", "changed").await;
+        assert_eq!(answer, unknown);
+    }
+    let list = send(&other, Method::GET, LIST, "").await;
+    assert_eq!(list, (StatusCode::OK, json!([])));
+    let list = send(&owner, Method::GET, LIST, "").await;
+    assert_eq!(list, (StatusCode::OK, json!([reminder])));
+}
+
+#[sqlx::test]
+async fn a_person_changes_and_deletes_their_own_data(pool: PgPool) {
+    let app = api::app(pool).layer(Extension(Person(1)));
+    let (_, reminder) = send(&app, Method::POST, LIST, "first").await;
+    let path = format!("{LIST}/{}", reminder["id"]);
+    let (status, changed) = send(&app, Method::PUT, &path, " second ").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(changed["text"], "second");
+    let read = send(&app, Method::GET, &path, "").await;
+    assert_eq!(read, (StatusCode::OK, changed));
+    let (status, _) = send(&app, Method::PUT, &path, " ").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _) = send(&app, Method::DELETE, &path, "").await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = send(&app, Method::GET, &path, "").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
+async fn nobody_gets_in_without_a_login(pool: PgPool) {
+    let app = api::app(pool);
+    for (method, path) in [
+        (Method::POST, LIST),
+        (Method::GET, LIST),
+        (Method::GET, "/api/reminders/1"),
+        (Method::PUT, "/api/reminders/1"),
+        (Method::DELETE, "/api/reminders/1"),
+    ] {
+        let (status, _) = send(&app, method, path, "text").await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
 }
 ```
 

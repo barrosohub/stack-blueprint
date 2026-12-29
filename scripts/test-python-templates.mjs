@@ -1,12 +1,13 @@
 // Builds the Python project documented in templates/, runs the checker on it with --run,
 // starts its image, and reads its contract from the web half of the React template.
 // Docker and DATABASE_URL are optional on a workstation and required in CI.
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { testAgentChat } from "./agent-chat.mjs";
 import { available, backendProject } from "./backend-project.mjs";
 import {
   applyDocumentedChanges,
+  documentedPaths,
   template,
   writeDocumentedFiles,
   writeFile,
@@ -108,9 +109,21 @@ try {
     check();
     await writeMigration("0002");
 
-    // The agent brings its own 0002, so the project goes back to the one before the example.
+    // The next two parts bring their own 0002, so the project goes back to the one before each.
     rmSync(resolve(project.api, VERSIONS, "0002_add_a_column.py"));
     writeDocumentedFiles("python-postgres", project.api);
+    const before = documentedPaths("python-postgres", "####").map((path) => {
+      const file = resolve(project.api, path);
+      return [file, existsSync(file) ? readFileSync(file, "utf8") : null];
+    });
+    writeDocumentedFiles("python-postgres", project.api, { heading: "####" });
+    applyDocumentedChanges("python-postgres", project.api, "####");
+    check();
+    for (const [file, content] of before) {
+      if (content === null) rmSync(file, { force: true });
+      else writeFile(project.api, file, content);
+    }
+
     const migrations = resolve(project.api, "src/api/db");
     for (const page of ["rust-agent-records", "rust-agent"]) {
       const skip = ["src/", "tests/", "examples/"];

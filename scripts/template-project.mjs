@@ -55,11 +55,16 @@ export function documentedPackages(names) {
   return packages;
 }
 
-// For a template where every "### `path`" heading is followed by the whole file.
-export function writeDocumentedFiles(name, directory, { skip = [] } = {}) {
+// For a template where every "### `path`" heading is followed by the whole file. A page can have
+// more files for another case, under a deeper heading.
+export function writeDocumentedFiles(
+  name,
+  directory,
+  { skip = [], heading = "###" } = {},
+) {
   let count = 0;
   for (const part of template(name)
-    .split(/^### `/m)
+    .split(new RegExp(`^${heading} \``, "m"))
     .slice(1)) {
     const path = part.slice(0, part.indexOf("`"));
     if (skip.some((prefix) => path.startsWith(prefix))) continue;
@@ -102,6 +107,12 @@ export function applyDocumentedChanges(name, directory, heading = "###") {
     }
     writeFile(directory, path, content);
   }
+}
+
+// The files that a page writes or changes under one kind of heading.
+export function documentedPaths(name, heading = "###") {
+  const headings = new RegExp(`^${heading} (?:Change )?\`([^\`]+)\``, "gm");
+  return [...template(name).matchAll(headings)].map(([, path]) => path);
 }
 
 // The frontend templates, with a small page that uses them. `manifest` replaces

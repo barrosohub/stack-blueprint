@@ -256,6 +256,7 @@ function testPostgres() {
   addPage("rust-postgres");
   migrate("migrations/0001_notes.sql");
   migrate("migrations/0003_note_links.sql");
+  migrate("migrations/0008_reminders.sql");
   updateContract();
   check();
 }

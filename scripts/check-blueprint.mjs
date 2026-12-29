@@ -302,6 +302,27 @@ for (const dir of frontmatterDirs) {
   }
 }
 
+// A test skips the deeper headings of a page unless it names them, so code there could have no test.
+const templateTests = readdirSync(resolve(root, "scripts"))
+  .filter((name) => name.startsWith("test-") && name.endsWith(".mjs"))
+  .map((name) => read(`scripts/${name}`).replace(/^\s*\/\/.*$/gm, ""))
+  .join("\n");
+for (const file of readdirSync(resolve(root, "templates"))) {
+  if (/^#{5,} (?:Change )?`/m.test(read(`templates/${file}`))) {
+    failures.push(`templates/${file}: no test reads code under "#####"`);
+  }
+  for (const [heading, use] of [
+    [/^#### `/m, "writeDocumentedFiles"],
+    [/^#### Change `/m, "applyDocumentedChanges"],
+  ]) {
+    const name = file.replace(/\.md$/, "");
+    const test = new RegExp(`${use}\\(\\s*"${name}",[^;]*"####"`);
+    if (heading.test(read(`templates/${file}`)) && !test.test(templateTests)) {
+      failures.push(`templates/${file}: no test uses the "####" headings`);
+    }
+  }
+}
+
 const staleScanFiles = [
   ...agentFiles,
   ...[
