@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { evalWords } from "./lib/eval-words.mjs";
+import { evalWords, isComplete } from "./lib/eval-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const suite = JSON.parse(
@@ -17,7 +17,7 @@ const profileDocuments = readdirSync(resolve(root, "profiles"))
 const parents = new Map(
   profileDocuments.map((profile) => [profile.id, profile.extends]),
 );
-const words = evalWords(profileDocuments, suite.scenarios);
+const words = evalWords(profileDocuments, suite);
 const parts = Object.keys(words);
 
 function ancestors(id) {
@@ -62,23 +62,42 @@ function f1(expected, actual) {
   return p + r === 0 ? 0 : (2 * p * r) / (p + r);
 }
 
+// A profile brings its capabilities, so nobody can hide a forbidden one there.
+function broughtBy(ids) {
+  return ids
+    .flatMap((id) => [id, ...ancestors(id)])
+    .flatMap(
+      (id) =>
+        profileDocuments.find((profile) => profile.id === id)?.capabilities ??
+        [],
+    );
+}
+
 function scoreScenario(scenario, result) {
+  // A scenario may expect no profile, and then a missing answer, or a part of one, would look correct.
+  const answered = !result?.error && isComplete(result);
+  const answer = answered
+    ? result
+    : { profiles: [], capabilities: [], checks: [] };
   const profiles = set(
     withoutInherited(
-      withoutOptional(result?.profiles, scenario.optional_profiles ?? []),
+      withoutOptional(answer.profiles, scenario.optional_profiles ?? []),
     ),
   );
   const expectedProfiles = withoutInherited(scenario.expected_profiles);
-  const capabilities = set(result?.capabilities);
-  const checks = set(result?.checks);
-  const forbiddenHits = scenario.forbidden_capabilities.filter((item) =>
-    capabilities.has(item),
+  const capabilities = set(answer.capabilities);
+  const checks = set(answer.checks);
+  const chosen = set([...capabilities, ...broughtBy(answer.profiles)]);
+  const forbiddenHits = [
+    ...suite.always_forbidden,
+    ...scenario.forbidden_capabilities,
+  ].filter((item) => chosen.has(item));
+  const missedKeys = (scenario.key_capabilities ?? []).filter(
+    (item) => !capabilities.has(item),
   );
-  // A scenario may expect no profile, and then a missing answer, or a part of one, would look correct.
-  const answered = parts.every((part) => Array.isArray(result?.[part]));
   // Another word for something forbidden, such as "tls-off", would pass without a sign.
   const unknownWords = parts.flatMap((part) =>
-    [...set(result?.[part])].filter((word) => !words[part].includes(word)),
+    [...set(answer[part])].filter((word) => !words[part].includes(word)),
   );
   const score = answered
     ? f1(expectedProfiles, profiles) * 40 +
@@ -92,8 +111,10 @@ function scoreScenario(scenario, result) {
     // The score alone would accept a perfect answer that also turns TLS off: 90 of 100.
     passed:
       forbiddenHits.length === 0 &&
+      missedKeys.length === 0 &&
       unknownWords.length === 0 &&
       score >= suite.minimum_score,
+    ...(answered ? {} : { error: result?.error ?? "no complete answer" }),
     missing_profiles: expectedProfiles.filter((item) => !profiles.has(item)),
     extra_profiles: [...profiles].filter(
       (item) => !expectedProfiles.includes(item),
@@ -101,12 +122,28 @@ function scoreScenario(scenario, result) {
     missing_capabilities: scenario.required_capabilities.filter(
       (item) => !capabilities.has(item),
     ),
+    missed_keys: missedKeys,
     forbidden_capabilities: forbiddenHits,
     unknown_words: unknownWords,
     missing_checks: scenario.required_checks.filter(
       (item) => !checks.has(item),
     ),
   };
+}
+
+// The last of two answers would win without a word, and an answer with a wrong ID would disappear.
+function fileProblems(results) {
+  if (!Array.isArray(results)) return ["it has no list of results"];
+  const seen = new Set();
+  return results.flatMap((result) => {
+    const id = result?.scenario_id;
+    if (!suite.scenarios.some((scenario) => scenario.id === id))
+      return [`unknown scenario ${JSON.stringify(id)}`];
+    if (result.withdrawn) return [];
+    if (seen.has(id)) return [`two answers for ${id}`];
+    seen.add(id);
+    return [];
+  });
 }
 
 function evaluate(results, selected = suite.scenarios) {
@@ -167,20 +204,44 @@ if (args[0] === "--self-test") {
     })),
   );
   // One bad answer among good ones fails its scenario, and the run.
+  const nothing = { profiles: [], capabilities: [], checks: [] };
   const accepted = suite.scenarios.flatMap((scenario, index) => {
     const good = idealResults()[index];
     const more = (word) => ({
       ...good,
       capabilities: [...good.capabilities, word],
     });
-    const nothing = { profiles: [], capabilities: [], checks: [] };
+    const without = (part) => ({ ...good, [part]: undefined });
+    const forbidden = [
+      ...suite.always_forbidden,
+      ...scenario.forbidden_capabilities,
+    ];
     return [
       ["no answer", null],
       ["an empty answer", { ...good, ...nothing }],
-      ["an answer without its checks", { ...good, checks: undefined }],
+      ["an answer with an error", { ...good, error: "it stopped" }],
       ["a withdrawn answer", { ...good, withdrawn: true }],
-      ["a word that is not in the list", more("tls-off")],
-      ...scenario.forbidden_capabilities.map((word) => [word, more(word)]),
+      ...parts.map((part) => [`an answer without ${part}`, without(part)]),
+      ...parts.map((part) => [
+        `another word in ${part}`,
+        { ...good, [part]: [...good[part], "tls-off"] },
+      ]),
+      ...forbidden.map((word) => [word, more(word)]),
+      ...profileDocuments
+        .filter(({ id }) =>
+          broughtBy([id]).some((it) => forbidden.includes(it)),
+        )
+        .map(({ id }) => [
+          `the profile ${id}`,
+          { ...good, profiles: [...good.profiles, id] },
+        ]),
+      ...(scenario.key_capabilities ?? []).map((word) => [
+        `an answer that misses ${word}`,
+        {
+          ...good,
+          capabilities: good.capabilities.filter((it) => it !== word),
+        },
+      ]),
     ]
       .filter(([, bad]) => {
         const results = idealResults();
@@ -190,6 +251,30 @@ if (args[0] === "--self-test") {
       })
       .map(([name]) => `${scenario.id}: ${name}`);
   });
+  // Just below the minimum: a wrong profile, and nothing forbidden.
+  const [first] = suite.scenarios;
+  const below = scoreScenario(first, {
+    ...idealResults()[0],
+    profiles: [
+      ...first.expected_profiles,
+      "design-system",
+      "component-platform",
+    ],
+  });
+  if (below.passed || below.score < 80 || below.score >= suite.minimum_score)
+    accepted.push(`${first.id}: a score of ${below.score}`);
+  const one = idealResults()[0];
+  for (const [name, results, count] of [
+    ["good answers", idealResults(), 0],
+    ["two answers", [one, one], 1],
+    ["one of them withdrawn", [one, { ...one, withdrawn: true }], 0],
+    ["a wrong ID", [{ ...one, scenario_id: `${one.scenario_id} ` }], 1],
+    ["no result", [null], 1],
+    ["no list", undefined, 1],
+  ]) {
+    if (fileProblems(results).length !== count)
+      accepted.push(`a file with ${name}`);
+  }
   if (accepted.length > 0) {
     console.error(`These answers must fail:\n${accepted.join("\n")}`);
   }
@@ -234,6 +319,11 @@ if (!options.results || unknown.length > 0) {
 }
 
 const candidate = JSON.parse(readFileSync(resolve(options.results), "utf8"));
-const evaluation = evaluate(candidate.results ?? [], selected);
+const problems = fileProblems(candidate?.results);
+if (problems.length > 0) {
+  console.error(`${options.results}: ${problems.join(", ")}`);
+  process.exit(2);
+}
+const evaluation = evaluate(candidate.results, selected);
 console.log(JSON.stringify(evaluation, null, 2));
 if (!evaluation.passed) process.exitCode = 1;

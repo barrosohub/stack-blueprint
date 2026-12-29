@@ -72,6 +72,24 @@ for (const scenario of scenarios.scenarios) {
       );
     }
   }
+  const forbidden = [
+    ...scenarios.always_forbidden,
+    ...scenario.forbidden_capabilities,
+  ];
+  for (const word of scenario.required_capabilities) {
+    if (forbidden.includes(word)) {
+      failures.push(
+        `evals/scenarios.json: ${scenario.id} requires and forbids ${word}`,
+      );
+    }
+  }
+  for (const word of scenario.key_capabilities ?? []) {
+    if (!scenario.required_capabilities.includes(word)) {
+      failures.push(
+        `evals/scenarios.json: ${scenario.id} does not require its key ${word}`,
+      );
+    }
+  }
   for (const id of optional) {
     if (scenario.expected_profiles.includes(id)) {
       failures.push(

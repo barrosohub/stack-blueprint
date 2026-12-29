@@ -15,11 +15,12 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { evalWords } from "./lib/eval-words.mjs";
+import { evalWords, isComplete } from "./lib/eval-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
-const { scenarios } = json("evals/scenarios.json");
+const suite = json("evals/scenarios.json");
+const { scenarios } = suite;
 const profiles = readdirSync(resolve(root, "profiles"))
   .filter((name) => name.endsWith(".json"))
   .map((name) => json(`profiles/${name}`));
@@ -134,7 +135,7 @@ if (!agent || !options.out) {
   process.exit(2);
 }
 
-const words = evalWords(profiles, scenarios);
+const words = evalWords(profiles, suite);
 const capabilities = words.capabilities.join(", ");
 const checks = words.checks.join(", ");
 
@@ -156,6 +157,7 @@ Reply with one JSON object and nothing else:
 - checks: the verification gates this project needs, from this list: ${checks}.
 
 Selecting something the project does not need is as wrong as missing something it needs.
+Use only the words of these lists, and the profiles of the skill. Any other word fails the answer.
 `;
 
 // An agent can read files outside its working directory. On Linux with bubblewrap, the
@@ -270,7 +272,10 @@ async function runScenario(scenario) {
     }
     const events = parseEvents(output);
     const leaked = leaks.some((trace) => output.includes(trace));
-    const answer = leaked ? null : parseAnswer(agent.answer(events) ?? "");
+    const parsed = leaked ? null : parseAnswer(agent.answer(events) ?? "");
+    // An empty list is an answer, and a list that is missing is not.
+    const complete = isComplete(parsed);
+    const answer = complete ? parsed : null;
     return {
       model: agent.model?.(events),
       result: {
@@ -288,7 +293,9 @@ async function runScenario(scenario) {
           : {
               error: leaked
                 ? "rejected: the agent opened the blueprint repository"
-                : `no JSON answer (exit ${code})`,
+                : parsed
+                  ? "incomplete answer"
+                  : `no JSON answer (exit ${code})`,
             }),
       },
     };

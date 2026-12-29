@@ -7,7 +7,7 @@ the right verification gates.
 ## Results
 
 The minimum score of each scenario is 90, and one forbidden capability fails it. One failed scenario fails the run.
-Each score comes from one answer per scenario.
+Each score comes from one answer per scenario. The tables below are older than this rule, and used the average of the run.
 
 Nineteen scenarios have no answer from an agent yet: `established-api-with-old-dependencies`, `established-app-with-redux`, `existing-rails-app`, `new-api-without-language`, `existing-vue-app`,
 `model-training-service`, `existing-flask-api`, `kubernetes-operator`, `existing-go-api`, `fade-in-a-card`, `globe-in-the-hero`,
@@ -95,8 +95,10 @@ rejected.
 - One run per scenario does not show how much an agent varies.
 - The models differ in size, so the table does not rank the agents.
 - The scenarios test planning, not the code that an agent writes.
-- Capabilities and checks count only what is missing or forbidden. An agent that lists
-  too many is not penalized, so "exact profiles" is the stricter measure.
+- An agent that lists too many capabilities or checks from the lists is not penalized, so "exact
+  profiles" is the stricter measure.
+- An answer can miss a required capability and still have 90. Each scenario with a clear point names
+  it in `key_capabilities`, and an answer without it fails.
 
 ## Run the Scenarios in an Agent
 
@@ -141,7 +143,13 @@ Profile selection uses precision and recall, after removing profiles that anothe
 selected profile already includes. A scenario's `optional_profiles` never change the
 score. Required capabilities and checks use recall.
 
-A scenario passes with the minimum score of `scenarios.json` and no forbidden capability. An answer that turns TLS
-off fails, even when the rest is perfect and its score is 90. A word that is not in the list of the question fails too, because it
-could be another name for something forbidden. Without an answer, or with a part missing, the score is 0. The run passes when every scenario passes, so read
-`passed`, and not only the average score. `pnpm eval:self-test` verifies the scorer.
+A scenario passes with the minimum score of `scenarios.json`, and with none of these:
+
+- **A forbidden capability,** also when a selected profile brings it. `always_forbidden` has the ones that no scenario
+  allows, such as to turn off the verification of TLS. Such an answer can have a score of 90, and it fails.
+- **A key capability that is missing.** It is the point of the scenario.
+- **A word that is not in the lists of the question,** or an unknown profile. It could be another name for something forbidden.
+
+An answer with an error, or without one of its three lists, has a score of 0. A file with two answers for one scenario, or
+with an unknown scenario, is refused. The run passes when every scenario passes, so read `passed`, and not only the average.
+`pnpm eval:self-test` verifies the scorer.
