@@ -1,7 +1,7 @@
 ---
 title: "Backend and Tools in Go"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -88,14 +88,14 @@ CI builds the web app against the contract of the Go API.
 
 We have no tested template for these in Go. Say so before you write one from memory.
 
-| Need            | What to do today                                                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Login           | Keep the session in an `HttpOnly` cookie, and never write a login protocol yourself. Ask which provider the project uses              |
-| Background jobs | On Cloudflare, use [Queues](messaging.md) with a small Worker that calls the API. For jobs in Postgres, ask: River is still below 1.0 |
-| SQLite          | Use [Postgres](../templates/go-postgres.md) in a new project. Keep the SQLite that an existing project has                            |
-| Vector search   | The SQL and the rules of [Vector Search](vector-search.md) apply; the client is not tested                                            |
-| MCP server      | For a new, separate server, use [Rust](../templates/rust-mcp.md). Inside a Go project, use the official Go SDK, which is above 1.0    |
-| Licenses        | No check. In Rust, cargo-deny does it. Look at the license before you add a module                                                    |
+| Need            | What to do today                                                                                                                                                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login           | Keep the session in an `HttpOnly` cookie, and never write a login protocol yourself. In a React app, call [`startAgain`](state-and-data.md#when-the-person-changes) when the person changes. Ask which provider the project uses |
+| Background jobs | On Cloudflare, use [Queues](messaging.md) with a small Worker that calls the API. For jobs in Postgres, ask: River is still below 1.0                                                                                            |
+| SQLite          | Use [Postgres](../templates/go-postgres.md) in a new project. Keep the SQLite that an existing project has                                                                                                                       |
+| Vector search   | The SQL and the rules of [Vector Search](vector-search.md) apply; the client is not tested                                                                                                                                       |
+| MCP server      | For a new, separate server, use [Rust](../templates/rust-mcp.md). Inside a Go project, use the official Go SDK, which is above 1.0                                                                                               |
+| Licenses        | No check. In Rust, cargo-deny does it. Look at the license before you add a module                                                                                                                                               |
 
 ## Hosting
 

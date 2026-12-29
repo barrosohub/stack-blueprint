@@ -1,7 +1,7 @@
 ---
 title: "APIs, Data, and Models in Python"
 version: "4.8.0"
-updated: "2026-12-28"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -171,15 +171,15 @@ CI builds the web app against the contract of the Python API.
 
 We have no tested template for these in Python. Say so before you write one from memory.
 
-| Need            | What to do today                                                                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Login           | Keep the session in an `HttpOnly` cookie, and never write a login protocol yourself. Ask which provider the project uses. Django has its own login                          |
-| Background jobs | On Cloudflare, use [Queues](messaging.md) with a small Worker that calls the API. For jobs in Postgres, ask first: no [candidate](../backlog/under-evaluation.md) is tested |
-| SQLite          | Use [Postgres](../templates/python-postgres.md) in a new project. Keep the SQLite that an existing project has                                                              |
-| Vector search   | The SQL and the rules of [Vector Search](vector-search.md) apply; the client is not tested                                                                                  |
-| MCP server      | For a new, separate server, use [Rust](../templates/rust-mcp.md). Inside a Python project, use the official Python SDK, which is above 1.0                                  |
-| Licenses        | No check. Look at the license before you add a package. LGPL is accepted for a package that you do not change, with a note                                                  |
-| Models          | No choice of library, of graphics card, or of where to train                                                                                                                |
+| Need            | What to do today                                                                                                                                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login           | Keep the session in an `HttpOnly` cookie, and never write a login protocol yourself. In a React app, call [`startAgain`](state-and-data.md#when-the-person-changes) when the person changes. Ask which provider the project uses. Django has its own login |
+| Background jobs | On Cloudflare, use [Queues](messaging.md) with a small Worker that calls the API. For jobs in Postgres, ask first: no [candidate](../backlog/under-evaluation.md) is tested                                                                                |
+| SQLite          | Use [Postgres](../templates/python-postgres.md) in a new project. Keep the SQLite that an existing project has                                                                                                                                             |
+| Vector search   | The SQL and the rules of [Vector Search](vector-search.md) apply; the client is not tested                                                                                                                                                                 |
+| MCP server      | For a new, separate server, use [Rust](../templates/rust-mcp.md). Inside a Python project, use the official Python SDK, which is above 1.0                                                                                                                 |
+| Licenses        | No check. Look at the license before you add a package. LGPL is accepted for a package that you do not change, with a note                                                                                                                                 |
+| Models          | No choice of library, of graphics card, or of where to train                                                                                                                                                                                               |
 
 ## Hosting
 

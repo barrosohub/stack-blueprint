@@ -1,7 +1,7 @@
 ---
 title: "Backend and Tools in Rust"
 version: "4.8.0"
-updated: "2026-12-28"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -83,6 +83,8 @@ proved, never for input or I/O.
   verify the `Origin` header when another site shares your domain.
 - Change the session identifier at login. axum-login does this; keep it when you write your
   own flow.
+- In a React app, load the page again after the login and the logout, with
+  [`startAgain`](state-and-data.md#when-the-person-changes). Without it, the next person sees the data of the last one.
 - openidconnect fails the template's `deny.toml` for two reasons, and there is no release
   without them yet. Add both exceptions only when you use the crate:
 

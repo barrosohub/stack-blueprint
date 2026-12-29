@@ -1,7 +1,7 @@
 ---
 title: "Authentication in TypeScript (optional)"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -54,6 +54,22 @@ Earlier releases have a critical flaw
 - Keep auth business logic in hooks and auth-specific utilities, never inline in components
 - Keep the client instance in a dedicated shared/auth lib, then consume it from feature hooks/components
 - Keep auth provider configuration, plugins, and secrets outside presentation components
+- The client answers with `{ data, error }`, and does not throw when the server refuses. Without a check of `error`, a refused login looks
+  like one that worked. It throws when there is no connection
+- After a sign-in and after a sign-out, load the page again in every tab, with
+  [`startAgain`](state-and-data.md#when-the-person-changes). A login with a redirect needs a page that calls it
+
+```typescript
+// The property `onAuthenticate` of the login form in the forms page
+const { error } = await authClient.signIn.email(data);
+if (error) {
+  throw new ApiError("http", "Sign-in failed", error.status, {
+    // A 5xx can have internal text.
+    reason: error.status < 500 ? error.message : undefined,
+  });
+}
+startAgain();
+```
 
 ### References
 
