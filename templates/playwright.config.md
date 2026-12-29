@@ -1,7 +1,7 @@
 ---
 title: "Template: Playwright Configuration"
-version: "4.4.1"
-updated: "2026-12-26"
+version: "4.5.0"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -75,8 +75,37 @@ Do not add broad exclusions to make the test pass. A temporary exception needs
 an owner, WCAG criterion, reason, scope, and expiry. Automated checks do not
 replace keyboard, zoom/reflow, focus, and screen-reader verification.
 
+## Phone Smoke Example
+
+```typescript
+// e2e/phone.spec.ts
+import { expect, test } from "@playwright/test";
+
+// The narrowest screen of WCAG 1.4.10. It is also a computer with a zoom of 400%.
+test.use({ viewport: { width: 320, height: 640 } });
+
+test("home fits a phone", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("main")).toBeVisible();
+
+  const hidden = await page.evaluate(() => {
+    const { clientWidth, scrollWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+  expect(hidden).toBe(0);
+});
+```
+
+Do not write `overflow-x: hidden` on the page to make this test pass. The content is still cut, and nobody can reach it.
+
 ## Test Rules
 
+- Repeat both examples for each important screen. Behind a login, first wait for something that only this person sees,
+  such as their name. Without it, the test passes on the login page.
+- With a dark theme, repeat the accessibility example in it, and check that the background changed. Without it, the test
+  reads the light theme twice.
+- An open screen does not prove that its form works. Fill the form in, send it, and check what the server got and what
+  the person sees, also after a refusal.
 - Prefer `getByRole`, `getByLabel`, and visible names over CSS selectors.
 - Keep test data deterministic and independent between tests.
 - Use web-first assertions; do not add arbitrary sleeps.

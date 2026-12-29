@@ -19,9 +19,11 @@ import {
   blockOf,
   documentedPackages,
   root,
+  stack,
   template,
   writeDataPages,
   writeFile,
+  writeLocales,
 } from "./template-project.mjs";
 import { followSteps, runCommands } from "./lib/setup-page.mjs";
 
@@ -112,6 +114,11 @@ function installOf(...names) {
   return commands.join("\n");
 }
 
+const [PWA_INSTALL] = readFileSync(
+  resolve(root, "targets/pwa.md"),
+  "utf8",
+).match(/pnpm add -D vite-plugin-pwa@[^`]+/);
+
 try {
   // 1. A person who follows the page, and adds nothing. Not here: steps 9 and 11, the mocks of an API, and the steps
   // after 13. Step 10 comes later, because a project can skip it.
@@ -167,7 +174,11 @@ try {
     "src/features/auth/components/LoginForm.tsx",
     blockOf("stack/forms.md", "import { useForm }"),
   );
-  runCommands(installOf("zod-form-example", "loading-skeleton"), project);
+  writeLocales(project);
+  runCommands(
+    `${installOf("zod-form-example", "loading-skeleton")}\npnpm add ${stack.i18n.formatjs.install}`,
+    project,
+  );
   cpSync(resolve(root, "tests/fixtures/frontend"), project, {
     recursive: true,
   });
@@ -175,6 +186,16 @@ try {
   // After the build, which it needs.
   const e2e = ["test:e2e", "--project=chromium"];
   results.push(await expectResult("test:e2e", e2e, true));
+
+  // 3. The same project becomes an app that a person can install.
+  const offline = "e2e/pwa.spec.ts";
+  for (const path of ["vite.config.ts", offline])
+    write(path, blockOf("targets/pwa.md", `// ${path}`));
+  runCommands(PWA_INSTALL, project);
+  results.push(
+    ...(await runAll(gates.filter(([name]) => name !== "test:unit"))),
+  );
+  results.push(await expectResult("offline", [...e2e, offline], true));
 
   // The gates must also reject bad code, not just accept good code.
   write("src/broken.ts", 'export const broken: number = "text";\n');

@@ -1,7 +1,7 @@
 ---
 title: "Template: Frontend Project Structure"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -60,7 +60,8 @@ my-project/
 │
 ├── e2e/
 │   ├── primary-journey.spec.ts
-│   └── accessibility.spec.ts
+│   ├── accessibility.spec.ts
+│   └── phone.spec.ts
 │
 ├── .github/
 │   ├── dependabot.yml
