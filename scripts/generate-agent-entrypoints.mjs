@@ -182,6 +182,15 @@ const watched = Object.values(stack.watching.tools)
   .map(({ name }) => name)
   .join(", ");
 
+// What an existing project can do with a banned technology that it already has.
+function exceptions(bans) {
+  const unsafe = bans.filter((ban) => ban.unsafe);
+  const keep =
+    'The owner of an existing project can keep one with a decision that names its packages as in the registry: `packages: ["next"]` for next.js. ';
+  const reasons = unsafe.map(({ name, reason }) => `${name} (${reason})`);
+  return `${unsafe.length < bans.length ? keep : ""}These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave them: ${reasons.join("; ")}.`;
+}
+
 function guide(stackId) {
   const { title, technologies, bans, details, run } = guides[stackId];
   return `# ${title}
@@ -196,6 +205,10 @@ ${bullets(contract.foundations)}
 
 ## Required
 
+A new project follows all of them. In an existing one, small or established, they apply too, and you add what is missing in small steps.
+Only for structure, hosting, or a tool that does the same job, keep what works, and offer the owner a recorded decision. A scan for
+vulnerabilities and a supported version are security, and not a choice of tool.
+
 ${bullets(rulesFor(stackId, "required"))}
 
 ## Defaults
@@ -208,7 +221,7 @@ ${bullets(rulesFor(stackId, "default"))}
 ## Never
 
 ${bullets(contract.prohibited)}
-- Do not add a banned technology: ${bans.map(({ name }) => name).join(", ")}.
+- Do not add a banned technology: ${bans.map(({ name }) => name).join(", ")}. ${exceptions(bans)}
 - Only watched today: ${watched}. The reasons, and what to use instead: ${repository}/blob/main/stack.yaml
 
 ## Technologies
@@ -251,6 +264,49 @@ npx --yes --allow-git=root github:barrosohub/stack-blueprint#v${stack.blueprint_
 \`\`\`
 
 ${run}
+`;
+}
+
+// For a project that the blueprint does not cover. It names no version, profile, or score.
+function anyStackGuide() {
+  const only = (items, ids) =>
+    ids.map((id) => items.find((one) => one.id === id));
+  return `# Stack Blueprint: Any Stack
+
+> Practices from the Stack Blueprint \`${stack.blueprint_version}\` (${stack.updated}) for a project in a language or
+> framework that it does not cover. The project's own instructions and the user's requests come first.
+
+## Say this first
+
+- "The Stack Blueprint does not cover this technology yet." It covers React with TypeScript, Rust, Go, and Python. For
+  anything else, such as C#, Ruby on Rails, PHP, Angular, or Vue, only this page applies.
+- Select no profile, do not run the checker, and give no score. Do not say that the project follows or passes the blueprint.
+- Do not propose another language or framework. When a part of the repository is in a covered one, use its guide for that part.
+- Start with the two or three practices that lower the most risk in this project, and show where each one is missing after
+  you read the code. In an empty repository, say which ones to start with. Do not apply the whole list.
+
+## Before you change anything
+
+${bullets(
+  only(contract.foundations, [
+    "foundation.inspect",
+    "foundation.stage",
+    "foundation.preflight",
+    "foundation.security-review",
+    "foundation.priorities",
+    "foundation.cost",
+  ]),
+)}
+
+## Practices
+
+${bullets(rulesFor("any", "required"))}
+
+## Never
+
+${bullets(
+  only(contract.prohibited, ["prohibited.secrets", "prohibited.unread-skill"]),
+)}
 `;
 }
 
@@ -330,7 +386,10 @@ function titlesByStack(directory) {
     .join("\n\n");
 }
 
-const generated = Object.keys(guides).map((id) => [id, guide(id)]);
+const generated = [
+  ...Object.keys(guides).map((id) => [id, guide(id)]),
+  ["any-stack", anyStackGuide()],
+];
 
 const outputs = new Map([
   // The copy exists because an installed skill has only the files in its own folder.
@@ -371,6 +430,7 @@ page for the layer you are changing.
 - [Rust guide](agents/rust.md): the same for Rust APIs, tools, and libraries
 - [Go guide](agents/go.md): the same for Go, the second choice for a backend
 - [Python guide](agents/python.md): the same for Python, for work that depends on its libraries
+- [Any stack](agents/any-stack.md): practices for a project in a technology that the blueprint does not cover
 - [stack.yaml](stack.yaml): versions and install commands, the source of truth
 - [Apply the blueprint](skills/apply-stack-blueprint/SKILL.md): agent skill
 - [Changing this repository](AGENTS.md): for maintainers only

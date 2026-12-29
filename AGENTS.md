@@ -2,7 +2,8 @@
 
 > For agents that change **this repository**. To apply the blueprint in another
 > project, read [agents/frontend.md](agents/frontend.md), [agents/rust.md](agents/rust.md),
-> [agents/go.md](agents/go.md), or [agents/python.md](agents/python.md) instead.
+> [agents/go.md](agents/go.md), or [agents/python.md](agents/python.md) instead. For another technology, read
+> [agents/any-stack.md](agents/any-stack.md).
 
 This repository holds decisions, rules, and checks. It has no application code. The
 rules in `agents/` describe consuming projects, not this one.

@@ -108,7 +108,7 @@ The score shows that files, versions, and scripts exist, not that they work or t
 
 You install only what your project needs. Optional items stay out until something asks for them.
 
-Starting from nothing? Use **React** for the interface and **[Rust first](rationale/why-rust-first.md)** for the backend. [Python](stack/python.md#when-to-use-it) is for work that depends on its libraries, such as machine learning. If your project already has a stack, keep it.
+Starting from nothing? Use **React** for the interface and **[Rust first](rationale/why-rust-first.md)** for the backend. [Python](stack/python.md#when-to-use-it) is for work that depends on its libraries, such as machine learning. If your project already has a stack, [keep it](guides/project-stage.md). In a technology that we do not cover yet, such as C# or Ruby on Rails, an agent can still use [the practices for any stack](agents/any-stack.md), without a profile or a score.
 
 ### Frontend: React and TypeScript
 

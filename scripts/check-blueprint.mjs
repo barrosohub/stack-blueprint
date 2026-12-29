@@ -61,11 +61,12 @@ const agentFiles = [
   "agents/rust.md",
   "agents/go.md",
   "agents/python.md",
+  "agents/any-stack.md",
   "llms.txt",
   "llms-full.txt",
 ];
 
-for (const guide of ["frontend", "rust", "go", "python"]) {
+for (const guide of ["frontend", "rust", "go", "python", "any-stack"]) {
   requireText(
     "AGENTS.md",
     `(agents/${guide}.md)`,

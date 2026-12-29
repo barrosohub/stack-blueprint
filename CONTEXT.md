@@ -37,10 +37,13 @@ synchronized.
 - Security review (ADR-036): Cloudflare's `security-audit` skill is referenced at a pinned
   commit, never copied. A missing **threat model** (`THREAT-MODEL.md`) is a warning in
   `production-service`.
+- Project stage (ADR-063): **new**, **small**, or **established**. An agent says it before it recommends anything. An established project
+  can keep a banned technology with a decision that names the package, but not one marked `unsafe` in `stack.yaml`. A technology that we do
+  not cover has only `agents/any-stack.md`, without a profile or a score.
 - Rules have a level: **required**, or **default**, which an existing project may replace with a recorded decision.
 - Vite-First Build Policy (ADR-030): Vite ≥8 (Rolldown + Oxc) + Vitest is the
   mandatory, top-priority build foundation; webpack, Rspack/Rsbuild, Parcel,
-  Create React App, and Next.js are banned without a time-boxed waiver, and SSR
+  Create React App, and Next.js are banned in a new project, and SSR
   must stay Vite-based. The Native-Speed Tooling Policy prefers GA Rust/native
   tooling and keeps pre-1.0 tools under evaluation.
 - TanStack Router remains the default; React Router 8 is the alternative.
