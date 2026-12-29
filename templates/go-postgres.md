@@ -639,6 +639,9 @@ the session, and calls `person.With` when the session is valid. It lets the othe
 When the project has a table of users, add `references users (id) on delete cascade` to `person_id`. When the project has other
 migrations, use a number higher than all of them: goose does not start when a lower one appears later.
 
+**A route that does not ask for the person stays open to everybody,** such as the notes above. Ask for the person in each route
+that is not public, and add it to the last test.
+
 ### `internal/db/migrations/0002_reminders.sql`
 
 ```sql

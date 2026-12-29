@@ -545,6 +545,9 @@ because each route with `Person` refuses them. So `/health` stays open, and the 
 When the project has a table of users, add `references users (id) on delete cascade` to `person_id`. When another migration
 already has the number 0008, use the next free one.
 
+**A route that does not ask for the person stays open to everybody,** such as the notes above. Ask for the person in each route
+that is not public, and add it to the last test.
+
 ### `migrations/0008_reminders.sql`
 
 ```sql

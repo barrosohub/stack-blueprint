@@ -748,6 +748,9 @@ session from its cookie, and return the person when it is valid. The tests below
 - When you add the [agent](python-agent.md) later, change the numbers in `0002_agent.py`, and keep `reminders` in the line
   `from api import …` of `src/api/app.py`.
 
+**A route that does not ask for the person stays open to everybody,** such as the notes above. Ask for the person in each route
+that is not public, and add it to the last test.
+
 #### `src/api/db/migrations/versions/0002_reminders.py`
 
 ```python

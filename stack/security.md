@@ -227,8 +227,7 @@ the OWASP list for APIs. In every route with data of a person:
 
 1. **Put the person in the `where` of the query,** together with the ID, to read, list, change, and delete. A check after the
    query is easy to forget in the next route.
-2. **Take the person from the session,** and never from the address, the body, or a header that holds
-   an ID.
+2. **Take the person from the session,** and never from the address, the body, or a header such as `X-User-Id`.
 3. **Answer 404 and not 403,** with the same text as for an ID that does not exist. A 403 says that it exists.
 4. **Test each route with two people.** The second one gets 404, and the data of the first one stays the same. Test also
    that the first one can change and delete it: a route that always answers 404 passes the other test.

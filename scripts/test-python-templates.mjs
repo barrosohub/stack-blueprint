@@ -120,7 +120,7 @@ try {
     applyDocumentedChanges("python-postgres", project.api, "####");
     check();
     for (const [file, content] of before) {
-      if (content === null) rmSync(file);
+      if (content === null) rmSync(file, { force: true });
       else writeFile(project.api, file, content);
     }
 
