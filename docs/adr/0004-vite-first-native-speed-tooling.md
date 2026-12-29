@@ -1,7 +1,7 @@
 ---
 title: "ADR-030: Vite-First Build Policy and Native-Speed Tooling (v3.3.0)"
-version: "3.3.0"
-updated: "2026-12-11"
+version: "4.11.0"
+updated: "2026-12-29"
 tier: 3
 ---
 

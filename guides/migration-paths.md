@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.10.0"
+version: "4.11.0"
 updated: "2026-12-29"
 tier: 2
 ---
@@ -11,6 +11,19 @@ tier: 2
 
 **First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
 already decided to move.
+
+## Blueprint 4.10 → 4.11
+
+Configurations stay valid, and no project starts to fail. These steps are recommended:
+
+1. **A banned library that works:** if you renew a waiver only to keep it, replace the waiver with a
+   [decision that names the package](agent-consumption.md#decisions). A package with a known defect or without a maintainer still
+   needs a date. Use version 4.11 of the checker, because an older one refuses `packages`.
+2. **The skill:** install it again. It now says the [stage of the project](project-stage.md) first, and helps in a technology
+   that we do not cover.
+3. **An API with a login:** test each route that has an ID with two people, as in
+   [Access to Each Object](../stack/security.md#access-to-each-object).
+4. **A program that reads the JSON report:** a finding can have a new field, `kept`, with the packages that a decision keeps.
 
 ## Blueprint 4.9 → 4.10
 
@@ -245,7 +258,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.10.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

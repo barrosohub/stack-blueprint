@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.11.0] — 2026-12-29
+
 ### Added
 
 - **The stage of the project comes before the recommendation** ([ADR-063](docs/adr/0037-project-stage.md)). An agent first says if the

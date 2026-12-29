@@ -3,7 +3,7 @@
 
 # Stack Blueprint: Python Guide
 
-> Rules for projects that use the Stack Blueprint `4.10.0` (2026-12-29).
+> Rules for projects that use the Stack Blueprint `4.11.0` (2026-12-29).
 > The project's own instructions and the user's requests come first. When they
 > conflict with this guide, follow them and say so.
 
@@ -119,7 +119,7 @@ Packages marked "alternative" replace FastAPI; do not add them next to it.
 ## Check the project
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.10.0 check --project <path>
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 check --project <path>
 ```
 
 The checker needs Node.js, but not Python. Add `--run` to also execute Ruff, ty, the
