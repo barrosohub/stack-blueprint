@@ -1,7 +1,7 @@
 ---
 title: "API & Network Boundaries"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 1
 scope: "mandatory when a web interface or a TypeScript server consumes network APIs"
 ---
@@ -73,11 +73,11 @@ Do not log credentials, authorization headers, raw bodies, or user-provided text
 ## Retry Policy
 
 - Retry only idempotent operations by default.
-- Use bounded exponential backoff with jitter and honor `Retry-After`.
+- Use bounded exponential backoff with jitter and honor `Retry-After`. In the browser, that means not to ask again by itself. An API on another origin must send `Access-Control-Expose-Headers: Retry-After`, or the browser hides it.
 - Do not retry authentication/authorization failures, validation failures, or most 4xx responses.
 - Mutations require an explicit idempotency contract before automatic retry.
 - Bound retries by attempt count and total elapsed time.
-- Keep retry ownership in one layer, normally TanStack Query.
+- Keep retry ownership in one layer, normally TanStack Query, with [these options](state-and-data.md#default-options).
 
 ## Contract Mocking with MSW
 

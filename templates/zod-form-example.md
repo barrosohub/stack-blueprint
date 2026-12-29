@@ -1,7 +1,7 @@
 ---
 title: "Template: React Hook Form + Zod Example"
 version: "3.0.0"
-updated: "2026-12-24"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -19,6 +19,8 @@ pnpm add react-hook-form@^7.93.0 zod@^4.6.7 @hookform/resolvers@^7.0.13
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+
+import { reasonFor } from "@/shared/api/request";
 import { cn } from "@/shared/utils/cn";
 
 // 1. Define schema with Zod 4
@@ -67,10 +69,7 @@ export function ContactForm({
       reset();
     } catch (error: unknown) {
       setError("root", {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Form submission failed. Please try again.",
+        message: reasonFor(error, "Could not send the message. Try again."),
       });
     }
   };

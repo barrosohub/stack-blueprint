@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **After a sign-out, the next person in the same browser saw the data of the last one,** because no page said how to empty the cache.
+  [`startAgain`](stack/state-and-data.md#when-the-person-changes) takes the data off the screen and loads the page again, in every tab.
+- **A refused login showed nothing** in the example of [the forms page](stack/forms.md#integration-pattern). It now says what happened and
+  returns to the password. It no longer asks for 8 characters, which is a rule of the sign-up.
+- **[The API client](templates/api-client.md) lost the reason that the server wrote,** and failed with an answer without a body (204).
+  `reasonFor` gives the text for the person. The contact form showed the internal text of the error, and now uses it too. The answers no
+  longer enter the cache of the browser, which does not know who asked.
+- **TanStack Query asked four times for a 404.** The page has [the options](stack/state-and-data.md#default-options) that repeat only what can
+  work a moment later.
+
 ## [4.12.0] — 2026-12-29
 
 ### Added

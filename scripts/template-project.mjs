@@ -247,7 +247,7 @@ export function writeFrontend(project, manifest = {}) {
   writeDataPages(project);
 }
 
-/** The typed fetch boundary, and a list with every state. */
+/** The typed fetch boundary, the client of TanStack Query, the change of the person, and a list with every state. */
 export function writeDataPages(project) {
   for (const [name, path] of [
     ["api-client", "src/shared/api/request.ts"],
@@ -257,4 +257,9 @@ export function writeDataPages(project) {
   ]) {
     writeFile(project, path, block(name, `// ${path}`));
   }
+  for (const path of [
+    "src/shared/api/query-client.ts",
+    "src/shared/api/session.ts",
+  ])
+    writeFile(project, path, blockOf("stack/state-and-data.md", `// ${path}`));
 }

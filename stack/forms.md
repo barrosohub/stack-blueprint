@@ -1,7 +1,7 @@
 ---
 title: "Forms & Validation"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -40,16 +40,19 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-// 1. Define schema with Zod 4
+import { ApiError, reasonFor } from "@/shared/api/request";
+
+// 1. Define schema with Zod 4. The length of a password is a rule of the sign-up, and not of the login.
 const loginSchema = z.object({
   email: z.email("Invalid email"),
-  password: z.string().min(8, "Min 8 characters"),
+  password: z.string().min(1, "Write your password"),
 });
 
 // 2. Infer type from schema
 type LoginForm = z.infer<typeof loginSchema>;
 
 interface LoginFormProps {
+  /** Rejects when the server refuses the login. */
   onAuthenticate: (data: LoginForm) => Promise<void>;
 }
 
@@ -60,34 +63,58 @@ export function LoginForm({
   const {
     register,
     handleSubmit,
+    setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
   });
 
   const onSubmit = async (data: LoginForm): Promise<void> => {
-    await onAuthenticate(data);
+    try {
+      await onAuthenticate(data);
+    } catch (error: unknown) {
+      // A server says "Unauthorized", or less than that.
+      const isRefused = error instanceof ApiError && error.status === 401;
+      setError("root", {
+        message: isRefused
+          ? "The email or the password is wrong."
+          : reasonFor(error, "Could not sign in. Try again."),
+      });
+      // The button was off, so it lost the focus.
+      setFocus("password");
+    }
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      {errors.root && <p role="alert">{errors.root.message}</p>}
+
       <label htmlFor="login-email">Email</label>
       <input
         id="login-email"
         type="email"
+        autoComplete="username"
         aria-invalid={Boolean(errors.email)}
+        aria-describedby={errors.email ? "login-email-error" : undefined}
         {...register("email")}
       />
-      {errors.email && <span>{errors.email.message}</span>}
+      {errors.email && (
+        <span id="login-email-error">{errors.email.message}</span>
+      )}
 
       <label htmlFor="login-password">Password</label>
       <input
         id="login-password"
         type="password"
+        autoComplete="current-password"
         aria-invalid={Boolean(errors.password)}
+        aria-describedby={errors.password ? "login-password-error" : undefined}
         {...register("password")}
       />
-      {errors.password && <span>{errors.password.message}</span>}
+      {errors.password && (
+        <span id="login-password-error">{errors.password.message}</span>
+      )}
 
       <button type="submit" disabled={isSubmitting}>
         Sign In
@@ -96,6 +123,10 @@ export function LoginForm({
   );
 }
 ```
+
+`ApiError` and `reasonFor` come from [the API client](../templates/api-client.md). After a login that works, call
+[`startAgain`](state-and-data.md#when-the-person-changes), so that no data of another person stays in the page. Never say which one was
+wrong, the email or the password: it tells a stranger who has an account.
 
 ## Zod Beyond Forms
 

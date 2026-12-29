@@ -16,6 +16,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
   block,
+  blockOf,
   documentedPackages,
   root,
   template,
@@ -162,11 +163,18 @@ try {
     "src/features/contact/ContactForm.tsx",
     block("zod-form-example", "import { useForm }"),
   );
+  write(
+    "src/features/auth/components/LoginForm.tsx",
+    blockOf("stack/forms.md", "import { useForm }"),
+  );
   runCommands(installOf("zod-form-example", "loading-skeleton"), project);
   cpSync(resolve(root, "tests/fixtures/frontend"), project, {
     recursive: true,
   });
   results.push(...(await runAll(gates)));
+  // After the build, which it needs.
+  const e2e = ["test:e2e", "--project=chromium"];
+  results.push(await expectResult("test:e2e", e2e, true));
 
   // The gates must also reject bad code, not just accept good code.
   write("src/broken.ts", 'export const broken: number = "text";\n');

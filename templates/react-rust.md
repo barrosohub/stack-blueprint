@@ -349,6 +349,9 @@ describe("Clock", () => {
 A Worker serves the web app and sends `/api/*` to the API. The browser sees a single origin, so the login
 cookie of the API works without CORS. Choose where the API runs, and keep only the files of that choice.
 
+Create the client of TanStack Query with [these options](../stack/state-and-data.md#default-options). With a login, call
+[`startAgain`](../stack/state-and-data.md#when-the-person-changes) when the person changes.
+
 ### The API on your own server
 
 The default. Publish the API with a tunnel first: [Your own server](../targets/own-server.md) has the steps.

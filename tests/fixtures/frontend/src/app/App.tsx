@@ -12,6 +12,7 @@ import { Input } from "@/shared/components/ui/input";
 export function App(): React.JSX.Element {
   return (
     <main>
+      <h1>Contact us</h1>
       <Dialog>
         <DialogTrigger render={<Button />}>Write to us</DialogTrigger>
         <DialogContent>
