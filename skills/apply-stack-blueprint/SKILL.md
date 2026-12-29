@@ -44,7 +44,8 @@ This skill works on its own, without a clone of the blueprint:
    repository evidence support it. Ask first when an ambiguous profile would change
    the architecture or the installed capabilities. A TypeScript Worker with no page uses `frontend`, with a
    recorded decision for each React and Vite requirement.
-4. Write the selection to `blueprint.config.json`, in the format below. If creating the
+4. Write the selection to `blueprint.config.json`, in the format below. Leave decisions and waivers out of the first run, because their
+   IDs come from its report. If creating the
    file is not authorized yet, work on a copy of the project or ask.
 5. Run the checker before any other change:
 
@@ -113,7 +114,8 @@ This skill works on its own, without a clone of the blueprint:
 - Do not weaken a project-local instruction to satisfy the blueprint silently.
   Surface the conflict and request direction when it changes the outcome.
 - In an established project, do not propose to replace what works. Always report what is not safe, and propose its replacement with a date. Offer the owner a `decision` for a banned package that
-  stays; it names each one in `packages`. When the owner refuses to leave a package marked `unsafe`, offer a waiver with a date.
+  stays; it names each one in `packages`. For one with a known defect or without a maintainer,
+  offer a waiver with a date and a plan to leave it.
 - Do not write a `decision` on your own. Ask the owner first, and never use one to
   silence a requirement the project should still meet.
 

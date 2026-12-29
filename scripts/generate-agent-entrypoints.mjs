@@ -184,12 +184,11 @@ const watched = Object.values(stack.watching.tools)
 
 // What an existing project can do with a banned technology that it already has.
 function exceptions(bans) {
-  const names = (list) => list.map(({ name }) => name).join(", ");
   const unsafe = bans.filter((ban) => ban.unsafe);
-  const waiver =
-    "a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave it";
-  if (unsafe.length === bans.length) return `Each one has ${waiver}.`;
-  return `The owner of an existing project can keep one with a decision that names its packages, as in \`packages: ["redux"]\`. These have ${waiver}: ${names(unsafe)}.`;
+  const keep =
+    'The owner of an existing project can keep one with a decision that names its packages as in the registry: `packages: ["next"]` for next.js. ';
+  const reasons = unsafe.map(({ name, reason }) => `${name} (${reason})`);
+  return `${unsafe.length < bans.length ? keep : ""}These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave them: ${reasons.join("; ")}.`;
 }
 
 function guide(stackId) {
@@ -283,7 +282,7 @@ function anyStackGuide() {
 - Select no profile, do not run the checker, and give no score. Do not say that the project follows or passes the blueprint.
 - Do not propose another language or framework. When a part of the repository is in a covered one, use its guide for that part.
 - Start with the two or three practices that lower the most risk in this project, and show where each one is missing after
-  you read the code. Before that, ask for what you need. Do not apply the whole list.
+  you read the code. In an empty repository, say which ones to start with. Do not apply the whole list.
 
 ## Before you change anything
 

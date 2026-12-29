@@ -61,7 +61,7 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: chrono. Each one has a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave it.
+- Do not add a banned technology: chrono. These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave them: chrono (Use jiff; chrono is unmaintained (RUSTSEC-2026-0543)).
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies

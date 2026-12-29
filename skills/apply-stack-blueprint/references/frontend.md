@@ -29,7 +29,7 @@ structure, tools, or hosting, keep what works, and offer the owner a recorded de
 - Organize code by feature in `src/features/`, not by file type.
 - Import across folders with the `@/*` alias, never with deep relative paths.
 - Keep business logic in hooks and plain functions, not in components.
-- Use Vite >=8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler that it has, when its owner records the decisions.
+- Use Vite >=8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler or the framework that it has, such as webpack or Next.js, when its owner records the decisions.
 - Prefer GA Rust/native-compiled tooling on the build and test critical path; keep pre-1.0 or beta tools under evaluation until their promotion gates pass.
 - Deploy every web front-end to Cloudflare first: Workers Static Assets with Wrangler, plus @cloudflare/vite-plugin when a Worker runtime is needed, is the mandatory top-priority default target; use Cloudflare Pages only for existing projects, and Vercel, Netlify, or any other host only on explicit developer request or a recorded constraint that rules Cloudflare out.
 - Write tests for hooks and utilities, and make CI run typecheck, lint, unit tests, and the production build.
@@ -69,7 +69,7 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: any (type), redux, mobx, styled-components, emotion, css-in-js (any), jest, moment, dayjs, formik, yup, product UI class components, deep relative imports, webpack, rspack, parcel, create-react-app, next.js. The owner of an existing project can keep one with a decision that names its packages, as in `packages: ["redux"]`. These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave it: create-react-app.
+- Do not add a banned technology: any (type), redux, mobx, styled-components, emotion, css-in-js (any), jest, moment, dayjs, formik, yup, product UI class components, deep relative imports, webpack, rspack, parcel, create-react-app, next.js. The owner of an existing project can keep one with a decision that names its packages as in the registry: `packages: ["next"]` for next.js. These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave them: create-react-app (Deprecated by the React team; use pnpm create vite).
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies

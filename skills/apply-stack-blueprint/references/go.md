@@ -58,7 +58,7 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: dgrijalva/jwt-go, golang/mock, golang/protobuf. Each one has a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave it.
+- Do not add a banned technology: dgrijalva/jwt-go, golang/mock, golang/protobuf. These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave them: dgrijalva/jwt-go (Archived, with an authorization bypass that has no fix (GO-2020-0017). It moved to golang-jwt/jwt); golang/mock (Archived; it moved to go.uber.org/mock); golang/protobuf (Archived, and superseded by google.golang.org/protobuf).
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies

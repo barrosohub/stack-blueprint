@@ -60,7 +60,7 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: python-jose, pycrypto, aioredis. Each one has a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave it.
+- Do not add a banned technology: python-jose, pycrypto, aioredis. These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave them: python-jose (A critical defect accepts forged tokens, and no version fixes it (GHSA-3qf3-8w2g-rqmx). Use PyJWT); pycrypto (Archived, with vulnerabilities that have no fix (CVE-2013-7459). Use cryptography); aioredis (Archived; it moved into redis).
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies
