@@ -1,6 +1,6 @@
 ---
 title: "Roadmap"
-version: "4.11.0"
+version: "4.12.0"
 updated: "2026-12-29"
 tier: 4
 ---
@@ -9,7 +9,14 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.11.0 (2026-12-29)
+## Current: v4.12.0 (2026-12-29)
+
+- [x] **[A command that asks if a package exists](../stack/security.md#packages-that-nobody-published),** before an agent installs it
+- [x] **[The guide for a new project](../guides/new-project-setup.md)** works from the first command to the last, and a test runs its commands
+- [x] **[Next.js as a decision](../guides/nextjs.md):** to stay is the default
+- [x] **The evaluation of agents** fails an agent that does what a scenario forbids
+
+## Previous: v4.11.0 (2026-12-29)
 
 - [x] **The stage of the project first (`ADR-063`):** [new, small, or established](../guides/project-stage.md), a banned package that an existing project can keep, and [practices for any stack](../agents/any-stack.md)
 - [x] **The data of each person apart:** [the rules](../stack/security.md#access-to-each-object), and a tested part in the Postgres templates of Rust, Go, and Python
