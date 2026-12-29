@@ -1,7 +1,7 @@
 ---
 title: "Template: Rust API"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-28"
 tier: 2
 ---
 
@@ -472,6 +472,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install the pinned Rust version
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -489,6 +491,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build --platform linux/amd64 --tag api .
 
   secret-scan:

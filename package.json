@@ -31,7 +31,7 @@
     }
   },
   "scripts": {
-    "check": "pnpm validate:contracts && pnpm test:contracts && pnpm test:eslint && pnpm test:commits && pnpm test:document-rules && pnpm test:watching && pnpm check:generated && pnpm test:licenses && pnpm test:conformance && pnpm eval:self-test && node scripts/check-blueprint.mjs",
+    "check": "pnpm validate:contracts && pnpm test:contracts && pnpm test:eslint && pnpm test:commits && pnpm test:document-rules && pnpm test:documented-workflows && pnpm test:watching && pnpm check:generated && pnpm test:licenses && pnpm test:conformance && pnpm eval:self-test && node scripts/check-blueprint.mjs",
     "check:external-links": "node scripts/check-external-links.mjs",
     "check:generated": "node scripts/generate-agent-entrypoints.mjs --check",
     "conformance": "node scripts/check-project-conformance.mjs",
@@ -55,6 +55,8 @@
     "test:python-templates": "node scripts/test-python-templates.mjs",
     "test:security-template": "node scripts/test-security-template.mjs",
     "test:licenses": "node scripts/test-licenses.mjs",
+    "check:workflows": "node scripts/check-workflows.mjs",
+    "test:documented-workflows": "node scripts/test-documented-workflows.mjs",
     "test:watching": "node scripts/test-watching.mjs",
     "test:templates": "node scripts/test-templates.mjs",
     "validate:contracts": "node scripts/validate-machine-contracts.mjs"

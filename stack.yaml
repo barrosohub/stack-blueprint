@@ -186,6 +186,11 @@ security:
     current: "1.190.0"
     evaluated: "2026-12-25"
     note: "Semgrep Community Edition, LGPL-2.1, for a private repository without GitHub Code Security. Its rules have their own license."
+  workflow_scanning:
+    tool: "zizmor"
+    current: "1.33.1"
+    evaluated: "2026-12-28"
+    note: "MIT. Recommended, not required. It reads GitHub Actions workflows and the Dependabot configuration."
   skill_scanning:
     tool: "skillspector"
     current: "2.14.0"

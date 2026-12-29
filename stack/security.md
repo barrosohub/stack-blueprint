@@ -96,6 +96,38 @@ docker run --rm --volume "$PWD:/src:ro" semgrep/semgrep:1.190.0@sha256:7addb2e70
   it missed an SQL injection and a command injection, so it does not replace a
   [security review](../guides/security-review.md).
 
+### GitHub Actions Workflows
+
+A workflow runs code with a token of your repository, so treat it as production code.
+
+- **Never run code from a fork in a workflow with `pull_request_target`.** Its jobs can read the secrets of the
+  repository. Use `pull_request`. The same risk exists in `workflow_run` and `issue_comment`. [Since 2026-12-02](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/),
+  GitHub blocks `pull_request_target`
+  [by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target),
+  but only in public repositories.
+- **Never share a cache between pull requests and a release.** In the workflow that publishes or deploys, set
+  [`cache-mode: none`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode).
+- **Give `persist-credentials: false` to each `actions/checkout`.** Without it, the token stays in a file that every
+  later step can read. Keep the credential only in a job that pushes or fetches, and write the reason next to it.
+
+On 2026-05-11, an attacker used the first two mistakes together, and
+[published 84 malicious versions of 42 TanStack packages](https://tanstack.com/blog/npm-supply-chain-compromise-postmortem).
+No npm token was stolen.
+
+**Recommended:** [zizmor](https://docs.zizmor.sh/) finds many of these mistakes. Run it after
+each change in a workflow, or in CI:
+
+```sh
+docker run --rm --network none --volume "$PWD:/repo:ro" ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 --offline --strict-collection --min-severity medium /repo
+```
+
+- It does not see a shared cache in a workflow that publishes on a push to `main`, which is how the TanStack release ran.
+  It also accepts `persist-credentials: true` without a reason. Check both by hand.
+- `--strict-collection` fails when it cannot read a workflow. Without it, that file is skipped.
+- `--offline` skips the checks that ask GitHub, such as whether an action has a known vulnerability.
+- To accept a finding, write `# zizmor: ignore[name-of-the-rule]` and the reason on its line.
+- It reads the workflow, and not the scripts that the workflow calls. A clean result is not proof.
+
 ### Third-Party Agent Skills
 
 A skill is text and scripts that run with the permissions of your agent. Before you install one that you
