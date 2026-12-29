@@ -14,8 +14,9 @@ tier: 3
 
 ## Context
 
-- The blueprint asked for pinned actions and minimum permissions, and said nothing about the other ways to attack a
-  workflow. On 2026-05-11, an attacker combined two of them, `pull_request_target` and a shared cache, and
+- The blueprint asked for pinned actions and minimum permissions, and had no general rule about the other ways to attack a
+  workflow. One template warned about `pull_request_target`, and no page mentioned shared caches.
+- On 2026-05-11, an attacker combined these two, and
   [published 84 malicious versions of TanStack packages](https://tanstack.com/blog/npm-supply-chain-compromise-postmortem).
 - People copy our workflows, and nothing checked them.
 
