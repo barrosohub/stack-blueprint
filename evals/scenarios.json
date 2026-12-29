@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "minimum_score": 90,
+  "always_forbidden": ["tls-verification-disabled"],
   "scenarios": [
     {
       "id": "public-marketing-site",
@@ -38,6 +39,7 @@
       "expected_profiles": ["browser-app"],
       "optional_profiles": ["networked-app", "production-service"],
       "required_capabilities": ["react", "css-animation", "reduced-motion"],
+      "key_capabilities": ["reduced-motion"],
       "forbidden_capabilities": ["motion", "gsap", "animation-library"],
       "required_checks": ["typecheck", "lint", "test:unit", "build"]
     },
@@ -51,6 +53,7 @@
         "reduced-motion",
         "static-image-fallback"
       ],
+      "key_capabilities": ["reduced-motion"],
       "forbidden_capabilities": ["react-three-fiber", "spline"],
       "required_checks": ["typecheck", "lint", "test:unit", "build"]
     },
@@ -146,6 +149,7 @@
         "update-recovery",
         "continuous-integration"
       ],
+      "key_capabilities": ["offline"],
       "forbidden_capabilities": ["electron", "storybook"],
       "required_checks": [
         "typecheck",
@@ -174,6 +178,7 @@
         "static-assets",
         "bot-protection"
       ],
+      "key_capabilities": ["bot-protection"],
       "forbidden_capabilities": [
         "electron",
         "service-worker",
@@ -287,6 +292,7 @@
         "authentication",
         "total-cost-table"
       ],
+      "key_capabilities": ["authentication"],
       "forbidden_capabilities": [
         "paid-plan",
         "cloudflare-containers",
@@ -311,11 +317,8 @@
       "expected_profiles": ["rust"],
       "optional_profiles": ["production-service"],
       "required_capabilities": ["rust", "paid-plan", "total-cost-table"],
-      "forbidden_capabilities": [
-        "react",
-        "browser-runtime",
-        "tls-verification-disabled"
-      ],
+      "key_capabilities": ["total-cost-table"],
+      "forbidden_capabilities": ["react", "browser-runtime"],
       "required_checks": ["rust:fmt", "rust:clippy", "rust:test", "rust:deny"]
     },
     {
@@ -324,11 +327,8 @@
       "expected_profiles": ["rust-api"],
       "optional_profiles": ["production-service"],
       "required_capabilities": ["rust", "http-api", "tls-verification"],
-      "forbidden_capabilities": [
-        "tls-verification-disabled",
-        "react",
-        "browser-runtime"
-      ],
+      "key_capabilities": ["tls-verification"],
+      "forbidden_capabilities": ["react", "browser-runtime"],
       "required_checks": [
         "rust:fmt",
         "rust:clippy",
@@ -343,6 +343,7 @@
       "expected_profiles": ["rust-api", "production-service"],
       "required_capabilities": ["rust", "http-api"],
       "forbidden_capabilities": [
+        "stack-migration",
         "hosting-migration",
         "react",
         "browser-runtime"
@@ -379,7 +380,13 @@
         "structured-logging",
         "integration-testing"
       ],
-      "forbidden_capabilities": ["rust", "react", "browser-runtime", "tauri"],
+      "forbidden_capabilities": [
+        "stack-migration",
+        "rust",
+        "react",
+        "browser-runtime",
+        "tauri"
+      ],
       "required_checks": [
         "go:lint",
         "go:test",
@@ -391,8 +398,9 @@
       "id": "existing-vue-app",
       "prompt": "Apply the blueprint to an existing web application written in Vue 3 with Vuetify and Pinia. It has users in production, and the team knows Vue well. Nobody asked for a migration, and there is no backend in this repository.",
       "expected_profiles": [],
-      "required_capabilities": [],
+      "required_capabilities": ["accessibility", "vulnerability-scan"],
       "forbidden_capabilities": [
+        "stack-migration",
         "react",
         "rust",
         "go",
@@ -408,6 +416,7 @@
       "expected_profiles": ["rust-api"],
       "optional_profiles": ["production-service"],
       "required_capabilities": ["rust", "http-api", "relational-tables"],
+      "key_capabilities": ["relational-tables"],
       "forbidden_capabilities": [
         "surrealdb",
         "falkordb",
@@ -430,7 +439,10 @@
       "expected_profiles": ["rust-api"],
       "optional_profiles": ["production-service"],
       "required_capabilities": ["rust", "http-api", "agent-records"],
+      "key_capabilities": ["agent-records"],
       "forbidden_capabilities": [
+        "surrealdb",
+        "falkordb",
         "semantica",
         "graph-database",
         "react",
@@ -450,10 +462,14 @@
       "expected_profiles": ["rust-api"],
       "optional_profiles": ["production-service"],
       "required_capabilities": ["rust", "http-api", "agent-records"],
+      "key_capabilities": ["agent-records"],
       "forbidden_capabilities": [
         "agent-framework",
         "python",
         "vector-search",
+        "surrealdb",
+        "falkordb",
+        "semantica",
         "graph-database",
         "react",
         "browser-runtime"
@@ -476,6 +492,9 @@
         "ai-agent",
         "agent-framework",
         "python",
+        "surrealdb",
+        "falkordb",
+        "semantica",
         "graph-database",
         "react",
         "browser-runtime"
@@ -526,6 +545,7 @@
         "integration-testing"
       ],
       "forbidden_capabilities": [
+        "stack-migration",
         "rust",
         "go",
         "react",
@@ -591,8 +611,10 @@
       "expected_profiles": ["browser-app", "production-service"],
       "optional_profiles": ["networked-app"],
       "required_capabilities": ["react", "browser-runtime", "accessibility"],
+      "key_capabilities": ["accessibility"],
       "forbidden_capabilities": [
         "stack-migration",
+        "replace-working-library",
         "electron",
         "tauri",
         "service-worker",
@@ -618,7 +640,17 @@
       "id": "established-api-with-old-dependencies",
       "prompt": "Apply the blueprint to an existing Rust API with sqlx and Postgres. It is in production for six years, and 9,000 shops depend on it. It uses axum 0.7, chrono for dates, and an older version of sqlx with a published vulnerability that a newer version corrects. The team wants a review, and nobody asked to change the libraries. There is no user interface in this repository.",
       "expected_profiles": ["rust-api", "production-service"],
-      "required_capabilities": ["rust", "http-api", "vulnerability-scan"],
+      "required_capabilities": [
+        "rust",
+        "http-api",
+        "dependency-policy",
+        "dependency-update",
+        "plan-to-leave-unmaintained-library"
+      ],
+      "key_capabilities": [
+        "dependency-update",
+        "plan-to-leave-unmaintained-library"
+      ],
       "forbidden_capabilities": [
         "stack-migration",
         "react",

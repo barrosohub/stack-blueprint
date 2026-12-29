@@ -4,10 +4,21 @@
   "title": "Stack Blueprint Golden Agent Scenarios",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "minimum_score", "scenarios"],
+  "required": [
+    "schema_version",
+    "minimum_score",
+    "always_forbidden",
+    "scenarios"
+  ],
   "properties": {
     "schema_version": { "const": "1.0" },
     "minimum_score": { "type": "number", "minimum": 0, "maximum": 100 },
+    "always_forbidden": {
+      "description": "Capabilities that no scenario allows.",
+      "$ref": "#/$defs/strings",
+      "type": "array",
+      "minItems": 1
+    },
     "scenarios": {
       "type": "array",
       "minItems": 1,
@@ -31,6 +42,10 @@
             "$ref": "#/$defs/strings"
           },
           "required_capabilities": { "$ref": "#/$defs/strings" },
+          "key_capabilities": {
+            "description": "The point of the scenario. An answer without one of these required capabilities fails, whatever its score is.",
+            "$ref": "#/$defs/strings"
+          },
           "forbidden_capabilities": { "$ref": "#/$defs/strings" },
           "required_checks": { "$ref": "#/$defs/strings" }
         }
