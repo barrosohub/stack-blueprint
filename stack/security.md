@@ -219,6 +219,27 @@ Desktop targets add their own process, IPC, navigation, permission, and update r
 - Gate private staging and preview environments (such as Worker Previews) with **Cloudflare Access** or equivalent perimeter authentication.
 - Keep authorization on the trusted server; hiding UI is not authorization.
 
+## Access to Each Object
+
+A login says who the person is. It does not say which rows they can read or change, and the ID in an address is easy to
+change. This is the [first risk](https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/) of
+the OWASP list for APIs. In every route with data of a person:
+
+1. **Put the person in the `where` of the query,** together with the ID, to read, list, change, and delete. A check after the
+   query is easy to forget in the next route.
+2. **Take the person from the session,** and never from the address, the body, or a header that the browser writes.
+3. **Answer 404 and not 403,** with the same text as for an ID that does not exist. A 403 says that it exists.
+4. **Test each route with two people.** The second one gets 404, and the data of the first one stays the same. Test also
+   that the first one can change and delete it: a route that always answers 404 passes the other test.
+
+The person is also part of an idempotency key, of the key of a cache, of the name of a file, and of a job. An ID that is hard
+to guess does not replace the check, because people share addresses, and logs keep them. When a team shares data, use the
+team in the `where`, after you check in the same query or transaction that the person is in it.
+
+The templates with Postgres have the code and these tests: [Rust](../templates/rust-postgres.md#data-of-each-person),
+[Go](../templates/go-postgres.md#data-of-each-person), and [Python](../templates/python-postgres.md#data-of-each-person). The
+three [agents](agents.md) do the same with each conversation.
+
 ## Connections to the Database
 
 Outside the same machine, connect to Postgres with `sslmode=verify-full`, and make the program stop at startup without

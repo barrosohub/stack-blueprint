@@ -1,7 +1,7 @@
 ---
 title: "Template: Go with Postgres"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -23,7 +23,7 @@ page against a real Postgres.
 
 4. Set `DATABASE_URL` in the environment. The tests create one database for each test on that server, and drop
    it at the end, so the user needs permission to create databases.
-5. Run `just openapi`, because the API has two new routes, and then `just ci`.
+5. Run `just openapi`, because the API has new routes, and then `just ci`.
 
 Run `sqlc generate` again after you change a query or a migration. sqlc reads the schema from the migrations,
 so it needs no database.
@@ -621,6 +621,310 @@ func TestUnknownNoteIsNotFound(t *testing.T) {
 	status, body := send(t, Handler(dbtest.New(t)), http.MethodGet, "/api/notes/1", "")
 	if status != http.StatusNotFound || !strings.Contains(body, "the note was not found") {
 		t.Errorf("got %d %s", status, body)
+	}
+}
+```
+
+## Data of each person
+
+Use this part when the API has a login, and skip it when it has none. Each query has the person of the session, and not
+only the ID, so a person reads, changes, and deletes only their own rows.
+An ID of another person gets the same answer as one that does not exist, so nobody learns that it exists. The
+[security page](../stack/security.md#access-to-each-object) has the rules, also for keys, files, and caches.
+
+The template has no login, so the last step is yours: after you check the session, call `person.With` in a middleware.
+Until then, these routes answer 500 to everybody. When the project has a table of users, add
+`references users (id) on delete cascade` to `person_id`.
+
+### `internal/db/migrations/0002_reminders.sql`
+
+```sql
+-- +goose Up
+create table reminders (
+    id bigint generated always as identity primary key,
+    person_id bigint not null,
+    text text not null check (char_length(text) between 1 and 500)
+);
+
+create index reminders_person on reminders (person_id, id);
+
+-- +goose Down
+drop table reminders;
+```
+
+### `internal/db/queries/reminders.sql`
+
+```sql
+-- Every query has person_id.
+
+-- name: CreateReminder :one
+insert into reminders (person_id, text) values ($1, $2)
+returning id, text;
+
+-- name: ListReminders :many
+select id, text from reminders where person_id = $1 order by id desc limit 100;
+
+-- name: ReadReminder :one
+select id, text from reminders where id = $1 and person_id = $2;
+
+-- name: ChangeReminder :one
+update reminders set text = $3 where id = $1 and person_id = $2
+returning id, text;
+
+-- name: DeleteReminder :execrows
+delete from reminders where id = $1 and person_id = $2;
+```
+
+### `internal/person/person.go`
+
+```go
+// Package person knows who sent the request.
+package person
+
+import (
+	"context"
+	"errors"
+)
+
+type key struct{}
+
+// With adds the person of the session. Your login calls it, and no route reads the person from
+// the address or from the body.
+func With(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, key{}, id)
+}
+
+// ID returns the person of the session. Without a login it fails, and the route answers 500.
+func ID(ctx context.Context) (int64, error) {
+	id, found := ctx.Value(key{}).(int64)
+	if !found {
+		return 0, errors.New("the request has no person: connect your login")
+	}
+	return id, nil
+}
+```
+
+### `internal/reminders/reminders.go`
+
+```go
+// Package reminders is an example feature with data of one person.
+package reminders
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+
+	"example.com/api/internal/db"
+	"example.com/api/internal/person"
+)
+
+// Reminder is what the API returns, without the person.
+type Reminder struct {
+	ID   int64  `json:"id"`
+	Text string `json:"text"`
+}
+
+type newReminder struct {
+	Text string `json:"text" minLength:"1" maxLength:"500"`
+}
+
+type createInput struct {
+	Body newReminder
+}
+
+type oneInput struct {
+	ID int64 `path:"id"`
+}
+
+type changeInput struct {
+	ID   int64 `path:"id"`
+	Body newReminder
+}
+
+type output struct {
+	Body Reminder
+}
+
+type listOutput struct {
+	Body []Reminder
+}
+
+// Register adds the routes of this feature.
+func Register(api huma.API, queries *db.Queries) {
+	huma.Post(api, "/reminders", func(ctx context.Context, input *createInput) (*output, error) {
+		owner, err := person.ID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		text, err := clean(input.Body.Text)
+		if err != nil {
+			return nil, err
+		}
+		row, err := queries.CreateReminder(ctx, db.CreateReminderParams{PersonID: owner, Text: text})
+		return answer(Reminder(row), err)
+	}, func(operation *huma.Operation) { operation.DefaultStatus = http.StatusCreated })
+
+	huma.Get(api, "/reminders", func(ctx context.Context, _ *struct{}) (*listOutput, error) {
+		owner, err := person.ID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := queries.ListReminders(ctx, owner)
+		if err != nil {
+			return nil, fmt.Errorf("list reminders: %w", err)
+		}
+		// An empty list is `[]` in the answer, and not `null`.
+		list := make([]Reminder, 0, len(rows))
+		for _, row := range rows {
+			list = append(list, Reminder(row))
+		}
+		return &listOutput{Body: list}, nil
+	})
+
+	huma.Get(api, "/reminders/{id}", func(ctx context.Context, input *oneInput) (*output, error) {
+		owner, err := person.ID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		row, err := queries.ReadReminder(ctx, db.ReadReminderParams{ID: input.ID, PersonID: owner})
+		return answer(Reminder(row), err)
+	})
+
+	huma.Put(api, "/reminders/{id}", func(ctx context.Context, input *changeInput) (*output, error) {
+		owner, err := person.ID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		text, err := clean(input.Body.Text)
+		if err != nil {
+			return nil, err
+		}
+		row, err := queries.ChangeReminder(ctx, db.ChangeReminderParams{ID: input.ID, PersonID: owner, Text: text})
+		return answer(Reminder(row), err)
+	})
+
+	huma.Delete(api, "/reminders/{id}", func(ctx context.Context, input *oneInput) (*struct{}, error) {
+		owner, err := person.ID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		deleted, err := queries.DeleteReminder(ctx, db.DeleteReminderParams{ID: input.ID, PersonID: owner})
+		if err == nil && deleted == 0 {
+			err = pgx.ErrNoRows
+		}
+		_, err = answer(Reminder{}, err)
+		return nil, err
+	})
+}
+
+// answer says the same when the row is of another person and when it does not exist.
+func answer(reminder Reminder, err error) (*output, error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, huma.Error404NotFound("the reminder was not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query reminders: %w", err)
+	}
+	return &output{Body: reminder}, nil
+}
+
+func clean(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	// Postgres cannot store the character NUL in a text.
+	if text == "" || strings.ContainsRune(text, 0) {
+		return "", huma.Error422UnprocessableEntity("text must have 1 to 500 characters, without NUL")
+	}
+	return text, nil
+}
+```
+
+### Change `internal/app/app.go`
+
+```diff
+ 	"example.com/api/internal/notes"
++	"example.com/api/internal/reminders"
+ )
+@@
+ 	notes.Register(group, queries)
++	reminders.Register(group, queries)
+```
+
+### `internal/app/reminders_test.go`
+
+```go
+package app
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"example.com/api/internal/dbtest"
+	"example.com/api/internal/person"
+)
+
+// as is the login of the tests.
+func as(id int64, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(person.With(r.Context(), id)))
+	})
+}
+
+func TestAPersonCannotReachTheDataOfAnother(t *testing.T) {
+	handler := Handler(dbtest.New(t))
+	owner, other := as(1, handler), as(2, handler)
+	status, reminder := send(t, owner, http.MethodPost, "/api/reminders", `{"text":"mine"}`)
+	if status != http.StatusCreated || !strings.Contains(reminder, `"id":1,`) {
+		t.Fatalf("got %d %s", status, reminder)
+	}
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		status, answer := send(t, other, method, "/api/reminders/1", `{"text":"changed"}`)
+		if status != http.StatusNotFound {
+			t.Errorf("%s: got %d %s", method, status, answer)
+		}
+		if _, unknown := send(t, other, method, "/api/reminders/999", `{"text":"changed"}`); answer != unknown {
+			t.Errorf("%s: got %s, and %s for an unknown ID", method, answer, unknown)
+		}
+	}
+	if _, list := send(t, other, http.MethodGet, "/api/reminders", ""); strings.TrimSpace(list) != "[]" {
+		t.Errorf("got %s", list)
+	}
+	if _, read := send(t, owner, http.MethodGet, "/api/reminders/1", ""); read != reminder {
+		t.Errorf("got %s, want %s", read, reminder)
+	}
+}
+
+func TestAPersonChangesAndDeletesTheirOwnData(t *testing.T) {
+	handler := as(1, Handler(dbtest.New(t)))
+	send(t, handler, http.MethodPost, "/api/reminders", `{"text":"first"}`)
+	for _, step := range []struct {
+		method, body string
+		status       int
+		answer       string
+	}{
+		{http.MethodPut, `{"text":" second "}`, http.StatusOK, `"text":"second"`},
+		{http.MethodGet, "", http.StatusOK, `"text":"second"`},
+		{http.MethodPut, `{"text":" "}`, http.StatusUnprocessableEntity, "1 to 500 characters"},
+		{http.MethodDelete, "", http.StatusNoContent, ""},
+		{http.MethodGet, "", http.StatusNotFound, "the reminder was not found"},
+	} {
+		status, answer := send(t, handler, step.method, "/api/reminders/1", step.body)
+		if status != step.status || !strings.Contains(answer, step.answer) {
+			t.Errorf("%s %s: got %d %s", step.method, step.body, status, answer)
+		}
+	}
+}
+
+func TestNobodyGetsInWithoutALogin(t *testing.T) {
+	status, answer := send(t, Handler(dbtest.New(t)), http.MethodGet, "/api/reminders", "")
+	if status != http.StatusInternalServerError {
+		t.Errorf("got %d %s", status, answer)
 	}
 }
 ```

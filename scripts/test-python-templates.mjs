@@ -108,9 +108,24 @@ try {
     check();
     await writeMigration("0002");
 
-    // The agent brings its own 0002, so the project goes back to the one before the example.
+    // The next two parts bring their own 0002, so the project goes back to the one before each.
     rmSync(resolve(project.api, VERSIONS, "0002_add_a_column.py"));
     writeDocumentedFiles("python-postgres", project.api);
+    const app = resolve(project.api, "src/api/app.py");
+    const before = readFileSync(app, "utf8");
+    writeDocumentedFiles("python-postgres", project.api, { heading: "####" });
+    applyDocumentedChanges("python-postgres", project.api, "####");
+    check();
+    for (const path of [
+      `${VERSIONS}/0002_reminders.py`,
+      "src/api/person.py",
+      "src/api/reminders",
+      "tests/test_reminders.py",
+    ]) {
+      rmSync(resolve(project.api, path), { recursive: true });
+    }
+    writeFile(project.api, "src/api/app.py", before);
+
     const migrations = resolve(project.api, "src/api/db");
     for (const page of ["rust-agent-records", "rust-agent"]) {
       const skip = ["src/", "tests/", "examples/"];

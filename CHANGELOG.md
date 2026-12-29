@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **How to keep the data of each person apart** in the [security page](stack/security.md#access-to-each-object), with an
+  optional part in the Postgres templates of [Rust](templates/rust-postgres.md#data-of-each-person),
+  [Go](templates/go-postgres.md#data-of-each-person), and [Python](templates/python-postgres.md#data-of-each-person). The tests
+  use two people: one gets 404 when they read, change, or delete a row of the other. If your API has a login, do the same in
+  each route with an ID.
+
 ## [4.10.0] — 2026-12-29
 
 ### Added

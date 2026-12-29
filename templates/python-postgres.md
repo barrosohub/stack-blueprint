@@ -1,7 +1,7 @@
 ---
 title: "Template: Python with Postgres"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-29"
 tier: 2
 ---
 
@@ -23,7 +23,7 @@ tests on this page against a real Postgres.
    The tests create one database for each test on that server, and drop it at the end, so another user needs
    permission to create databases.
 
-4. Run `just openapi`, because the API has two new routes, and then `just ci`. `uv run python -m api` starts the
+4. Run `just openapi`, because the API has new routes, and then `just ci`. `uv run python -m api` starts the
    API, and creates the tables.
 
 ## After you change a model
@@ -731,4 +731,242 @@ def test_rejects_a_text_that_postgres_cannot_store(client: TestClient, body: str
 @pytest.mark.parametrize(("note_id", "status"), [("1", 404), ("0", 422), (str(2**63), 422)])
 def test_an_unknown_note(client: TestClient, note_id: str, status: int) -> None:
     assert client.get(f"/api/notes/{note_id}").status_code == status
+```
+
+## Data of each person
+
+Use this part when the API has a login, and skip it when it has none. Each query has the person of the session, and not
+only the ID, so a person reads, changes, and deletes only their own rows.
+An ID of another person gets the same answer as one that does not exist, so nobody learns that it exists. The
+[security page](../stack/security.md#access-to-each-object) has the rules, also for keys, files, and caches.
+
+The template has no login, so the last step is yours: write `person()` in `src/api/person.py`, which returns the person of
+the session. Until then, these routes answer 500 to everybody. When the project has a table of users, add
+`ForeignKey("users.id", ondelete="CASCADE")` to `person_id`.
+
+When the project already has a migration `0002`, first change the numbers in `0002_reminders.py`.
+
+#### `src/api/db/migrations/versions/0002_reminders.py`
+
+```python
+"""Create reminders."""
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "0002"
+down_revision = "0001"
+
+
+def upgrade() -> None:
+    op.create_table(
+        "reminders",
+        sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
+        sa.Column("person_id", sa.BigInteger(), nullable=False),
+        sa.Column("text", sa.Text(), nullable=False),
+        sa.CheckConstraint("char_length(text) between 1 and 500", name="reminders_text_check"),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index("reminders_person", "reminders", ["person_id", "id"])
+
+
+def downgrade() -> None:
+    op.drop_table("reminders")
+```
+
+#### `src/api/person.py`
+
+```python
+"""Who sent the request."""
+
+from typing import Annotated
+
+from fastapi import Depends
+
+
+async def person() -> int:
+    """The person of the session. Put your login here, and never read them from the request."""
+    raise NotImplementedError("connect your login")
+
+
+Person = Annotated[int, Depends(person)]
+```
+
+#### `src/api/reminders/__init__.py`
+
+```python
+"""An example feature with data of one person. Every query has `person_id`."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Path
+from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy import BigInteger, CheckConstraint, Identity, Index, Text, delete, select, update
+from sqlalchemy.orm import Mapped, mapped_column
+
+from api.db import Base, Sessions
+from api.person import Person
+
+router = APIRouter(prefix="/api")
+
+
+class ReminderRow(Base):
+    __tablename__ = "reminders"
+    __table_args__ = (
+        CheckConstraint("char_length(text) between 1 and 500", name="reminders_text_check"),
+        Index("reminders_person", "person_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger)
+    text: Mapped[str] = mapped_column(Text)
+
+
+class NewReminder(BaseModel):
+    # Postgres cannot store the character NUL in a text.
+    text: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]*$"
+        ),
+    ]
+
+
+class Reminder(BaseModel):
+    """What the API returns, without the person."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    text: str
+
+
+# The largest number that the column accepts.
+ReminderId = Annotated[int, Path(ge=1, le=2**63 - 1)]
+
+
+def _found(row: ReminderRow | None) -> Reminder:
+    """Says the same when the row is of another person and when it does not exist."""
+    if row is None:
+        raise HTTPException(404, "the reminder was not found")
+    return Reminder.model_validate(row)
+
+
+@router.post("/reminders", status_code=201)
+async def create_reminder(new: NewReminder, person: Person, sessions: Sessions) -> Reminder:
+    """Create a reminder."""
+    async with sessions.begin() as session:
+        row = ReminderRow(person_id=person, text=new.text)
+        session.add(row)
+        await session.flush()
+        return Reminder.model_validate(row)
+
+
+@router.get("/reminders")
+async def list_reminders(person: Person, sessions: Sessions) -> list[Reminder]:
+    """List the last 100 reminders."""
+    mine = select(ReminderRow).where(ReminderRow.person_id == person)
+    async with sessions() as session:
+        rows = await session.scalars(mine.order_by(ReminderRow.id.desc()).limit(100))
+        return [Reminder.model_validate(row) for row in rows]
+
+
+@router.get("/reminders/{reminder_id}")
+async def read_reminder(reminder_id: ReminderId, person: Person, sessions: Sessions) -> Reminder:
+    """Read a reminder."""
+    one = select(ReminderRow).where(ReminderRow.id == reminder_id, ReminderRow.person_id == person)
+    async with sessions() as session:
+        return _found(await session.scalar(one))
+
+
+@router.put("/reminders/{reminder_id}")
+async def change_reminder(
+    reminder_id: ReminderId, new: NewReminder, person: Person, sessions: Sessions
+) -> Reminder:
+    """Change a reminder."""
+    change = (
+        update(ReminderRow)
+        .where(ReminderRow.id == reminder_id, ReminderRow.person_id == person)
+        .values(text=new.text)
+        .returning(ReminderRow)
+    )
+    async with sessions.begin() as session:
+        return _found(await session.scalar(change))
+
+
+@router.delete("/reminders/{reminder_id}", status_code=204)
+async def delete_reminder(reminder_id: ReminderId, person: Person, sessions: Sessions) -> None:
+    """Delete a reminder."""
+    one = delete(ReminderRow).where(ReminderRow.id == reminder_id, ReminderRow.person_id == person)
+    async with sessions.begin() as session:
+        _found(await session.scalar(one.returning(ReminderRow)))
+```
+
+#### Change `src/api/app.py`
+
+```diff
+-from api import clock, notes
++from api import clock, notes, reminders
+@@
+     app.include_router(notes.router)
++    app.include_router(reminders.router)
+```
+
+#### `tests/test_reminders.py`
+
+```python
+from collections.abc import Callable
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from api.person import person
+
+
+@pytest.fixture
+def act_as(app: FastAPI) -> Callable[[int], None]:
+    """The login of the tests."""
+
+    def act(who: int) -> None:
+        app.dependency_overrides[person] = lambda: who
+
+    return act
+
+
+def test_a_person_cannot_reach_the_data_of_another(
+    client: TestClient, act_as: Callable[[int], None]
+) -> None:
+    act_as(1)
+    reminder = client.post("/api/reminders", json={"text": "mine"}).json()
+    path = f"/api/reminders/{reminder['id']}"
+
+    act_as(2)
+    for method, body in [("GET", None), ("PUT", {"text": "changed"}), ("DELETE", None)]:
+        answer = client.request(method, path, json=body)
+        assert answer.status_code == 404, method
+        unknown = client.request(method, "/api/reminders/999", json=body)
+        assert answer.json() == unknown.json()
+    assert client.get("/api/reminders").json() == []
+
+    act_as(1)
+    assert client.get("/api/reminders").json() == [reminder]
+
+
+def test_a_person_changes_and_deletes_their_own_data(
+    client: TestClient, act_as: Callable[[int], None]
+) -> None:
+    act_as(1)
+    reminder = client.post("/api/reminders", json={"text": "first"}).json()
+    path = f"/api/reminders/{reminder['id']}"
+    changed = client.put(path, json={"text": " second "})
+    assert (changed.status_code, changed.json()["text"]) == (200, "second")
+    assert client.get(path).json() == changed.json()
+    assert client.put(path, json={"text": " "}).status_code == 422
+    assert client.delete(path).status_code == 204
+    assert client.get(path).status_code == 404
+
+
+def test_nobody_gets_in_without_a_login(client: TestClient) -> None:
+    assert client.get("/api/reminders").status_code == 500
 ```

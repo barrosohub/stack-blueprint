@@ -55,11 +55,16 @@ export function documentedPackages(names) {
   return packages;
 }
 
-// For a template where every "### `path`" heading is followed by the whole file.
-export function writeDocumentedFiles(name, directory, { skip = [] } = {}) {
+// For a template where every "### `path`" heading is followed by the whole file. A page can have
+// more files for another case, under a deeper heading.
+export function writeDocumentedFiles(
+  name,
+  directory,
+  { skip = [], heading = "###" } = {},
+) {
   let count = 0;
   for (const part of template(name)
-    .split(/^### `/m)
+    .split(new RegExp(`^${heading} \``, "m"))
     .slice(1)) {
     const path = part.slice(0, part.indexOf("`"));
     if (skip.some((prefix) => path.startsWith(prefix))) continue;
