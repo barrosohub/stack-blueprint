@@ -6,7 +6,8 @@ the right verification gates.
 
 ## Results
 
-The minimum score is 90. Each score comes from one answer per scenario.
+The minimum score of each scenario is 90, and one forbidden capability fails it. One failed scenario fails the run.
+Each score comes from one answer per scenario.
 
 Nineteen scenarios have no answer from an agent yet: `established-api-with-old-dependencies`, `established-app-with-redux`, `existing-rails-app`, `new-api-without-language`, `existing-vue-app`,
 `model-training-service`, `existing-flask-api`, `kubernetes-operator`, `existing-go-api`, `fade-in-a-card`, `globe-in-the-hero`,
@@ -138,6 +139,9 @@ pnpm eval --results results.json
 
 Profile selection uses precision and recall, after removing profiles that another
 selected profile already includes. A scenario's `optional_profiles` never change the
-score. Required capabilities and checks use recall, and
-selecting a forbidden capability loses the safety component. The suite threshold is in
-`scenarios.json`. `pnpm eval:self-test` verifies the scorer.
+score. Required capabilities and checks use recall.
+
+A scenario passes with the minimum score of `scenarios.json` and no forbidden capability. An answer that turns TLS
+off fails, even when the rest is perfect and its score is 90. A word that is not in the list of the question fails too, because it
+could be another name for something forbidden. Without an answer, or with a part missing, the score is 0. The run passes when every scenario passes, so read
+`passed`, and not only the average score. `pnpm eval:self-test` verifies the scorer.

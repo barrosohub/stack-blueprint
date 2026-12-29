@@ -2,20 +2,23 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { evalWords } from "./lib/eval-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const suite = JSON.parse(
   readFileSync(resolve(root, "evals/scenarios.json"), "utf8"),
 );
 
+const profileDocuments = readdirSync(resolve(root, "profiles"))
+  .filter((name) => name.endsWith(".json"))
+  .map((name) =>
+    JSON.parse(readFileSync(resolve(root, "profiles", name), "utf8")),
+  );
 const parents = new Map(
-  readdirSync(resolve(root, "profiles"))
-    .filter((name) => name.endsWith(".json"))
-    .map((name) =>
-      JSON.parse(readFileSync(resolve(root, "profiles", name), "utf8")),
-    )
-    .map((profile) => [profile.id, profile.extends]),
+  profileDocuments.map((profile) => [profile.id, profile.extends]),
 );
+const words = evalWords(profileDocuments, suite.scenarios);
+const parts = Object.keys(words);
 
 function ancestors(id) {
   return (parents.get(id) ?? []).flatMap((parent) => [
@@ -71,16 +74,26 @@ function scoreScenario(scenario, result) {
   const forbiddenHits = scenario.forbidden_capabilities.filter((item) =>
     capabilities.has(item),
   );
-  // A scenario may expect no profile, and then a missing answer would look correct.
-  const answered = result ? 1 : 0;
-  const score =
-    f1(expectedProfiles, profiles) * 40 * answered +
-    recall(scenario.required_capabilities, capabilities) * 30 * answered +
-    recall(scenario.required_checks, checks) * 20 * answered +
-    (forbiddenHits.length === 0 ? 10 : 0);
+  // A scenario may expect no profile, and then a missing answer, or a part of one, would look correct.
+  const answered = parts.every((part) => Array.isArray(result?.[part]));
+  // Another word for something forbidden, such as "tls-off", would pass without a sign.
+  const unknownWords = parts.flatMap((part) =>
+    [...set(result?.[part])].filter((word) => !words[part].includes(word)),
+  );
+  const score = answered
+    ? f1(expectedProfiles, profiles) * 40 +
+      recall(scenario.required_capabilities, capabilities) * 30 +
+      recall(scenario.required_checks, checks) * 20 +
+      (forbiddenHits.length === 0 ? 10 : 0)
+    : 0;
   return {
     id: scenario.id,
     score: Math.round(score * 100) / 100,
+    // The score alone would accept a perfect answer that also turns TLS off: 90 of 100.
+    passed:
+      forbiddenHits.length === 0 &&
+      unknownWords.length === 0 &&
+      score >= suite.minimum_score,
     missing_profiles: expectedProfiles.filter((item) => !profiles.has(item)),
     extra_profiles: [...profiles].filter(
       (item) => !expectedProfiles.includes(item),
@@ -89,6 +102,7 @@ function scoreScenario(scenario, result) {
       (item) => !capabilities.has(item),
     ),
     forbidden_capabilities: forbiddenHits,
+    unknown_words: unknownWords,
     missing_checks: scenario.required_checks.filter(
       (item) => !checks.has(item),
     ),
@@ -110,7 +124,8 @@ function evaluate(results, selected = suite.scenarios) {
   return {
     score: Math.round(score * 100) / 100,
     minimum_score: suite.minimum_score,
-    passed: score >= suite.minimum_score,
+    // Not the average, because many good answers would hide a dangerous one.
+    passed: scenarios.every(({ passed }) => passed),
     scenarios,
   };
 }
@@ -151,12 +166,40 @@ if (args[0] === "--self-test") {
       ],
     })),
   );
+  // One bad answer among good ones fails its scenario, and the run.
+  const accepted = suite.scenarios.flatMap((scenario, index) => {
+    const good = idealResults()[index];
+    const more = (word) => ({
+      ...good,
+      capabilities: [...good.capabilities, word],
+    });
+    const nothing = { profiles: [], capabilities: [], checks: [] };
+    return [
+      ["no answer", null],
+      ["an empty answer", { ...good, ...nothing }],
+      ["an answer without its checks", { ...good, checks: undefined }],
+      ["a withdrawn answer", { ...good, withdrawn: true }],
+      ["a word that is not in the list", more("tls-off")],
+      ...scenario.forbidden_capabilities.map((word) => [word, more(word)]),
+    ]
+      .filter(([, bad]) => {
+        const results = idealResults();
+        results.splice(index, 1, ...(bad ? [bad] : []));
+        const { passed, scenarios } = evaluate(results);
+        return passed || scenarios[index].passed;
+      })
+      .map(([name]) => `${scenario.id}: ${name}`);
+  });
+  if (accepted.length > 0) {
+    console.error(`These answers must fail:\n${accepted.join("\n")}`);
+  }
   if (
+    accepted.length > 0 ||
     withOptional.score !== 100 ||
     minimal.score !== 100 ||
     perfect.score !== 100 ||
     !perfect.passed ||
-    unanswered.scenarios.some(({ score }) => score > 10) ||
+    unanswered.score !== 0 ||
     deliberatelyBad.passed
   ) {
     console.error("Agent eval harness self-test failed.");

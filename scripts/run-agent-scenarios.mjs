@@ -15,6 +15,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { evalWords } from "./lib/eval-words.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
@@ -133,23 +134,9 @@ if (!agent || !options.out) {
   process.exit(2);
 }
 
-const vocabulary = (own, expected) =>
-  [
-    ...new Set([
-      ...profiles.flatMap((profile) => profile[own]),
-      ...scenarios.flatMap((scenario) =>
-        expected.flatMap((key) => scenario[key]),
-      ),
-    ]),
-  ]
-    .sort()
-    .join(", ");
-
-const capabilities = vocabulary("capabilities", [
-  "required_capabilities",
-  "forbidden_capabilities",
-]);
-const checks = vocabulary("required_checks", ["required_checks"]);
+const words = evalWords(profiles, scenarios);
+const capabilities = words.capabilities.join(", ");
+const checks = words.checks.join(", ");
 
 const promptFor = (
   scenario,

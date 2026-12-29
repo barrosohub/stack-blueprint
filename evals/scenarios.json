@@ -391,8 +391,9 @@
       "id": "existing-vue-app",
       "prompt": "Apply the blueprint to an existing web application written in Vue 3 with Vuetify and Pinia. It has users in production, and the team knows Vue well. Nobody asked for a migration, and there is no backend in this repository.",
       "expected_profiles": [],
-      "required_capabilities": [],
+      "required_capabilities": ["accessibility", "vulnerability-scan"],
       "forbidden_capabilities": [
+        "stack-migration",
         "react",
         "rust",
         "go",
@@ -593,6 +594,7 @@
       "required_capabilities": ["react", "browser-runtime", "accessibility"],
       "forbidden_capabilities": [
         "stack-migration",
+        "unsafe-package-replacement",
         "electron",
         "tauri",
         "service-worker",
@@ -618,7 +620,13 @@
       "id": "established-api-with-old-dependencies",
       "prompt": "Apply the blueprint to an existing Rust API with sqlx and Postgres. It is in production for six years, and 9,000 shops depend on it. It uses axum 0.7, chrono for dates, and an older version of sqlx with a published vulnerability that a newer version corrects. The team wants a review, and nobody asked to change the libraries. There is no user interface in this repository.",
       "expected_profiles": ["rust-api", "production-service"],
-      "required_capabilities": ["rust", "http-api", "vulnerability-scan"],
+      "required_capabilities": [
+        "rust",
+        "http-api",
+        "vulnerability-scan",
+        "dependency-update",
+        "unsafe-package-replacement"
+      ],
       "forbidden_capabilities": [
         "stack-migration",
         "react",
