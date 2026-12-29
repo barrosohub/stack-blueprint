@@ -99,12 +99,17 @@ async function crate(name) {
 }
 
 /** `cargo add serde-json` adds `serde_json`. */
-const crates = async (name) =>
-  (await crate(name)) ??
-  (/[-_]/.test(name)
-    ? ((await crate(name.replaceAll("_", "-"))) ??
-      (await crate(name.replaceAll("-", "_"))))
-    : null);
+async function crates(name) {
+  for (const same of new Set([
+    name,
+    name.replaceAll("-", "_"),
+    name.replaceAll("_", "-"),
+  ])) {
+    const found = await crate(same);
+    if (found) return found;
+  }
+  return null;
+}
 
 async function pypi(name) {
   const id = name.toLowerCase().replace(/[-_.]+/g, "-");
@@ -137,10 +142,10 @@ async function go(name) {
   // The proxy writes a capital letter as `!` and the small one.
   const address = (module) =>
     `https://proxy.golang.org/${module.replace(/[A-Z]/g, (letter) => `!${letter.toLowerCase()}`)}`;
-  // `go get` also takes a package inside a module, and the proxy knows only modules.
+  // `go get` also takes a package inside a module, and the proxy knows only modules. A module can be only a host.
   let module = name;
   let latest = json(await get(`${address(module)}/@latest`));
-  while (latest === null && module.split("/").length > 2) {
+  while (latest === null && module.includes("/")) {
     module = module.slice(0, module.lastIndexOf("/"));
     latest = json(await get(`${address(module)}/@latest`));
   }
@@ -158,10 +163,7 @@ async function go(name) {
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   return {
     realName: module,
-    note:
-      module === name
-        ? undefined
-        : "nothing here says that the module has this package",
+    onlyModule: module !== name,
     // Without a tag, the only date is the one of the last commit.
     created:
       first && json(await get(`${address(project)}/@v/${first}.info`))?.Time,
@@ -179,7 +181,7 @@ export const registries = {
     known: "react",
     banned: "packages",
     // `zod`, `zod@4`, or `@types/node@latest`. After the `@`, a `:` or a `/` names another place or another package.
-    text: /^((?:@[a-z\d~][\w.~-]*\/)?[a-z\d~][\w.~-]*)(?:@[^:/\s]*)?$/i,
+    text: /^((?:@[\w~][\w.~-]*\/)?[a-z\d~][\w.~-]*)(?:@(?!\.*$|~$)[^:/]*)?$/i,
     isPrivate: (name) => name.startsWith("@"),
   },
   crates: {
@@ -194,14 +196,14 @@ export const registries = {
     known: "requests",
     banned: "pypi",
     // `fastapi[standard]>=0.168,<0.169 ; python_version > "3.13"`
-    text: /^([a-z\d](?:[\w.-]*[a-z\d])?)\s*(?:\[[\w\s,.-]*\])?\s*(?:(?:[<>=!~]=?=?\s*[\w.*+!]+\s*,?\s*)*)(?:;[^/]*)?$/i,
+    text: /^([a-z\d](?:[\w.-]*[a-z\d])?)\s*(?:\[[\w\s,.-]*\])?\s*(?:(?:[<>=!~]=?=?\s*[\w.*+!-]+\s*,?\s*)*)(?:;[^/]*)?$/i,
     isPrivate: () => false,
   },
   go: {
     ask: go,
     known: "github.com/google/uuid",
     banned: "modules",
-    text: /^([a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[\w.~-]+)+)(?:@[^:\s]*)?$/i,
+    text: /^([a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[\w.~-]+)*)(?:@[^:\s]*)?$/i,
     isPrivate: () => true,
   },
 };
@@ -209,7 +211,10 @@ export const registries = {
 /** The name in what an install command takes. Null for an option, a path, an address, a file, or another place. */
 export function nameIn(registry, text) {
   const name = registries[registry].text.exec(text)?.[1];
-  const isFile = /\.(?:tgz|tar|gz|bz2|xz|zip|whl|txt)$/i.test(name ?? "");
+  const isFile =
+    /\.(?:tgz|tar|gz|bz2|xz|zip|whl|egg|go|py|toml)$|^requirements[\w-]*\.txt$/i.test(
+      name ?? "",
+    );
   return name && !isFile && !name.includes("/.") ? name : null;
 }
 
@@ -218,7 +223,7 @@ async function answerFor(registry, name, now, banned) {
     const found = await registries[registry].ask(name);
     if (found === null) return { name, state: "missing" };
     if (found.gone) return { name, state: "missing", text: found.gone };
-    const { realName = name, created, note } = found;
+    const { realName = name, created, onlyModule } = found;
     // `python-jose` and `Python_Jose` are one package, and so are the major versions of a Go module.
     const plain =
       registry === "pypi"
@@ -235,13 +240,14 @@ async function answerFor(registry, name, now, banned) {
     const text = [
       realName === name ? "exists" : `${realName} exists`,
       Number.isNaN(days) ? "its age is unknown" : `${days} days old`,
-      note,
-    ]
-      .filter(Boolean)
-      .join(", ");
-    return signs.length > 0
-      ? { name, state: "look", text: `${text}. LOOK: ${signs.join(", ")}` }
-      : { name, state: "exists", text };
+    ].join(", ");
+    if (signs.length > 0)
+      return {
+        name,
+        state: "look",
+        text: `${text}. LOOK: ${signs.join(", ")}`,
+      };
+    return { name, state: onlyModule ? "module" : "exists", text };
   } catch (error) {
     // A registry can also change the form of its answer.
     const reason =

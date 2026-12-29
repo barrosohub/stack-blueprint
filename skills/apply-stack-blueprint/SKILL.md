@@ -66,7 +66,8 @@ This skill works on its own, without a clone of the blueprint:
    ```
 
    Do not ask about a private package. Exit code 1: do not install it, and do not guess another name. Look for the package in the official documentation of the
-   tool. Exit code 2: say that the name is not confirmed, and do not install it. Exit code 3: tell the person the signs, and wait.
+   tool. Exit code 2: say that the name is not confirmed, and do not install it. Exit code 3: tell the person
+   what the last lines say, and wait.
 
    Apply only authorized changes. Prefer official CLIs after the preflight, pin
    reproducible inputs, preserve unrelated work, and never expose secrets.

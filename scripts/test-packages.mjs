@@ -84,8 +84,18 @@ for (const [registry, right, wrong] of [
       "@types/node": "@types/node",
       JSONStream: "JSONStream",
       "socket.io": "socket.io",
+      "zod@~4": "zod",
+      "zod@>=4 <5": "zod",
+      "@_scope/name": "@_scope/name",
     },
-    ["acme/private", "@acme", "@acme/.private", "private@github:acme/private"],
+    [
+      "acme/private",
+      "@acme",
+      "@acme/.private",
+      "private@github:acme/private",
+      "private@..",
+      "private@~",
+    ],
   ],
   [
     "crates",
@@ -99,6 +109,7 @@ for (const [registry, right, wrong] of [
       "ruamel.yaml == 0.18": "ruamel.yaml",
       "torch~=2.9 ; python_version > '3.13'": "torch",
       PyYAML: "PyYAML",
+      "torch==2.0.0-rc1": "torch",
     },
     [
       "private @ git+https://h.test/private",
@@ -106,6 +117,9 @@ for (const [registry, right, wrong] of [
       "private==1 --index-url https://h.test/simple",
       "private-1.0-py3-none-any.whl",
       "requirements.txt",
+      "requirements-dev.txt",
+      "pyproject.toml",
+      "setup.py",
       "-e .",
     ],
   ],
@@ -114,9 +128,10 @@ for (const [registry, right, wrong] of [
     {
       "github.com/jackc/pgx/v5@v5.14.1": "github.com/jackc/pgx/v5",
       "gopkg.in/yaml.v3": "gopkg.in/yaml.v3",
+      "gocloud.dev": "gocloud.dev",
       "golang.org/x/vuln/cmd/govulncheck": "golang.org/x/vuln/cmd/govulncheck",
     },
-    ["fmt", "net/http", "./...", "h.test/a/../b", "h.test"],
+    ["fmt", "net/http", "./...", "h.test/a/../b", "main.go"],
   ],
 ]) {
   for (const [text, name] of Object.entries(right))
@@ -176,16 +191,34 @@ assert.match(
   ),
   /^missing: PyPI put it in quarantine/,
 );
-// `cargo add serde-json` adds `serde_json`.
+// `cargo add serde-json` adds `serde_json`, and the other way around.
+for (const [real, name] of [
+  ["ab_c", "ab-c"],
+  ["ab-c", "ab_c"],
+]) {
+  const table = {
+    [`https://index.crates.io/${real.slice(0, 2)}/${real.slice(2)}/${real}`]: `{"name":"${real}","pubtime":"${OLD}"}`,
+  };
+  assert.equal(
+    await one("crates", table, [name]),
+    `exists: ${real} exists, 2554 days old`,
+  );
+}
+await ask("crates", {}, ["abcdef"]);
+assert.equal(asked.length, 2, "one question, and the one about serde");
+// A package that has only versions under other tags.
 assert.equal(
   await one(
-    "crates",
+    "npm",
     {
-      "https://index.crates.io/ab/_c/ab_c": `{"name":"ab_c","pubtime":"${OLD}"}`,
+      [npm("next-only")]: {
+        ...release("next-only"),
+        "dist-tags": { next: "1.0.0" },
+      },
     },
-    ["ab-c"],
+    ["next-only"],
   ),
-  "exists: ab_c exists, 2554 days old",
+  "exists: exists, 2554 days old",
 );
 
 // The address of each name.
@@ -371,14 +404,27 @@ assert.equal(
   "exists: exists, its age is unknown",
   "the date of the last commit is not the age",
 );
-// `go get` takes a package inside a module.
-assert.equal(
-  await one(
-    "go",
-    { [goProxy("h.test/x/sync/@latest")]: { Version: "v0.1.0" } },
-    ["h.test/x/sync/errgroup/inside"],
-  ),
-  "exists: h.test/x/sync exists, its age is unknown, nothing here says that the module has this package",
+// `go get` takes a package inside a module, and a module can be only a host. The registry confirms only the module.
+for (const [at, name] of [
+  ["h.test/x/sync", "h.test/x/sync/errgroup/inside"],
+  ["h.test", "h.test/blob"],
+]) {
+  assert.equal(
+    await one(
+      "go",
+      {
+        [goProxy(`${at}/@latest`)]: { Version: "v0.1.0" },
+        [goProxy(`${at}/@v/list`)]: "v0.1.0",
+        [goProxy(`${at}/@v/v0.1.0.info`)]: { Time: OLD },
+      },
+      [name],
+    ),
+    `module: ${at} exists, 2554 days old`,
+  );
+}
+assert.match(
+  await one("go", { [goProxy("h.test/x/@latest")]: 500 }, ["h.test/x/y"]),
+  /^unknown/,
 );
 const banned = [
   { reason: "Use PyJWT", pypi: ["python-jose"] },
@@ -393,7 +439,8 @@ assert.match(
   ),
   /the blueprint does not recommend it \(Use PyJWT\)/,
 );
-assert.match(await signs("go", module, ["h.test/a/v6"], banned), /\(Use b\)/);
+for (const name of ["h.test/a/v6", "h.test/a/v6/request"])
+  assert.match(await signs("go", module, [name], banned), /\(Use b\)/);
 
 // The answers keep the order of the names, and few are asked at the same time.
 {
@@ -427,7 +474,8 @@ try {
 globalThis.fetch = async (url) => {
   appendFileSync(${JSON.stringify(log)}, url + "\\n");
   if (url.includes("no-answer")) throw new TypeError("fetch failed");
-  if (url.includes("invented")) return new Response("", { status: 404 });
+  if (url.includes("invented") || url.includes("inside")) return new Response("", { status: 404 });
+  if (url.startsWith("https://proxy.golang.org")) return Response.json({ Version: "v1.0.0" });
   const name = url.split("/").at(-1);
   const deprecated = name === "old" ? "x" : undefined;
   return Response.json({ name, "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": { repository: "x", deprecated } }, time: { "1.0.0": "2020-01-01T00:00:00Z" } });
@@ -463,6 +511,12 @@ globalThis.fetch = async (url) => {
   assert.equal(result.status, 2);
   result = run("package", "npm", "zod", "old");
   assert.equal(result.status, 3);
+  result = run("package", "go", "h.test/module/inside");
+  assert.equal(result.status, 3);
+  assert.match(
+    result.output,
+    /Only the module is confirmed: h\.test\/module\/inside\.[^\n]*\n$/,
+  );
   result = run("package", "npm", "redux");
   assert.equal(result.status, 3);
   assert.match(result.output, /does not recommend it \(Use Zustand\)/);
@@ -492,7 +546,8 @@ globalThis.fetch = async (url) => {
   assert.match(result.output, /^Usage: stack-blueprint check/);
   assert.deepEqual([result.status, result.asked], [0, ""]);
 
-  // What `npx` gets: the file of `bin`, and every file that the command reads.
+  // What `npx` gets: the file of `bin`, and every file that the command reads. npm 11 answers with a list, and npm 12
+  // with an object.
   const root = fileURLToPath(new URL("..", import.meta.url));
   const { bin } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const packed = spawnSync("npm", ["pack", "--dry-run", "--json"], {
@@ -500,7 +555,9 @@ globalThis.fetch = async (url) => {
     encoding: "utf8",
     shell: process.platform === "win32",
   });
-  const paths = JSON.parse(packed.stdout)[0].files.map(({ path }) => path);
+  const paths = Object.values(JSON.parse(packed.stdout))[0].files.map(
+    ({ path }) => path,
+  );
   assert.equal(bin["stack-blueprint"], "scripts/cli.mjs");
   for (const path of [
     bin["stack-blueprint"],

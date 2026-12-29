@@ -97,17 +97,17 @@ npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 package npm
 
 It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost. The exit code is the answer:
 
-| Code | What it means                                                                                                                                                     |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Each package exists, without a sign                                                                                                                               |
-| 1    | One does not exist, or its registry took it away: npm keeps the name empty, or PyPI put it in quarantine                                                          |
-| 2    | No answer, or a wrong command. It proves nothing. Behind a company proxy, set `NODE_USE_ENV_PROXY=1`                                                              |
-| 3    | Each one exists, and one has a sign to read: it is younger than 30 days, its author withdrew or deprecated it, it names no source code, or we do not recommend it |
+| Code | What it means                                                                                                                                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Each package exists, without a sign                                                                                                                                                                                             |
+| 1    | One does not exist, or its registry took it away: npm keeps the name empty, or PyPI put it in quarantine                                                                                                                        |
+| 2    | No answer, or a wrong command. It proves nothing. Behind a company proxy, set `NODE_USE_ENV_PROXY=1`                                                                                                                            |
+| 3    | Read the last lines first. One has a sign: it is younger than 30 days, its author withdrew or deprecated it, PyPI archived it, it has no files or no source code, or we do not recommend it. Or only its Go module is confirmed |
 
 - **A package that exists is not proved good.** The attack works because somebody registered the name. Read its page, and compare the name with the one in the
   official documentation of the tool.
 - **Not every registry has every sign.** Only npm says if a package names its source code. The age of a Go module without a tag is unknown. For a package
-  inside a Go module, the answer is about the module.
+  inside a Go module, the registry confirms only the module.
 - **The names go to the public registry,** so do not ask about a private package. The command never reads your project.
 
 ### Which Vulnerability First
