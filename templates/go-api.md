@@ -1,7 +1,7 @@
 ---
 title: "Template: Go API"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-28"
 tier: 2
 ---
 

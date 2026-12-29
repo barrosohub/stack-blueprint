@@ -1,7 +1,7 @@
 ---
 title: "Template: Frontend CI with GitHub Actions"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-28"
 tier: 2
 ---
 

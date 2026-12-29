@@ -8,6 +8,8 @@ tier: 3
 # ADR-062: Scan the Workflows with zizmor
 
 - **Status:** Accepted (`2026-12-28`)
+- **Decided by:** the owner, on `2026-12-28`: "Ponha o zizmor no CI, com versão fixa, e em stack/security.md como
+  recomendado". Written by Claude Code with Claude Opus 5.6
 - **Related:** [ADR-041](0015-secret-scanning.md), [ADR-045](0019-scan-agent-skills-and-code.md)
 
 ## Context
@@ -36,14 +38,22 @@ zizmor `1.33.1` on 2026-12-28, before this change:
 | Our template pages | 0    | 19     | 13 checkouts that keep the token, 6 Dependabot entries |
 
 None of our files had the two mistakes of the attack. Two of the 13 checkouts were in a part of a workflow, which zizmor
-ignores, so our script completes these parts first. We put five mistakes back, one at a time, and each one failed.
+ignores, so our script completes these parts first.
+
+We put these mistakes back, one at a time, and `pnpm check:workflows` failed each time: a checkout without the setting in
+our workflow, in a template, and in a part of a workflow; a Dependabot entry without `cooldown`; and `pull_request_target`
+in a template.
+
+It does not find everything. A workflow that publishes on a push to `main` with a shared cache, as TanStack had, gave no
+finding. The same workflow with the trigger `release` gave one of high severity.
 
 ## Alternatives
 
 - **CodeQL for GitHub Actions:** free only on public repositories, and it does not read our pages.
 - **OpenSSF Scorecard:** gives a grade to the whole project, and most of it is not about workflows.
 - **actionlint:** its main purpose is to find errors, such as a wrong type, and not insecure settings.
-- **The lockfile of GitHub Actions:** solves another problem, and stays [under evaluation](../../backlog/under-evaluation.md).
+- **The lockfile of GitHub Actions:** solves another problem. None of our 8 actions uses another action, so it would add
+  little today. It stays [under evaluation](../../backlog/under-evaluation.md), and we look at it again by 2027-03-31.
 
 ## Consequences
 

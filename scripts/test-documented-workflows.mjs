@@ -1,43 +1,72 @@
-// Proves that no workflow of a page escapes `pnpm check:workflows`.
+// Proves which blocks of a page `pnpm check:workflows` reads, and which ones it refuses.
 import { deepStrictEqual as equal, match, throws } from "node:assert";
 import YAML from "yaml";
 import { documentedWorkflows } from "./lib/documented-workflows.mjs";
 
-const page = (code, margin = "") =>
-  `# Page\n\n${`\`\`\`yaml\n${code}\n\`\`\``.replace(/^/gm, margin)}\n`;
-const files = (text) => documentedWorkflows("page.md", text);
+const fence = (code, info = "yaml", mark = "```") =>
+  `${mark}${info}\n${code}\n${mark}`;
+const files = (block) => documentedWorkflows("page.md", `# Page\n\n${block}\n`);
 const step = "- uses: actions/checkout@v7";
 
-// A complete file stays as it is, also inside a list.
+// A complete file stays as it is, however the page writes its block.
 const workflow = `on: push\njobs:\n  a:\n    steps:\n      ${step}`;
-for (const margin of ["", "   "]) {
-  equal(files(page(workflow, margin)), [
-    ["page.md/line-3/.github/workflows/page.yml", `${workflow}\n`],
-  ]);
+const inside = (first, next) =>
+  first + fence(workflow).replaceAll("\n", `\n${next}`);
+for (const block of [
+  fence(workflow),
+  fence(workflow, "yml"),
+  fence(workflow, "yaml "),
+  fence(workflow, 'yaml title="ci.yml"'),
+  fence(workflow, "yaml", "~~~"),
+  fence(workflow, "yaml", "````"),
+  inside("- ", "  "),
+  inside("> ", "> "),
+]) {
+  equal(
+    files(block),
+    [["page.md/line-3/.github/workflows/page.yml", workflow]],
+    block,
+  );
 }
-equal(
-  files(page("version: 2\nupdates: []"))[0][0],
-  "page.md/line-3/.github/dependabot.yml",
-);
-equal(
-  files(page(`runs:\n  steps:\n    ${step}`))[0][0],
-  "page.md/line-3/action.yml",
-);
+equal(files(fence(workflow).replaceAll("\n", "\r\n")).length, 1);
+for (const [code, path] of [
+  ["version: 2\nupdates: []", ".github/dependabot.yml"],
+  [`runs:\n  steps:\n    ${step}`, "action.yml"],
+]) {
+  equal(files(fence(code))[0][0], `page.md/line-3/${path}`);
+}
 
-// A part of a workflow becomes a complete one, with what the page wrote.
+// A part of a workflow becomes a complete one, also when its steps only run commands.
 const [[path, part]] = files(
-  page(`a:\n  runs-on: x\n  steps:\n    ${step}\nb:\n  steps:\n    ${step}`),
+  fence(`a:\n  runs-on: x\n  steps:\n    ${step}\nb:\n  steps:\n    - run: ls`),
 );
 equal(path, "page.md/line-3/.github/workflows/page.yml");
+match(part, /^on: pull_request\npermissions: \{\}\n/);
 const { jobs } = YAML.parse(part);
 equal([jobs.a["runs-on"], jobs.b["runs-on"]], ["x", "ubuntu-latest"]);
 equal(jobs.a.steps, [{ uses: "actions/checkout@v7" }]);
 
-// Other YAML is not a workflow, and a part that the script does not understand fails.
-equal(files(page("services:\n  api:\n    image: x")), []);
-for (const code of [step, `steps:\n  ${step}`, `a:\n  steps: x\n  uses: y`]) {
-  throws(() => files(page(code)), /^Error: page\.md:3: /, code);
+// Other blocks are not workflows.
+for (const block of [
+  fence("services:\n  api:\n    image: x"),
+  fence("job:\n  services:\n    db:\n      image: x"),
+  fence("on: pull_request_target", "text"),
+]) {
+  equal(files(block), [], block);
 }
-match(part, /^on: pull_request\npermissions: \{\}\n/);
 
-console.log("Documented workflows: PASS");
+// What looks like a workflow, and cannot be read, fails.
+for (const block of [
+  fence(step),
+  fence(`steps:\n  ${step}`),
+  fence('a:\n  "uses": x'),
+  fence("- package-ecosystem: npm"),
+  fence("on:\n  pull_request_target:"),
+  fence(`${workflow}\n---\n${workflow}`),
+  fence(workflow, ""),
+  fence(workflow, "text"),
+]) {
+  throws(() => files(block), /^Error: page\.md:3: /, block);
+}
+
+console.log("Documented workflows OK.");

@@ -1,9 +1,10 @@
 // Looks for insecure settings in the workflows of this repository and in the ones that our pages show.
-// It needs Docker. The image comes from the page, so the documented command is the one that runs.
+// It needs Docker. The image is the one of the command in stack/security.md.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -11,15 +12,21 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import YAML from "yaml";
 import { documentedWorkflows } from "./lib/documented-workflows.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 
+const { current } = YAML.parse(read("stack.yaml")).security.workflow_scanning;
 const image = read("stack/security.md").match(
-  /ghcr\.io\/zizmorcore\/zizmor:[\d.]+@sha256:[0-9a-f]{64}/,
-)?.[0];
-if (!image) throw new Error("stack/security.md: no zizmor image with a digest");
+  /ghcr\.io\/zizmorcore\/zizmor:([\d.]+)@sha256:[0-9a-f]{64}/,
+);
+if (image?.[1] !== current) {
+  throw new Error(
+    `stack/security.md must run zizmor ${current}, the version of stack.yaml, with a digest`,
+  );
+}
 
 const pages = execFileSync("git", ["ls-files", "*.md"], {
   cwd: root,
@@ -28,8 +35,13 @@ const pages = execFileSync("git", ["ls-files", "*.md"], {
   .trim()
   .split("\n");
 const files = pages.flatMap((page) => documentedWorkflows(page, read(page)));
-if (!files.some(([path]) => path.startsWith("templates/github-actions-ci.md/")))
-  throw new Error("The workflow of templates/github-actions-ci.md is missing");
+const expected = [
+  "/repo/.github/dependabot.yml",
+  ...readdirSync(join(root, ".github/workflows"))
+    .filter((name) => /\.ya?ml$/.test(name))
+    .map((name) => `/repo/.github/workflows/${name}`),
+  ...files.map(([path]) => `/pages/${path}`),
+];
 
 const directory = mkdtempSync(join(tmpdir(), "blueprint-workflows-"));
 try {
@@ -37,20 +49,34 @@ try {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
     writeFileSync(join(directory, path), content);
   }
-  console.log(`${files.length} files from the pages, and this repository`);
-  const { status, error } = spawnSync(
+  const { status, error, stderr } = spawnSync(
     "docker",
     [
       ...["run", "--rm", "--network", "none"],
       ...["--volume", `${root}/.github:/repo/.github:ro`],
       ...["--volume", `${directory}:/pages:ro`],
-      ...[image, "--offline", "--strict-collection"],
+      ...[image[0], "--offline", "--strict-collection"],
       ...["--min-severity", "medium", "/repo", "/pages"],
     ],
-    { stdio: "inherit" },
+    { encoding: "utf8", stdio: ["ignore", "inherit", "pipe"] },
   );
   if (error) throw error;
-  process.exitCode = status ?? 1;
+  if (status !== 0) {
+    process.stderr.write(stderr);
+    process.exitCode = status ?? 1;
+  } else {
+    // An empty folder also has no findings.
+    const audited = new Set(
+      [...stderr.matchAll(/ completed (\S+)/g)].map(([, path]) => path),
+    );
+    const missing = expected.filter((path) => !audited.has(path));
+    if (missing.length > 0) {
+      throw new Error(`zizmor did not read: ${missing.join(", ")}\n${stderr}`);
+    }
+    console.log(
+      `Workflows OK: zizmor ${current} read ${expected.length} files.`,
+    );
+  }
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

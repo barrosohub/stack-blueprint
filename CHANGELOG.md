@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Every `actions/checkout` in the templates has `persist-credentials: false`,** so later steps cannot read the token.
-  To do the same in your project, add it to each checkout, except in a job that pushes.
+- **Every `actions/checkout` in the templates has `persist-credentials: false`,** so the token does not stay in a
+  file that later steps can read. To do the same in your project, add it to each checkout, except in a job that pushes or fetches.
 - **Every entry of the Dependabot template waits 7 days** before it proposes a new version. Security updates do not wait.
 
 ## [4.9.0] — 2026-12-28
