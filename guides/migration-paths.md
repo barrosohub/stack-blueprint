@@ -1,13 +1,25 @@
 ---
 title: "Migration Paths"
-version: "4.9.0"
-updated: "2026-12-28"
+version: "4.10.0"
+updated: "2026-12-29"
 tier: 2
 ---
 
 # Migration Paths
 
 > How to migrate from common legacy setups to the Stack Blueprint.
+
+## Blueprint 4.9 → 4.10
+
+Configurations stay valid, and no project starts to fail. These steps are recommended:
+
+1. **Workflows:** add `persist-credentials: false` to each `actions/checkout`, except in a job that pushes or fetches. Then
+   run [zizmor](../stack/security.md#github-actions-workflows) one time, and correct what it finds.
+2. **Dependabot:** add `cooldown` with `default-days: 7` to each entry, as in the [template](../templates/dependabot.yml.md).
+3. **Package manager:** set the [wait of 7 days](../stack/security.md#wait-before-a-new-version). With pnpm, CI fails while the
+   lockfile has a newer version, so do this when your last update is more than a week old.
+4. **Keys:** copy the [table of keys](malicious-package.md#the-keys-of-this-project) and fill it in for your project now, without
+   the values. It helps only when it exists before the problem.
 
 ## Blueprint 4.8 → 4.9
 
@@ -230,7 +242,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.9.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.10.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

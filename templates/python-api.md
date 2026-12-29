@@ -1,7 +1,7 @@
 ---
 title: "Template: Python API"
-version: "4.7.0"
-updated: "2026-12-28"
+version: "4.10.0"
+updated: "2026-12-29"
 tier: 2
 ---
 
