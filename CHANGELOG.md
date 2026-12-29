@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`pnpm eval` accepted an agent that did what a scenario forbids,** such as to turn off the verification of TLS, because its score was
+  90, which is the minimum. One forbidden capability now fails its scenario, and one failed scenario fails the run.
 - **The list of decisions for an established project** left out `frontend.vitest-config`. A project with another bundler and another test
   runner needs five of them. See [Decisions](guides/agent-consumption.md#decisions).
 
