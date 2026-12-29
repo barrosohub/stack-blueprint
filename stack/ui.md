@@ -1,7 +1,7 @@
 ---
 title: "UI Components"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -11,22 +11,22 @@ tier: 1
 
 ### Base UI (default)
 
-| Attribute | Value                                                |
-| --------- | ---------------------------------------------------- |
-| Role      | Accessible, unstyled React components                |
-| Status    | ⭐ Default primitive base for new shadcn/ui projects |
-| Current   | `1.9.0`                                              |
-| Install   | Prefer `pnpm dlx shadcn@4.24.1 init --base base`     |
+| Attribute | Value                                                          |
+| --------- | -------------------------------------------------------------- |
+| Role      | Accessible, unstyled React components                          |
+| Status    | ⭐ Default primitive base for new shadcn/ui projects           |
+| Current   | `1.9.0`                                                        |
+| Install   | Prefer `pnpm dlx shadcn@4.24.1 init --base base --preset nova` |
 
 Use the official shadcn CLI when shadcn owns component setup. Install
 `@base-ui/react` directly only for projects that intentionally use raw primitives.
 
 ### Supported alternatives
 
-| Base       | Select when                                          | shadcn initialization                      |
-| ---------- | ---------------------------------------------------- | ------------------------------------------ |
-| Radix UI   | Existing Radix codebase or primitive/API preference  | `pnpm dlx shadcn@4.24.1 init --base radix` |
-| React Aria | Team prefers Adobe's interaction/accessibility model | `pnpm dlx shadcn@4.24.1 init --base aria`  |
+| Base       | Select when                                          | shadcn initialization                                    |
+| ---------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| Radix UI   | Existing Radix codebase or primitive/API preference  | `pnpm dlx shadcn@4.24.1 init --base radix --preset nova` |
+| React Aria | Team prefers Adobe's interaction/accessibility model | `pnpm dlx shadcn@4.24.1 init --base aria --preset nova`  |
 
 Declare the primitive base explicitly. Do not mix implementations casually
 inside one design system, and test accessible names, focus, keyboard interaction,
@@ -75,7 +75,7 @@ and integrates cleanly with shadcn/ui and Base UI or Radix UI overlays.
 | Role      | Owned component source generated from a declared primitive base |
 | Status    | ⭐ Recommended                                                  |
 | Current   | CLI `4.24.1`                                                    |
-| Init      | `pnpm dlx shadcn@4.24.1 init --base base`                       |
+| Init      | `pnpm dlx shadcn@4.24.1 init --base base --preset nova`         |
 
 **Important:** the components are copied into YOUR codebase, so you own and change them. They combine
 the selected primitive base with Tailwind CSS. The CLI also installs two npm packages that they need: `cn`, which
@@ -98,7 +98,7 @@ out of the box.
 **Setup:**
 
 ```bash
-pnpm dlx shadcn@4.24.1 init --base base
+pnpm dlx shadcn@4.24.1 init --base base --preset nova
 # Then add components as needed:
 pnpm dlx shadcn@4.24.1 add button
 pnpm dlx shadcn@4.24.1 add dialog

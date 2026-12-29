@@ -35,7 +35,8 @@ Never edit them by hand.
 ## Checks
 
 - `pnpm check` runs everything that works offline. Run it before every commit.
-- `pnpm test:templates` builds a real project from the templates. It needs the network.
+- `pnpm test:templates` follows the guide for a new project in an empty folder, word for word, and adds the other frontend
+  templates. It opens a browser. It needs the network, and port 4173 free.
 - `pnpm test:animation-templates` opens a page from the animation and 3D templates in Chromium. It needs
   the network.
 - `pnpm test:full-stack-template` builds the repository with React and Rust. It needs Rust and

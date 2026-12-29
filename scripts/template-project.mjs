@@ -13,21 +13,75 @@ export function template(name) {
   return readFileSync(resolve(root, "templates", `${name}.md`), "utf8");
 }
 
-export function block(name, startsWith) {
-  for (const [, code] of template(name).matchAll(/```\w+\n([\s\S]*?)```/g)) {
-    if (code.trimStart().startsWith(startsWith)) return code;
+/** The first block of a page that starts with this text. With "## ", the first one after this heading. */
+export function blockOf(path, start) {
+  const text = readFileSync(resolve(root, path), "utf8");
+  const isHeading = start.startsWith("## ");
+  const place = isHeading ? (text.split(`\n${start}\n`)[1] ?? "") : text;
+  for (const [, code] of place.matchAll(/```\w+\n([\s\S]*?)```/g)) {
+    if (isHeading || code.trimStart().startsWith(start)) return code;
   }
-  throw new Error(
-    `templates/${name}.md: no code block starts with ${startsWith}`,
-  );
+  throw new Error(`${path}: no code block for ${start}`);
 }
 
-function section(name, heading) {
-  const code = template(name)
-    .split(`## \`${heading}\``)[1]
-    ?.match(/```\w+\n([\s\S]*?)```/)?.[1];
-  if (!code) throw new Error(`templates/${name}.md: no block for ${heading}`);
-  return code;
+export const block = (name, start) => blockOf(`templates/${name}.md`, start);
+
+export const SETUP_PAGE = "guides/new-project-setup.md";
+
+// What a person copies from each page that the setup page links: the file, and how its block starts.
+const COPIES = {
+  "templates/tsconfig.json.md": {
+    "tsconfig.json": "## `tsconfig.json`",
+    "tsconfig.app.json": "## `tsconfig.app.json`",
+    "tsconfig.node.json": "## `tsconfig.node.json`",
+  },
+  "templates/oxlint.config.md": { "oxlint.config.ts": "import {" },
+  "templates/vite.config.md": { "vite.config.ts": "import" },
+  "templates/vitest.config.md": {
+    "vitest.config.ts": "import react",
+    "src/test/setup.ts": "// src/test/setup.ts",
+  },
+  "templates/env-contract.md": {
+    "src/config/env.ts": "// src/config/env.ts",
+    ".env.example": "# .env.example",
+  },
+  "templates/playwright.config.md": {
+    "playwright.config.ts": "// playwright.config.ts",
+    "e2e/accessibility.spec.ts": "// e2e/accessibility.spec.ts",
+  },
+  "templates/github-actions-ci.md": {
+    ".github/workflows/ci.yml": "# .github/workflows/ci.yml",
+  },
+  "templates/github-actions-ci.md#required-package-scripts": {
+    "package.json": "{",
+  },
+  "guides/agent-consumption.md#apply-to-a-repository": {
+    "blueprint.config.json": "{",
+  },
+};
+
+/** Copies the files of a linked page. A link that only explains something copies nothing. */
+export function copyLinked(link, directory) {
+  for (const [path, start] of Object.entries(COPIES[link] ?? {})) {
+    const code = blockOf(link.split("#")[0], start);
+    if (path === "package.json") mergeJson(directory, path, JSON.parse(code));
+    else writeFile(directory, path, code);
+  }
+}
+
+function merge(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    const isObject =
+      value !== null && typeof value === "object" && !Array.isArray(value);
+    target[key] = isObject ? merge(target[key] ?? {}, value) : value;
+  }
+  return target;
+}
+
+export function mergeJson(directory, path, source) {
+  const current = JSON.parse(readFileSync(resolve(directory, path), "utf8"));
+  const content = JSON.stringify(merge(current, source), null, 2);
+  writeFile(directory, path, `${content}\n`);
 }
 
 export function writeFile(directory, path, content) {
@@ -38,18 +92,21 @@ export function writeFile(directory, path, content) {
 
 // The lowest documented version of each package, for reproducible runs.
 export function documentedPackages(names) {
+  return Object.assign(
+    {},
+    ...names.map((name) => packagesIn(`templates/${name}.md`, template(name))),
+  );
+}
+
+function packagesIn(path, text) {
   const packages = {};
-  for (const name of names) {
-    for (const [, line] of template(name).matchAll(/^pnpm add (.+)$/gm)) {
-      for (const raw of line.split(/\s+/)) {
-        const spec = raw.replaceAll('"', "");
-        if (spec.startsWith("-")) continue;
-        const at = spec.indexOf("@", 1);
-        if (at === -1) {
-          throw new Error(`templates/${name}.md: ${spec} has no version`);
-        }
-        packages[spec.slice(0, at)] = spec.slice(at + 1).replace(/[\^~]/, "");
-      }
+  for (const [, line] of text.matchAll(/^pnpm add (.+)$/gm)) {
+    for (const raw of line.split(/\s+/)) {
+      const spec = raw.replaceAll('"', "");
+      if (spec.startsWith("-")) continue;
+      const at = spec.indexOf("@", 1);
+      if (at === -1) throw new Error(`${path}: ${spec} has no version`);
+      packages[spec.slice(0, at)] = spec.slice(at + 1).replace(/[\^~]/, "");
     }
   }
   return packages;
@@ -115,10 +172,11 @@ export function documentedPaths(name, heading = "###") {
   return [...template(name).matchAll(headings)].map(([, path]) => path);
 }
 
-// The frontend templates, with a small page that uses them. `manifest` replaces
-// fields of package.json.
+// The project of the setup page, written without its commands, with the pages that read data. `manifest` replaces
+// fields of package.json. `pnpm test:templates` follows the same page command by command.
 export function writeFrontend(project, manifest = {}) {
   const write = (path, content) => writeFile(project, path, content);
+  const setup = readFileSync(resolve(root, SETUP_PAGE), "utf8");
   const { scripts } = JSON.parse(block("github-actions-ci", "{"));
   write(
     "package.json",
@@ -137,98 +195,56 @@ export function writeFrontend(project, manifest = {}) {
         "@types/react-dom": "19.3.0",
         "@vitejs/plugin-react": stack.build.vite.plugin_react_current,
         vite: stack.build.vite.current,
-        ...documentedPackages([
-          "tsconfig.json",
-          "oxlint.config",
-          "vitest.config",
-          "tailwind.config",
-          "playwright.config",
-          "cn-utility",
-          "zod-form-example",
-          "loading-skeleton",
-        ]),
-        // This checkout, packed like the release that the template pins.
+        // Step 11 and the ones after step 13 are only for some projects.
+        ...packagesIn(
+          SETUP_PAGE,
+          setup.replace(
+            /^## Step 11[^]*?(?=^## Step 12)|^## Step 14[^]*/gm,
+            "",
+          ),
+        ),
+        ...documentedPackages(["loading-skeleton"]),
+        // This checkout, packed like the release that the page pins.
         "stack-blueprint": `file:${root}`,
         ...manifest.devDependencies,
       },
     }),
   );
-
-  for (const name of [
-    "tsconfig.json",
-    "tsconfig.app.json",
-    "tsconfig.node.json",
-  ]) {
-    write(name, section("tsconfig.json", name));
-  }
-  write("oxlint.config.ts", block("oxlint.config", "import {"));
-  write("vite.config.ts", block("vite.config", "import"));
-  write("vitest.config.ts", block("vitest.config", "import react"));
-  write("src/test/setup.ts", block("vitest.config", "// src/test/setup.ts"));
-  write(
-    "playwright.config.ts",
-    block("playwright.config", "// playwright.config.ts"),
-  );
-  write("e2e/accessibility.spec.ts", block("playwright.config", "// e2e/"));
-  write("src/app/app.css", block("tailwind.config", "/* src/app/app.css */"));
-  write("src/shared/utils/cn.ts", block("cn-utility", "import { clsx"));
-  write("src/shared/api/request.ts", block("api-client", "// src/shared/api/"));
-  write("src/config/env.ts", block("env-contract", "// src/config/env.ts"));
-  write(
-    "src/features/contact/ContactForm.tsx",
-    block("zod-form-example", "import { useForm }"),
-  );
-
-  for (const path of [
-    "src/shared/components/ui/skeleton.tsx",
-    "src/features/users/components/UserList.tsx",
-    "src/features/users/components/UserList.test.tsx",
-  ]) {
-    write(path, block("loading-skeleton", `// ${path}`));
-  }
-
+  // What Vite creates.
   write(
     "index.html",
     '<!doctype html><html lang="en"><head><title>Fixture</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n',
   );
-  write(
-    "src/App.tsx",
-    `import { ContactForm } from "@/features/contact/ContactForm";
 
-export function App(): React.JSX.Element {
-  return (
-    <main>
-      <ContactForm onSubmitForm={() => Promise.resolve()} />
-    </main>
-  );
-}
-`,
-  );
-  write(
+  for (const page of [
+    "tsconfig.json",
+    "oxlint.config",
+    "vite.config",
+    "vitest.config",
+    "env-contract",
+    "playwright.config",
+  ]) {
+    copyLinked(`templates/${page}.md`, project);
+  }
+  for (const path of [
     "src/main.tsx",
-    `import "@/app/app.css";
+    "src/app/App.tsx",
+    "src/app/App.test.tsx",
+  ])
+    write(path, blockOf(SETUP_PAGE, `// ${path}`));
+  write("src/app/app.css", blockOf(SETUP_PAGE, "/* src/app/app.css */"));
+  write("src/shared/utils/cn.ts", blockOf(SETUP_PAGE, "import { clsx"));
+  writeDataPages(project);
+}
 
-import { createRoot } from "react-dom/client";
-
-import { App } from "@/App";
-
-const container = document.getElementById("root");
-if (!container) throw new Error("Missing #root");
-createRoot(container).render(<App />);
-`,
-  );
-  write(
-    "src/App.test.tsx",
-    `import { render, screen } from "@testing-library/react";
-
-import { App } from "@/App";
-
-describe("App", () => {
-  it("renders the contact form", () => {
-    render(<App />);
-    expect(screen.getByRole("button", { name: "Send Message" })).toBeVisible();
-  });
-});
-`,
-  );
+/** The typed fetch boundary, and a list with every state. */
+export function writeDataPages(project) {
+  for (const [name, path] of [
+    ["api-client", "src/shared/api/request.ts"],
+    ["loading-skeleton", "src/shared/components/ui/skeleton.tsx"],
+    ["loading-skeleton", "src/features/users/components/UserList.tsx"],
+    ["loading-skeleton", "src/features/users/components/UserList.test.tsx"],
+  ]) {
+    writeFile(project, path, block(name, `// ${path}`));
+  }
 }

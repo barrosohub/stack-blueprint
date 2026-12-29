@@ -79,11 +79,11 @@ function writePage() {
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="gray"/></svg>\n',
   );
   write(
-    "src/App.test.tsx",
+    "src/app/App.test.tsx",
     'it("has a page", () => {\n  expect(1).toBe(1);\n});\n',
   );
   write(
-    "src/App.tsx",
+    "src/app/App.tsx",
     `import { lazy, Suspense, useState } from "react";
 
 import { ProductScene } from "@/features/product-scene/ProductScene";
@@ -488,7 +488,7 @@ async function rendersOnServer() {
   write(
     "src/server.tsx",
     `import { renderToString } from "react-dom/server";
-import { App } from "@/App";
+import { App } from "@/app/App";
 console.log(renderToString(<App />));
 `,
   );

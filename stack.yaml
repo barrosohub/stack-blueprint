@@ -240,8 +240,8 @@ ui:
   shadcn_ui:
     status: "recommended"
     current: "4.24.1"
-    init: "pnpm dlx shadcn@4.24.1 init --base base"
-    alternatives: "pnpm dlx shadcn@4.24.1 init --base radix | pnpm dlx shadcn@4.24.1 init --base aria"
+    init: "pnpm dlx shadcn@4.24.1 init --base base --preset nova"
+    alternatives: "pnpm dlx shadcn@4.24.1 init --base radix --preset nova | pnpm dlx shadcn@4.24.1 init --base aria --preset nova"
     note: "The components are copied into the project and become its code. They import the npm packages `cn` (class merging) and `shadcn` (base styles), so keep both. Always declare the primitive base explicitly."
   floating_ui:
     current: "0.27.20"

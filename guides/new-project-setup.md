@@ -44,10 +44,11 @@ echo 'minimumReleaseAge: 10080' > pnpm-workspace.yaml
 pnpm install
 git init
 pnpm pkg set packageManager=pnpm@12.29.0
+echo 26 > .nvmrc
 ```
 
-Create `.nvmrc` with a maintained Node.js release, such as `26`. CI reads this file, and it reads the
-version of pnpm from `packageManager`, so neither is written twice.
+`.nvmrc` has a maintained release of Node.js. CI reads this file, and it reads the version of pnpm from
+`packageManager`, so neither is written twice.
 
 `minimumReleaseAge` makes each new version of a package [wait 7 days](../stack/security.md#wait-before-a-new-version). Write it
 before the first `pnpm install`: later, pnpm refuses a lockfile that already has a newer version.
@@ -69,6 +70,7 @@ validated versions from `stack.yaml`; do not install the whole catalog.
 ```bash
 # Oxlint + Prettier
 pnpm add -D oxlint@^1.99.0 oxlint-tsgolint@^7.1.2000 prettier@^3.10.2 "stack-blueprint@github:barrosohub/stack-blueprint#v4.11.0"
+rm .oxlintrc.json # Vite created it, and Oxlint accepts only one configuration
 
 # Husky + lint-staged. Husky needs the `git init` of step 1.
 pnpm add -D husky@^9.1.7 lint-staged@^17.7.0
@@ -90,8 +92,7 @@ Add to `package.json`:
 }
 ```
 
-Delete the `.oxlintrc.json` that Vite created, and add `oxlint.config.ts` from the
-[Oxlint template](../templates/oxlint.config.md). In a monorepo, read the note in the
+Add `oxlint.config.ts` from the [Oxlint template](../templates/oxlint.config.md). In a monorepo, read the note in the
 [Husky template](../templates/husky-setup.md) first.
 
 ## Step 4: Configure TypeScript
@@ -103,7 +104,7 @@ pnpm add -D typescript@^7.0.2 @types/node@^26.6.12
 Type-check with `tsc -b`, never `tsc --noEmit`, because the root
 config only holds project references.
 
-See [templates/tsconfig.json.md](../templates/tsconfig.json.md) — ensure `strict: true` and path aliases.
+Replace the three files with the ones of [the TypeScript template](../templates/tsconfig.json.md).
 
 ## Step 5: Configure Vite
 
@@ -124,8 +125,7 @@ See [templates/vitest.config.md](../templates/vitest.config.md).
 
 ## Step 7: Create cn() Utility
 
-Projects with Tailwind need this helper. With shadcn/ui (step 10), use the
-[one-line version](../templates/cn-utility.md#with-shadcnui) instead. Otherwise:
+Projects with Tailwind need this helper. With shadcn/ui, skip this step, because step 10 creates it. Otherwise:
 
 ```bash
 pnpm add clsx@^2.1.1 tailwind-merge@^3.7.3
@@ -163,8 +163,13 @@ src/
 e2e/                    # Critical Playwright journeys
 ```
 
-The sample files of Vite break three rules of the linter, so the first commit would fail. Delete `src/App.tsx`,
-`src/App.css`, `src/index.css`, and `src/assets/`, and start with these:
+The sample files of Vite break three rules of the linter, so the first commit would fail. Delete them:
+
+```bash
+rm -r src/App.tsx src/App.css src/index.css src/assets
+```
+
+Start with these files. The accessibility test of step 12 looks for `<main>`, and `pnpm test:unit` fails without a test:
 
 ```tsx
 // src/main.tsx
@@ -186,8 +191,26 @@ createRoot(root).render(
 ```tsx
 // src/app/App.tsx
 export function App(): React.JSX.Element {
-  return <h1 className="text-2xl font-semibold">My project</h1>;
+  return (
+    <main>
+      <h1 className="text-2xl font-semibold">My project</h1>
+    </main>
+  );
 }
+```
+
+```tsx
+// src/app/App.test.tsx
+import { render, screen } from "@testing-library/react";
+
+import { App } from "@/app/App";
+
+describe("App", () => {
+  it("shows the name of the project", () => {
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "My project" })).toBeVisible();
+  });
+});
 ```
 
 ```css
@@ -214,9 +237,37 @@ Use the official CLI for baseline setup. Do not manually recreate base
 files the CLI already generates.
 
 ```bash
-pnpm dlx shadcn@4.24.1 init --base base
+pnpm dlx shadcn@4.24.1 init --base base --preset nova
+rm -r src/lib
+```
+
+Without `--preset`, the command asks for a style. An agent cannot answer, and then the command ends without an error
+and without a change. The other styles are in the list that it shows.
+
+Change these fields of `components.json`, so that the components go to the folders of step 8:
+
+```json
+{
+  "aliases": {
+    "components": "@/shared/components",
+    "ui": "@/shared/components/ui",
+    "hooks": "@/shared/hooks",
+    "lib": "@/shared/utils",
+    "utils": "@/shared/utils/cn"
+  }
+}
+```
+
+```typescript
+// src/shared/utils/cn.ts
+export { cn } from "cn";
+```
+
+```bash
 pnpm dlx shadcn@4.24.1 add button input dialog
 ```
+
+If the CLI creates a folder named `@`, the alias is missing in the root `tsconfig.json` (step 4).
 
 ## Step 11: DESIGN.md Design Contract (Optional, Provisional)
 
@@ -267,9 +318,16 @@ Apply the profiles in [stack/reliability.md](../stack/reliability.md).
 
 ### Typed Environment
 
-Create `src/config/env.ts` from
+Create `src/config/env.ts` and `.env.example` from
 [templates/env-contract.md](../templates/env-contract.md). Every `VITE_*` value
 is public client configuration and MUST NOT contain a secret.
+
+```bash
+pnpm add zod@^4.6.7
+cp .env.example .env.local # Your own values. Git ignores this file
+```
+
+The values are checked when the application imports `env`. Without an API, remove `VITE_API_BASE_URL` from both files.
 
 ### E2E and Accessibility
 
@@ -278,6 +336,7 @@ For every user-facing deployed application:
 ```bash
 pnpm add -D @playwright/test@^1.66.0 @axe-core/playwright@^4.14.1
 pnpm exec playwright install
+printf "test-results/\nplaywright-report/\n" >> .gitignore
 ```
 
 Copy [templates/playwright.config.md](../templates/playwright.config.md), define
@@ -310,7 +369,20 @@ malformed-payload scenarios.
 ## Step 13: Verify Setup
 
 Copy the `scripts` from the [CI template](../templates/github-actions-ci.md#required-package-scripts) to `package.json`.
-Create `blueprint.config.json` with the [profiles of your project](agent-consumption.md#apply-to-a-repository). Then:
+Create `blueprint.config.json` with the [profiles of your project](agent-consumption.md#apply-to-a-repository).
+Say which browsers you support, with [what the page must answer](../targets/browser.md#support-policy). This is a start:
+
+```md
+<!-- docs/browser-support.md -->
+
+# Browser support
+
+- **Browsers:** Baseline Widely Available, on desktop and mobile. No embedded webviews.
+- **Use:** keyboard, touch, and screen reader. The page works with a zoom of 400%.
+- **Review:** every six months, with the analytics of the product.
+```
+
+Then commit, and run each command. All of them pass in a new project:
 
 ```bash
 pnpm typecheck   # Whole-project typecheck
