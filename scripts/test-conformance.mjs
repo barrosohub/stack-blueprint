@@ -591,7 +591,27 @@ try {
       { decisions: [keep("redux")], waivers: [waiver(BANNED)] },
       ["redux", "react-scripts"],
       0,
-      banned("waived", "react-scripts@1\\.0\\.0"),
+      /"id": "core\.no-banned-packages",[^{]*"status": "waived"[^{]*"observed": "react-scripts@1\.0\.0",\s*"kept": \[\s*"redux@1\.0\.0"\s*\],[^}]*\},\s*"decision": \{/,
+    ],
+    [
+      "kept-with-an-old-waiver",
+      {
+        decisions: [keep("redux")],
+        waivers: [{ ...waiver(BANNED), expires: "2020-01-01" }],
+      },
+      ["redux"],
+      0,
+      banned("decided", "redux@1\\.0\\.0"),
+    ],
+    [
+      "kept-does-not-renew-a-waiver",
+      {
+        decisions: [keep("redux")],
+        waivers: [{ ...waiver(BANNED), expires: "2020-01-01" }],
+      },
+      ["redux", "react-scripts"],
+      1,
+      banned("fail", "react-scripts@1\\.0\\.0"),
     ],
     [
       "kept-and-absent",
@@ -619,7 +639,14 @@ try {
       { decisions: [keep("left-pad")] },
       [],
       2,
-      /left-pad is not a banned package/,
+      /left-pad is not a banned package\n/,
+    ],
+    [
+      "kept-by-the-name-of-the-technology",
+      { decisions: [keep("next.js")] },
+      [],
+      2,
+      /next\.js is not a banned package\. Use next\n/,
     ],
     [
       "kept-twice",
@@ -641,6 +668,26 @@ try {
       withConfig(config, withPackages(...installed)),
       code,
       expected,
+    );
+  }
+
+  // `unsafe` counts in every registry.
+  for (const [checkIt, name] of [
+    [checkRust, "chrono"],
+    [checkGo, "github.com/dgrijalva/jwt-go"],
+    [checkGo, "github.com/golang/protobuf"],
+    [checkPython, "python-jose"],
+  ]) {
+    checkIt(
+      `banned-kept-${name.replaceAll("/", "-")}`,
+      (project) => {
+        const path = resolve(project, "blueprint.config.json");
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        config.decisions = [keep(name)];
+        writeFileSync(path, JSON.stringify(config));
+      },
+      2,
+      new RegExp(`${name} has a known defect or no maintainer`),
     );
   }
 

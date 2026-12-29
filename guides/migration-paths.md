@@ -9,6 +9,9 @@ tier: 2
 
 > How to migrate from common legacy setups to the Stack Blueprint.
 
+**First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
+already decided to move.
+
 ## Blueprint 4.9 → 4.10
 
 Configurations stay valid, and no project starts to fail. These steps are recommended:
@@ -391,8 +394,8 @@ Land runtime/config prerequisites first, then tools, then optional capability ch
 3. Move API routes to a Worker/BFF (`@cloudflare/vite-plugin`) or the existing
    backend; keep `fetch` + Zod boundaries.
 4. Replace `NEXT_PUBLIC_*` with `VITE_*` and re-check the CSP.
-5. Migrate behind a parallel preview with tested rollback; keep a time-boxed
-   waiver only while the migration runs.
+5. Migrate behind a parallel preview with tested rollback. A waiver with a date
+   shows when the migration should end.
 
 ## From Jest → Vitest
 

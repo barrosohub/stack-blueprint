@@ -166,8 +166,7 @@ and it never expires:
 
 Reports count decisions separately, so they stay visible. A requirement cannot have a decision and a waiver.
 
-**To keep a banned technology in an existing project,** name each package. A banned package that you do not name still fails,
-also when somebody adds it later:
+**To keep a banned technology in an existing project,** name each package. A banned package that you do not name still fails:
 
 ```json
 {
@@ -180,8 +179,12 @@ also when somebody adds it later:
 ```
 
 A package marked `unsafe` in [`stack.yaml`](../stack.yaml) has a known defect or no maintainer, so it accepts only a waiver with
-a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. An
+a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. Until its date, the waiver covers every
+other banned package, also one that somebody adds later. An
 [agent](project-stage.md) never writes this decision alone. Versions of the checker before 4.11 refuse `packages`.
+
+A decision keeps the library, and not an old version of it: the checker does not look for vulnerabilities, so keep a supported version
+without known ones. The lint preset does not read decisions. [Lower that rule](../templates/oxlint.config.md) in the project.
 
 An established project with another bundler and another test runner needs four decisions: `core.no-banned-packages`, with the names of
 its packages, `frontend.vite`, `frontend.vite-config`, and `frontend.vitest`. The same reason can serve all of them.

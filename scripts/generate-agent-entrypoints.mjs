@@ -182,10 +182,14 @@ const watched = Object.values(stack.watching.tools)
   .map(({ name }) => name)
   .join(", ");
 
-// These have a known defect or no maintainer.
-function unsafe(bans) {
-  const names = bans.filter((ban) => ban.unsafe).map(({ name }) => name);
-  return names.length > 0 ? `, but not ${names.join(", ")}` : "";
+// What an existing project can do with a banned technology that it already has.
+function exceptions(bans) {
+  const names = (list) => list.map(({ name }) => name).join(", ");
+  const unsafe = bans.filter((ban) => ban.unsafe);
+  const waiver =
+    "a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave it";
+  if (unsafe.length === bans.length) return `Each one has ${waiver}.`;
+  return `The owner of an existing project can keep one with a decision that names its packages, as in \`packages: ["redux"]\`. These have ${waiver}: ${names(unsafe)}.`;
 }
 
 function guide(stackId) {
@@ -202,6 +206,9 @@ ${bullets(contract.foundations)}
 
 ## Required
 
+A new project follows all of them. In an established project, the rules about security, data, and accessibility apply too. For one about
+structure, tools, or hosting, keep what works, and offer the owner a recorded decision instead of a migration.
+
 ${bullets(rulesFor(stackId, "required"))}
 
 ## Defaults
@@ -214,8 +221,7 @@ ${bullets(rulesFor(stackId, "default"))}
 ## Never
 
 ${bullets(contract.prohibited)}
-- Do not add a banned technology: ${bans.map(({ name }) => name).join(", ")}. The owner of an existing project can keep one with a
-  decision${unsafe(bans)}.
+- Do not add a banned technology: ${bans.map(({ name }) => name).join(", ")}. ${exceptions(bans)}
 - Only watched today: ${watched}. The reasons, and what to use instead: ${repository}/blob/main/stack.yaml
 
 ## Technologies

@@ -16,7 +16,7 @@ before the recommendation.
 | --------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | **New**         | Empty, or only what a generator wrote                                       | The defaults for its stack                                                                                |
 | **Small**       | It has code, nobody depends on it, and the team can still change it cheaply | Security and tests first. Then an agent may offer one replacement, with its cost, and wait for the answer |
-| **Established** | People depend on it, or it has real data                                    | The stack stays. Better security, tests, and accessibility in what is there, in small steps               |
+| **Established** | People depend on it, it has real data, or a change is expensive             | The stack stays. Better security, tests, and accessibility in what is there, in small steps               |
 
 **What decides is who depends on it, and what a mistake costs.** These are only hints:
 
@@ -45,6 +45,10 @@ happens if nothing changes. One at a time.
 
 "Our tool is faster" and "the blueprint recommends it" are not reasons to migrate.
 
+**Security has no stage.** An agent always reports a dependency with a known defect, without a maintainer, or without support, and proposes
+its replacement with a date. A decision keeps a library, and not an old version of it: stay on a supported version without known
+vulnerabilities.
+
 ### When somebody asks for a migration
 
 It can make sense when a problem was measured and could not be solved where it is, when the technology lost its support, or when
@@ -62,4 +66,6 @@ The [migration guide](migration-paths.md) has the steps for each technology.
 The blueprint covers React with TypeScript, Rust, Go, and Python. In another one, such as C#, Ruby on Rails, PHP, Angular, or
 Vue, an agent says so first. It selects no profile, does not run the checker, and gives no score, because a score would look like
 an approval. It can still help with [the practices that are true in every technology](../agents/any-stack.md): security,
-dependencies, access, accessibility, tests, and simple code. It does not propose another language.
+dependencies, access, accessibility, tests, and simple code. KISS, DRY, YAGNI, and clean code are there as questions that somebody can
+answer, such as who uses this part today, because a slogan can be a reason to rewrite code that works. It does not propose another
+language.

@@ -10,7 +10,8 @@
 ## Before you change anything
 
 - Inspect the consuming repository before proposing dependencies or file changes.
-- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, or it has real data. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement at a time, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and never propose a migration that nobody asked for. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md.
+- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, it has real data, or a change is expensive. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. More: https://github.com/barrosohub/stack-blueprint/blob/main/guides/project-stage.md.
+- In a new project, use the defaults. In a small one, fix security and tests first; you may then offer one replacement at a time, with its cost, and wait for the answer. In an established one, keep the stack, improve what is there in small steps that can go back, and do not propose a migration that nobody asked for. Security has no stage: always report a dependency with a known defect, without a maintainer, or without support, and propose its replacement with a date.
 - Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first.
 - Activate only profiles and capabilities supported by explicit project evidence.
 - Run the applicable project checks and the conformance checker after changes.
@@ -20,6 +21,9 @@
 - Start from the lowest total cost: no new component, then a permanent free tier, then a low fixed price. When you propose something new, name its free option, the limit that ends it, and the next price. For a new stack, show a table with each part, its cost today, its limit, its next price, and the total. Choose a paid option when it delivers more for the resources it uses. Cost never justifies data loss, a security gap, or an unmaintained dependency, and is not a reason by itself to migrate an existing project.
 
 ## Required
+
+A new project follows all of them. In an established project, the rules about security, data, and accessibility apply too. For one about
+structure, tools, or hosting, keep what works, and offer the owner a recorded decision instead of a migration.
 
 - Write strict TypeScript. Never use `any`; use `unknown` with type guards.
 - Organize code by feature in `src/features/`, not by file type.
@@ -65,8 +69,7 @@ works and suggest recording it as a decision, instead of migrating without being
 - Do not propose or install a technology that is only in `watching` in `stack.yaml`. If the user asks for one, show its blockers and what to use instead first, and record the decision.
 - Do not infer optional profiles from preference alone.
 - Do not publish production source maps by default; upload them privately and remove them from public artifacts when observability requires them.
-- Do not add a banned technology: any (type), redux, mobx, styled-components, emotion, css-in-js (any), jest, moment, dayjs, formik, yup, product UI class components, deep relative imports, webpack, rspack, parcel, create-react-app, next.js. The owner of an existing project can keep one with a
-  decision, but not create-react-app.
+- Do not add a banned technology: any (type), redux, mobx, styled-components, emotion, css-in-js (any), jest, moment, dayjs, formik, yup, product UI class components, deep relative imports, webpack, rspack, parcel, create-react-app, next.js. The owner of an existing project can keep one with a decision that names its packages, as in `packages: ["redux"]`. These have a known defect or no maintainer, so an existing project needs a waiver with a date, and a plan to leave it: create-react-app.
 - Only watched today: SurrealDB, FalkorDB, Semantica. The reasons, and what to use instead: https://github.com/barrosohub/stack-blueprint/blob/main/stack.yaml
 
 ## Technologies

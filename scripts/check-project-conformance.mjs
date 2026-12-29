@@ -100,8 +100,11 @@ function checkKeptPackages(decisions) {
     }
     for (const name of packages) {
       if (!known.includes(name)) {
+        // The guides show the name of the technology, such as `next.js`.
+        const entry = stack.banned.find((one) => one.name === name);
+        const packages = entry ? names([entry]) : [];
         throw new Error(
-          `Invalid consumer config: ${name} is not a banned package`,
+          `Invalid consumer config: ${name} is not a banned package${packages.length > 0 ? `. Use ${packages.join(", ")}` : ""}`,
         );
       }
       if (unsafe.includes(name)) {
@@ -713,13 +716,14 @@ function inspectProject({
     requirement,
     satisfied,
     observed,
-    decision = decisionById.get(requirement.id),
+    { kept = [], decided = true } = {},
   ) {
+    const decision = decisionById.get(requirement.id);
     const waiver = waiverById.get(requirement.id);
     const activeWaiver = waiver && waiver.expires >= today;
     const status = satisfied
       ? "pass"
-      : decision
+      : decision && decided
         ? "decided"
         : activeWaiver
           ? "waived"
@@ -734,6 +738,7 @@ function inspectProject({
       expected: requirement.expected ??
         requirement.any_of ?? [requirement.name],
       observed,
+      kept: kept.length > 0 ? kept : undefined,
       waiver: activeWaiver ? waiver : undefined,
       decision,
       expired_waiver: Boolean(waiver && !activeWaiver),
@@ -917,11 +922,13 @@ function inspectProject({
       (pythonVersions.get(name) ?? []).map((version) => [name, version]),
     ),
   ];
-  const keep = decisionById.get(BANNED);
-  const refused = installedBanned.filter(
-    ([name]) => !keep?.packages.includes(withoutMajor(name)),
-  );
-  // The decision covers only the packages that it names. A waiver covers the others.
+  // The decision covers only the packages that it names. A waiver covers all the others.
+  const names = decisionById.get(BANNED)?.packages ?? [];
+  const found = (keep) =>
+    installedBanned
+      .filter(([name]) => names.includes(name) === keep)
+      .map((entry) => entry.join("@"));
+  const [kept, others] = [found(true), found(false)];
   add(
     "core",
     "packages",
@@ -932,12 +939,8 @@ function inspectProject({
       expected: ["no banned packages"],
     },
     installedBanned.length === 0,
-    observedMatches(
-      (refused.length > 0 ? refused : installedBanned).map((entry) =>
-        entry.join("@"),
-      ),
-    ),
-    refused.length > 0 ? null : keep,
+    observedMatches(others.length > 0 ? others : kept),
+    { kept, decided: others.length === 0 },
   );
 
   // Only a warning, and only for a project that has one: the choice may be a good one there.
@@ -1066,8 +1069,12 @@ function markdown(report) {
     const evidence = Array.isArray(finding.observed)
       ? finding.observed.join(", ")
       : (finding.observed ?? finding.expected.join(" or "));
+    const kept =
+      finding.kept && finding.status !== "decided"
+        ? `. Kept by a decision: ${finding.kept.join(", ")}`
+        : "";
     lines.push(
-      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${evidence} |`,
+      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${evidence}${kept} |`,
     );
   }
   if (report.checks) {

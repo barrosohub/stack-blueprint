@@ -26,9 +26,10 @@ The README said "If your project already has a stack, keep it". Three things sai
 
 ## Decision
 
-1. **An agent says the stage first:** new, small, or established. What decides is who depends on the project, and what a mistake
-   costs. Commits, lines, and age are only hints. When it is not clear, the agent asks, and the project counts as established.
-2. **Nobody proposes a migration in an established project** unless a person asks for it.
+1. **An agent says the stage first:** new, small, or established. What decides is who depends on the project, and what a mistake or a
+   change costs. Commits, lines, and age are only hints. When it is not clear, the agent asks, and the project counts as established.
+2. **An agent does not propose a migration in an established project** unless a person asks for it. Security has no stage: it always
+   reports a dependency with a known defect, without a maintainer, or without support, and proposes its replacement with a date.
 3. **An existing project can keep a banned technology with a decision,** without a date. The decision names each package, so a new
    one still fails.
 4. **What is not safe cannot stay without a date.** An entry with `unsafe` in `stack.yaml` has a known defect without a correction, or no
@@ -51,8 +52,10 @@ The README said "If your project already has a stack, keep it". Three things sai
 - No project that passes today fails. A waiver that exists keeps working.
 - A new project can also record this decision, because the checker does not know the stage. The owner and the date stay in the
   report, and an agent may not write the decision alone.
-- A checker before 4.11 refuses a configuration with `packages`.
-- We need the support dates of the technology in each review of `unsafe`. Today seven entries have it.
+- A checker before 4.11 refuses a configuration with `packages`. The skill on `main` already describes it, so the release follows the merge.
+- A waiver still covers every banned package that the decision does not name.
+- We need the support dates of the technology in each review of `unsafe`. Today eight entries have it. We did not decide
+  about Formik and Emotion, which had their last release in 2025-11 and 2024-12, without a notice that they ended.
 
 ## What would change this
 
@@ -61,7 +64,8 @@ The README said "If your project already has a stack, keep it". Three things sai
 
 ## Versioning
 
-**MINOR.** It adds a field, a page, and rules for agents.
+**MINOR.** It adds a field, a page, and rules for agents. No ban ends: each one stays for a new project, and only the exception of an existing
+one changes.
 
 ## Not verified
 

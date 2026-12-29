@@ -112,7 +112,7 @@ This skill works on its own, without a clone of the blueprint:
   or source tokens. When active, treat it as the visual contract.
 - Do not weaken a project-local instruction to satisfy the blueprint silently.
   Surface the conflict and request direction when it changes the outcome.
-- In an established project, do not propose to replace what works. Offer the owner a `decision` for a banned package that
+- In an established project, do not propose to replace what works. Always report what is not safe, and propose its replacement with a date. Offer the owner a `decision` for a banned package that
   stays; it names each one in `packages`. When the owner refuses to leave a package marked `unsafe`, offer a waiver with a date.
 - Do not write a `decision` on your own. Ask the owner first, and never use one to
   silence a requirement the project should still meet.

@@ -18,7 +18,8 @@ When two of these conflict, the first one in the list wins.
 A recommendation that cannot show its total cost and its limits is not ready.
 
 **The project comes before the recommendation.** A new project can start with our choices. A small one can change, when it
-helps. One that people use keeps what works, and a migration needs a problem that somebody measured. When we do not cover a
+helps. One that people use keeps what works, and a migration needs a reason: a security problem, the end of support, or a problem that somebody
+measured. When we do not cover a
 technology, we say so, and offer only [what is true in every one](agents/any-stack.md). The
 [stages](guides/project-stage.md) say how to tell them apart.
 
