@@ -557,8 +557,10 @@ create index reminders_person on reminders (person_id, id);
 ### Change `src/lib.rs`
 
 ```diff
+ pub mod error;
++pub mod login;
+@@
  pub mod notes;
-+pub mod person;
 +pub mod reminders;
 @@
 -    let api = notes::router().merge(clock::router().with_state(()));
@@ -567,7 +569,7 @@ create index reminders_person on reminders (person_id, id);
 +        .merge(clock::router().with_state(()));
 ```
 
-### `src/person.rs`
+### `src/login.rs`
 
 ```rust
 //! Who sent the request.
@@ -596,7 +598,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     error::{ApiError, ErrorBody},
-    person::Person,
+    login::Person,
 };
 
 pub fn router() -> OpenApiRouter<PgPool> {
@@ -755,7 +757,7 @@ async fn delete_reminder(
 ### `tests/reminders.rs`
 
 ```rust
-use api::person::Person;
+use api::login::Person;
 use axum::{
     Extension, Router,
     body::Body,
