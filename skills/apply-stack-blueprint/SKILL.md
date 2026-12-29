@@ -16,7 +16,8 @@ This skill works on its own, without a clone of the blueprint:
   [references/frontend.md](references/frontend.md) for a web or desktop UI,
   [references/rust.md](references/rust.md) for a Rust API, tool, or library,
   [references/go.md](references/go.md) for a Go one,
-  [references/python.md](references/python.md) for a Python one.
+  [references/python.md](references/python.md) for a Python one,
+  [references/any-stack.md](references/any-stack.md) for a technology that the blueprint does not cover.
 - The checker runs with `npx`. It needs Node.js 22.22 or later and network access.
 - Details and templates for one layer are at
   <https://github.com/barrosohub/stack-blueprint>, in `stack/` and `templates/`. Open
@@ -30,7 +31,13 @@ This skill works on its own, without a clone of the blueprint:
 1. Inspect the target repository without writing. Read its agent instructions,
    manifest (`package.json`, `Cargo.toml`, `go.mod`, or `pyproject.toml`), lockfile, build and test configs, CI,
    targets, and product docs.
-2. If the project has no supported stack, say so and stop instead of forcing one.
+2. Say which stage the project is in: new, small, or established. The first rules of each reference say how to tell, and what
+   each one allows. When the repository does not show who depends on it, ask, and treat it as established until you know.
+   If the project has no supported stack, say that the blueprint does not cover it yet, and follow
+   [references/any-stack.md](references/any-stack.md) instead of the steps below: no profile, no checker, and no score. When only
+   a part of the repository has a supported stack, do this for the other part.
+   When the person reports a leak or an attack, that comes before the next steps: propose how to contain it, ask before you touch
+   production, keys, or data, and keep the logs.
 3. Select profiles from the "Profiles" table in the reference. `core` is implicit, and
    every UI profile already includes `frontend`, `rust-api` includes `rust`, `go-api` includes `go`, and
    `python-api` includes `python`; list a
@@ -38,7 +45,8 @@ This skill works on its own, without a clone of the blueprint:
    repository evidence support it. Ask first when an ambiguous profile would change
    the architecture or the installed capabilities. A TypeScript Worker with no page uses `frontend`, with a
    recorded decision for each React and Vite requirement.
-4. Write the selection to `blueprint.config.json`, in the format below. If creating the
+4. Write the selection to `blueprint.config.json`, in the format below. Leave decisions and waivers out of the first run, because their
+   IDs come from its report. If creating the
    file is not authorized yet, work on a copy of the project or ask.
 5. Run the checker before any other change:
 
@@ -71,6 +79,13 @@ This skill works on its own, without a clone of the blueprint:
       "reason": "Unit tests run on node --test; no component needs a DOM.",
       "owner": "web-team",
       "decided": "2026-12-24"
+    },
+    {
+      "id": "core.no-banned-packages",
+      "packages": ["redux", "react-redux"],
+      "reason": "Redux works here, and customers would gain nothing from a change.",
+      "owner": "web-team",
+      "decided": "2026-12-29"
     }
   ],
   "waivers": [
@@ -99,14 +114,19 @@ This skill works on its own, without a clone of the blueprint:
   or source tokens. When active, treat it as the visual contract.
 - Do not weaken a project-local instruction to satisfy the blueprint silently.
   Surface the conflict and request direction when it changes the outcome.
+- In an established project, do not propose to replace what works. Always report what is not safe, and propose first the
+  corrected version of the same library. Offer the owner a `decision` for a banned package that
+  stays; it names each one in `packages`. For one with a known defect or without a maintainer,
+  offer a waiver with a date and a plan to leave it.
 - Do not write a `decision` on your own. Ask the owner first, and never use one to
   silence a requirement the project should still meet.
 
 ## Output Contract
 
-Return these sections in order:
+Return these sections in order, after you read the repository. Without a supported stack, return only the stage, the practices that
+are missing and where, and what you did not verify.
 
-1. `profiles`: selected and resolved profiles, with activation evidence.
+1. `profiles`: the stage of the project and what showed it, and the selected and resolved profiles, with activation evidence.
 2. `findings`: conformance failures and warnings before the changes.
 3. `plan`: Impact Preflight and authorized changes, with the files changed.
 4. `verification`: project checks and conformance after the changes, with the evidence

@@ -1,7 +1,7 @@
 ---
 title: "Frontend Build & Test"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-29"
 tier: 1
 ---
 
@@ -25,9 +25,9 @@ the mandatory unit and integration runner on the same Vite pipeline.
 - SSR/SSG is optional and must stay Vite-based. React Router 8 framework mode is
   the supported path today; TanStack Start and Void remain under evaluation.
 - webpack, Rspack/Rsbuild, Parcel, Create React App (`react-scripts`), and
-  Next.js are banned in `stack.yaml` and fail conformance. An exception requires
-  explicit developer approval recorded as a time-boxed `core.no-banned-packages`
-  waiver with an owner and expiry date.
+  Next.js are banned in `stack.yaml` and fail conformance. An existing project can
+  keep the one that works, with a [decision of its owner](../guides/agent-consumption.md#decisions). Create React App has no
+  maintainer, so it accepts only a waiver with a date.
 
 ### Native-Speed Tooling Policy
 

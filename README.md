@@ -102,13 +102,13 @@ This is part of the result for [Remote Jobs for Devs](https://github.com/barroso
 - Findings: 33 passed, 0 failed, 0 waived, 2 decided, 1 warnings
 ```
 
-The score shows that files, versions, and scripts exist, not that they work. Add `--run` to also run the project's own checks, only in projects you trust.
+The score shows that files, versions, and scripts exist, not that they work or that the project is secure. Add `--run` to also run the project's own checks, only in projects you trust.
 
 ## The stacks
 
 You install only what your project needs. Optional items stay out until something asks for them.
 
-Starting from nothing? Use **React** for the interface and **[Rust first](rationale/why-rust-first.md)** for the backend. [Python](stack/python.md#when-to-use-it) is for work that depends on its libraries, such as machine learning. If your project already has a stack, keep it.
+Starting from nothing? Use **React** for the interface and **[Rust first](rationale/why-rust-first.md)** for the backend. [Python](stack/python.md#when-to-use-it) is for work that depends on its libraries, such as machine learning. If your project already has a stack, [keep it](guides/project-stage.md). In a technology that we do not cover yet, such as C# or Ruby on Rails, an agent can still use [the practices for any stack](agents/any-stack.md), without a profile or a score.
 
 ### Frontend: React and TypeScript
 
@@ -241,3 +241,7 @@ Copyright 2026 Barroso Filho. Stack Blueprint is open source under the [Apache L
 **What you copy into your project is also under the [MIT License](templates/LICENSE-MIT), at your choice:** `templates/`, `blueprint.config.example.json`, and the code blocks in `stack/`, `guides/`, `targets/`, `agents/`, `llms-full.txt`, this README, and the skill `apply-stack-blueprint`.
 
 **The project that you create with the blueprint is yours,** with the license that you choose. This is a summary, and the text of each license decides. Versions up to 4.8.2 stay under the MIT License.
+
+**The name and the logo are not part of the license.** You can say that you use Stack Blueprint. A modified version that you publish needs [another name and another logo](TRADEMARKS.md).
+
+**There is no guarantee.** The recommendations, the checks, and the prices help you decide, and what an agent writes with them can be wrong. Test the result in your own project.

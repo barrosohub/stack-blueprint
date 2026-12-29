@@ -22,7 +22,7 @@ const skills = [
 const mit = ["templates/LICENSE-MIT", "docs/agents/LICENSE"];
 const generated = [
   ...["llms.txt", "llms-full.txt"],
-  ...["frontend", "rust", "go", "python"].flatMap((guide) => [
+  ...["frontend", "rust", "go", "python", "any-stack"].flatMap((guide) => [
     `agents/${guide}.md`,
     `${SKILL}/references/${guide}.md`,
   ]),

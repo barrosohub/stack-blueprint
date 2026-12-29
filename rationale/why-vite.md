@@ -1,6 +1,6 @@
 ---
 title: "Why Vite"
-updated: "2026-12-11"
+updated: "2026-12-29"
 tier: 3
 ---
 
@@ -44,7 +44,7 @@ the same pipeline. This is the Vite-First Build Policy (ADR-002, reinforced by
 | Rspack / Rsbuild  | Native speed, but webpack-compatible ecosystem separate from Vite, Vitest, and our plugins; banned |
 | Parcel            | Smaller plugin ecosystem and no shared test pipeline; banned                                       |
 | Create React App  | Deprecated by the React team; banned                                                               |
-| Next.js/Turbopack | Non-Vite meta-framework coupling routing, rendering, and hosting; banned without a recorded waiver |
+| Next.js/Turbopack | Non-Vite meta-framework coupling routing, rendering, and hosting; banned in a new project          |
 | esbuild (direct)  | Builder only, and Vite 8 no longer depends on it for bundling or minification                      |
 
 ## Evidence Snapshot (2026-12-11)

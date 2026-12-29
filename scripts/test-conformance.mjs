@@ -560,11 +560,193 @@ try {
     /cannot have both a waiver and a decision/,
   );
 
+  const BANNED = "core.no-banned-packages";
+  const keep = (...packages) => ({ ...decision(BANNED), packages });
+  const withPackages =
+    (...names) =>
+    (pkg) => {
+      for (const name of names) pkg.dependencies[name] = "1.0.0";
+    };
+  const banned = (status, observed) =>
+    new RegExp(
+      `"id": "core\\.no-banned-packages",[^{]*"status": "${status}"[^{]*"observed": \\[?\\s*"${observed}"`,
+    );
+  for (const [name, config, installed, code, expected] of [
+    [
+      "kept",
+      { decisions: [keep("redux", "next")] },
+      ["redux", "next"],
+      0,
+      banned("decided", 'redux@1\\.0\\.0",\\s*"next@1\\.0\\.0'),
+    ],
+    [
+      "kept-does-not-cover-another",
+      { decisions: [keep("redux")] },
+      ["redux", "moment"],
+      1,
+      banned("fail", "moment@1\\.0\\.0"),
+    ],
+    [
+      "kept-with-a-waiver-for-another",
+      { decisions: [keep("redux")], waivers: [waiver(BANNED)] },
+      ["redux", "react-scripts"],
+      0,
+      /"id": "core\.no-banned-packages",[^{]*"status": "waived"[^{]*"observed": "react-scripts@1\.0\.0",\s*"kept": \[\s*"redux@1\.0\.0"\s*\],[^}]*\},\s*"decision": \{/,
+    ],
+    [
+      "kept-with-an-old-waiver",
+      {
+        decisions: [keep("redux")],
+        waivers: [{ ...waiver(BANNED), expires: "2020-01-01" }],
+      },
+      ["redux"],
+      0,
+      banned("decided", "redux@1\\.0\\.0"),
+    ],
+    [
+      "kept-does-not-renew-a-waiver",
+      {
+        decisions: [keep("redux")],
+        waivers: [{ ...waiver(BANNED), expires: "2020-01-01" }],
+      },
+      ["redux", "react-scripts"],
+      1,
+      banned("fail", "react-scripts@1\\.0\\.0"),
+    ],
+    [
+      "kept-and-absent",
+      { decisions: [keep("redux")] },
+      [],
+      0,
+      /"id": "core\.no-banned-packages",[^{]*"status": "pass"/,
+    ],
+    [
+      "kept-without-names",
+      { decisions: [decision(BANNED)] },
+      [],
+      2,
+      /needs packages, with the name of each one to keep/,
+    ],
+    [
+      "kept-unsafe",
+      { decisions: [keep("react-scripts")] },
+      [],
+      2,
+      /react-scripts has a known defect or no maintainer/,
+    ],
+    [
+      "kept-unknown",
+      { decisions: [keep("left-pad")] },
+      [],
+      2,
+      /left-pad is not a banned package\n/,
+    ],
+    [
+      "kept-unsafe-by-the-name-of-the-technology",
+      { decisions: [keep("Create-React-App")] },
+      [],
+      2,
+      /Create-React-App has a known defect or no maintainer/,
+    ],
+    [
+      "kept-without-a-package",
+      { decisions: [keep("any (type)")] },
+      [],
+      2,
+      /the checker does not look for any \(type\), so it needs no decision/,
+    ],
+    [
+      "kept-by-the-name-of-the-technology",
+      { decisions: [keep("next.js")] },
+      [],
+      2,
+      /next\.js is the name of a technology\. Write its packages: next\n/,
+    ],
+    [
+      "kept-twice",
+      { decisions: [keep("redux"), keep("next")] },
+      [],
+      2,
+      /IDs must be unique/,
+    ],
+    [
+      "packages-in-another-decision",
+      { decisions: [{ ...decision("frontend.react"), packages: ["redux"] }] },
+      [],
+      2,
+      /only a decision for core\.no-banned-packages has packages/,
+    ],
+  ]) {
+    check(
+      `banned-${name}`,
+      withConfig(config, withPackages(...installed)),
+      code,
+      expected,
+    );
+  }
+
+  // The report for people shows it too.
   check(
-    "banned-package-needs-waiver",
-    withConfig({ decisions: [decision("core.no-banned-packages")] }),
-    2,
-    /accepts only an expiring waiver/,
+    "banned-kept-in-markdown",
+    withConfig(
+      { decisions: [keep("redux")] },
+      withPackages("redux", "react-scripts"),
+    ),
+    1,
+    /\| fail \| error \| `core\.no-banned-packages` \| `core` \| react-scripts@1\.0\.0\. Kept by a decision: redux@1\.0\.0 \|/,
+    ["--format", "markdown"],
+  );
+
+  // `unsafe` counts in every registry.
+  for (const [checkIt, name] of [
+    [checkRust, "chrono"],
+    [checkGo, "github.com/dgrijalva/jwt-go"],
+    [checkGo, "github.com/golang/protobuf"],
+    [checkPython, "python-jose"],
+  ]) {
+    checkIt(
+      `banned-kept-${name.replaceAll("/", "-")}`,
+      (project) => {
+        const path = resolve(project, "blueprint.config.json");
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        config.decisions = [keep(name)];
+        writeFileSync(path, JSON.stringify(config));
+      },
+      2,
+      new RegExp(`${name} has a known defect or no maintainer`),
+    );
+  }
+
+  // The four decisions that guides/agent-consumption.md gives to a project that stays on webpack.
+  const onWebpack =
+    (...ids) =>
+    (project) => {
+      withConfig(
+        {
+          decisions: [
+            keep("webpack", "jest", "redux"),
+            ...ids.map((id) => decision(id)),
+          ],
+        },
+        (pkg) => {
+          delete pkg.devDependencies.vite;
+          delete pkg.devDependencies.vitest;
+          withPackages("webpack", "jest", "redux")(pkg);
+        },
+      )(project);
+      rmSync(resolve(project, "vite.config.ts"));
+    };
+  check(
+    "established-project-on-webpack",
+    onWebpack("frontend.vite", "frontend.vite-config", "frontend.vitest"),
+    0,
+    /"status": "pass"[\s\S]*"decided": 4\n/,
+  );
+  check(
+    "established-project-without-a-decision",
+    onWebpack("frontend.vite", "frontend.vite-config"),
+    1,
+    /"id": "frontend\.vitest",[^{]*"status": "fail"/,
   );
 
   // A watched technology is only a warning, and a decision silences it.
