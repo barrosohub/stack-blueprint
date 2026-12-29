@@ -59,8 +59,19 @@ This skill works on its own, without a clone of the blueprint:
 
 6. Present an Impact Preflight: selected profiles, evidence, missing requirements,
    exact files and dependencies affected, commands, risks, and rollback approach.
-7. Apply only authorized changes. Prefer official CLIs after the preflight, pin
+7. Before you add a package, ask the public registry about its name, because a model can invent one:
+
+   ```sh
+   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 package <npm|crates|pypi|go> <name>...
+   ```
+
+   Do not ask about a private package. Exit code 1: do not install it, and do not guess another name. Look for the package in the official documentation of the
+   tool. Exit code 2: say that the name is not confirmed, and do not install it. Exit code 3: tell the person
+   what the last lines say, and wait.
+
+   Apply only authorized changes. Prefer official CLIs after the preflight, pin
    reproducible inputs, preserve unrelated work, and never expose secrets.
+
 8. Run the project's own typecheck, lint, unit, build, browser, security,
    accessibility, and release checks that apply.
 9. Run the checker again with `--run`, which also executes the project's typecheck,

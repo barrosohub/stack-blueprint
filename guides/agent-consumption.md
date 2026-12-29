@@ -96,6 +96,9 @@ without a workspace. Then only the range counts.
 
 For a project that uses none of the four stacks, do not run the checker: use [the practices for any stack](../agents/any-stack.md).
 
+The checker reads files and uses no network by itself. With `--run`, the tools of the project can use it. Another command,
+[`package`](../stack/security.md#packages-that-nobody-published), asks a public registry if a package exists.
+
 ## Rust Projects
 
 The checker reads `Cargo.toml`, `Cargo.lock`, and `rust-toolchain.toml`, and does not need
