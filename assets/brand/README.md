@@ -23,6 +23,7 @@ everywhere.
 
 ## Use
 
+- Read [when you can use the name and the logo](../../TRADEMARKS.md).
 - Keep the mark at 16 px or larger, and leave free space of at least one slab around it.
 - Do not stretch the logo, change its colors, or add effects.
 - In Markdown, use `<picture>` with the dark file for `prefers-color-scheme: dark`.
