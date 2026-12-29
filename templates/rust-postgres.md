@@ -535,12 +535,15 @@ async fn unknown_note_is_not_found(pool: PgPool) {
 
 Use this part when the API has a [login](../stack/rust.md#login), and skip it when it has none. Each query has the
 person of the session, and not only the ID, so a person reads, changes, and deletes only their own rows.
-An ID of another person gets the same answer as one that does not exist, so nobody learns that it exists. The
+An ID of another person gets the same answer as one that does not exist, so the answer does not say that it exists. The
 [security page](../stack/security.md#access-to-each-object) has the rules, also for keys, files, and caches.
 
-The template has no login, so the last step is yours: after you check the session, add `Person` to the request. Until
-then, these routes answer 500 to everybody. When the project has a table of users, add
-`references users (id) on delete cascade` to `person_id`.
+**Connect your login.** The template has none, so until then these routes answer 401 to everybody. Write a middleware that reads
+the session, and adds `Person` to the extensions of the request when the session is valid. It lets the other requests pass,
+because each route with `Person` refuses them. So `/health` stays open, and the tests below stay the same.
+
+When the project has a table of users, add `references users (id) on delete cascade` to `person_id`. When another migration
+already has the number 0008, use the next free one.
 
 ### `migrations/0008_reminders.sql`
 
@@ -569,15 +572,38 @@ create index reminders_person on reminders (person_id, id);
 +        .merge(clock::router().with_state(()));
 ```
 
+### Change `src/error.rs`
+
+```diff
+ pub enum ApiError {
++    #[error("log in first")]
++    LoggedOut,
+@@
+         let (status, code) = match &self {
++            Self::LoggedOut => (StatusCode::UNAUTHORIZED, "logged_out"),
+```
+
 ### `src/login.rs`
 
 ```rust
 //! Who sent the request.
 
-/// The person of the session. Your login adds it to the request with `Extension`, and no route reads
-/// it from the address or from the body.
+use axum::{extract::FromRequestParts, http::request::Parts};
+
+use crate::error::ApiError;
+
+/// The person of the session. Your login adds it to the extensions of the request, and no route
+/// reads it from the address or from the body.
 #[derive(Clone, Copy)]
 pub struct Person(pub i64);
+
+impl<S: Sync> FromRequestParts<S> for Person {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, ApiError> {
+        parts.extensions.get().copied().ok_or(ApiError::LoggedOut)
+    }
+}
 ```
 
 ### `src/reminders.rs`
@@ -587,7 +613,7 @@ pub struct Person(pub i64);
 
 use anyhow::Context;
 use axum::{
-    Extension, Json,
+    Json,
     extract::{Path, State},
     http::StatusCode,
 };
@@ -636,11 +662,15 @@ pub struct Reminder {
     post,
     path = "/reminders",
     request_body = NewReminder,
-    responses((status = 201, body = Reminder), (status = 422, body = ErrorBody)),
+    responses(
+        (status = 201, body = Reminder),
+        (status = 401, body = ErrorBody),
+        (status = 422, body = ErrorBody),
+    ),
 )]
 async fn create_reminder(
     State(pool): State<PgPool>,
-    Extension(Person(person)): Extension<Person>,
+    Person(person): Person,
     Json(input): Json<NewReminder>,
 ) -> Result<(StatusCode, Json<Reminder>), ApiError> {
     let reminder = sqlx::query_as!(
@@ -656,10 +686,14 @@ async fn create_reminder(
 }
 
 /// List the last 100 reminders.
-#[utoipa::path(get, path = "/reminders", responses((status = 200, body = Vec<Reminder>)))]
+#[utoipa::path(
+    get,
+    path = "/reminders",
+    responses((status = 200, body = Vec<Reminder>), (status = 401, body = ErrorBody)),
+)]
 async fn list_reminders(
     State(pool): State<PgPool>,
-    Extension(Person(person)): Extension<Person>,
+    Person(person): Person,
 ) -> Result<Json<Vec<Reminder>>, ApiError> {
     let reminders = sqlx::query_as!(
         Reminder,
@@ -677,11 +711,15 @@ async fn list_reminders(
     get,
     path = "/reminders/{id}",
     params(("id" = i64, Path)),
-    responses((status = 200, body = Reminder), (status = 404, body = ErrorBody)),
+    responses(
+        (status = 200, body = Reminder),
+        (status = 401, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    ),
 )]
 async fn read_reminder(
     State(pool): State<PgPool>,
-    Extension(Person(person)): Extension<Person>,
+    Person(person): Person,
     Path(id): Path<i64>,
 ) -> Result<Json<Reminder>, ApiError> {
     let reminder = sqlx::query_as!(
@@ -704,13 +742,14 @@ async fn read_reminder(
     request_body = NewReminder,
     responses(
         (status = 200, body = Reminder),
+        (status = 401, body = ErrorBody),
         (status = 404, body = ErrorBody),
         (status = 422, body = ErrorBody),
     ),
 )]
 async fn change_reminder(
     State(pool): State<PgPool>,
-    Extension(Person(person)): Extension<Person>,
+    Person(person): Person,
     Path(id): Path<i64>,
     Json(input): Json<NewReminder>,
 ) -> Result<Json<Reminder>, ApiError> {
@@ -732,11 +771,15 @@ async fn change_reminder(
     delete,
     path = "/reminders/{id}",
     params(("id" = i64, Path)),
-    responses((status = 204), (status = 404, body = ErrorBody)),
+    responses(
+        (status = 204),
+        (status = 401, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+    ),
 )]
 async fn delete_reminder(
     State(pool): State<PgPool>,
-    Extension(Person(person)): Extension<Person>,
+    Person(person): Person,
     Path(id): Path<i64>,
 ) -> Result<StatusCode, ApiError> {
     let deleted = sqlx::query!(
@@ -825,8 +868,17 @@ async fn a_person_changes_and_deletes_their_own_data(pool: PgPool) {
 
 #[sqlx::test]
 async fn nobody_gets_in_without_a_login(pool: PgPool) {
-    let (status, _) = send(&api::app(pool), Method::GET, LIST, "").await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let app = api::app(pool);
+    for (method, path) in [
+        (Method::POST, LIST),
+        (Method::GET, LIST),
+        (Method::GET, "/api/reminders/1"),
+        (Method::PUT, "/api/reminders/1"),
+        (Method::DELETE, "/api/reminders/1"),
+    ] {
+        let (status, _) = send(&app, method, path, "text").await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
 }
 ```
 

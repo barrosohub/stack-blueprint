@@ -109,6 +109,12 @@ export function applyDocumentedChanges(name, directory, heading = "###") {
   }
 }
 
+// The files that a page writes or changes under one kind of heading.
+export function documentedPaths(name, heading = "###") {
+  const headings = new RegExp(`^${heading} (?:Change )?\`([^\`]+)\``, "gm");
+  return [...template(name).matchAll(headings)].map(([, path]) => path);
+}
+
 // The frontend templates, with a small page that uses them. `manifest` replaces
 // fields of package.json.
 export function writeFrontend(project, manifest = {}) {

@@ -629,12 +629,15 @@ func TestUnknownNoteIsNotFound(t *testing.T) {
 
 Use this part when the API has a login, and skip it when it has none. Each query has the person of the session, and not
 only the ID, so a person reads, changes, and deletes only their own rows.
-An ID of another person gets the same answer as one that does not exist, so nobody learns that it exists. The
+An ID of another person gets the same answer as one that does not exist, so the answer does not say that it exists. The
 [security page](../stack/security.md#access-to-each-object) has the rules, also for keys, files, and caches.
 
-The template has no login, so the last step is yours: after you check the session, call `person.With` in a middleware.
-Until then, these routes answer 500 to everybody. When the project has a table of users, add
-`references users (id) on delete cascade` to `person_id`.
+**Connect your login.** The template has none, so until then these routes answer 401 to everybody. Write a middleware that reads
+the session, and calls `person.With` when the session is valid. It lets the other requests pass, because each route with
+`person.ID` refuses them. So `/health` stays open, and the tests below stay the same.
+
+When the project has a table of users, add `references users (id) on delete cascade` to `person_id`. When the project has other
+migrations, use a number higher than all of them: goose does not start when a lower one appears later.
 
 ### `internal/db/migrations/0002_reminders.sql`
 
@@ -683,7 +686,8 @@ package person
 
 import (
 	"context"
-	"errors"
+
+	"github.com/danielgtaylor/huma/v2"
 )
 
 type key struct{}
@@ -694,11 +698,11 @@ func With(ctx context.Context, id int64) context.Context {
 	return context.WithValue(ctx, key{}, id)
 }
 
-// ID returns the person of the session. Without a login it fails, and the route answers 500.
+// ID returns the person of the session. Without one it fails, and the route answers 401.
 func ID(ctx context.Context) (int64, error) {
 	id, found := ctx.Value(key{}).(int64)
 	if !found {
-		return 0, errors.New("the request has no person: connect your login")
+		return 0, huma.Error401Unauthorized("log in first")
 	}
 	return id, nil
 }
@@ -922,9 +926,18 @@ func TestAPersonChangesAndDeletesTheirOwnData(t *testing.T) {
 }
 
 func TestNobodyGetsInWithoutALogin(t *testing.T) {
-	status, answer := send(t, Handler(dbtest.New(t)), http.MethodGet, "/api/reminders", "")
-	if status != http.StatusInternalServerError {
-		t.Errorf("got %d %s", status, answer)
+	handler := Handler(dbtest.New(t))
+	for _, route := range []struct{ method, path string }{
+		{http.MethodPost, "/api/reminders"},
+		{http.MethodGet, "/api/reminders"},
+		{http.MethodGet, "/api/reminders/1"},
+		{http.MethodPut, "/api/reminders/1"},
+		{http.MethodDelete, "/api/reminders/1"},
+	} {
+		status, answer := send(t, handler, route.method, route.path, `{"text":"text"}`)
+		if status != http.StatusUnauthorized {
+			t.Errorf("%s %s: got %d %s", route.method, route.path, status, answer)
+		}
 	}
 }
 ```

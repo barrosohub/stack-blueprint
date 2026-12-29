@@ -28,7 +28,7 @@ tests on this page against a real Postgres.
 
 ## After you change a model
 
-Write the next migration. Alembic compares the models with the database, so the database needs the migrations that you
+Write the next migration, with the next free number. Alembic compares the models with the database, so the database needs the migrations that you
 already have:
 
 ```bash
@@ -737,14 +737,16 @@ def test_an_unknown_note(client: TestClient, note_id: str, status: int) -> None:
 
 Use this part when the API has a login, and skip it when it has none. Each query has the person of the session, and not
 only the ID, so a person reads, changes, and deletes only their own rows.
-An ID of another person gets the same answer as one that does not exist, so nobody learns that it exists. The
+An ID of another person gets the same answer as one that does not exist, so the answer does not say that it exists. The
 [security page](../stack/security.md#access-to-each-object) has the rules, also for keys, files, and caches.
 
-The template has no login, so the last step is yours: write `person()` in `src/api/person.py`, which returns the person of
-the session. Until then, these routes answer 500 to everybody. When the project has a table of users, add
-`ForeignKey("users.id", ondelete="CASCADE")` to `person_id`.
+**Connect your login.** The template has none, so until then these routes answer 401 to everybody. In `person()`, read the
+session from its cookie, and return the person when it is valid. The tests below stay the same.
 
-When the project already has a migration `0002`, first change the numbers in `0002_reminders.py`.
+- When the project has a table of users, add `ForeignKey("users.id", ondelete="CASCADE")` to `person_id`.
+- When the project already has a migration `0002`, first change the numbers in `0002_reminders.py`.
+- When you add the [agent](python-agent.md) later, change the numbers in `0002_agent.py`, and keep `reminders` in the line
+  `from api import …` of `src/api/app.py`.
 
 #### `src/api/db/migrations/versions/0002_reminders.py`
 
@@ -781,12 +783,15 @@ def downgrade() -> None:
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 
 
 async def person() -> int:
-    """The person of the session. Put your login here, and never read them from the request."""
-    raise NotImplementedError("connect your login")
+    """The person of the session. Put your login here, and read the session from its cookie.
+
+    FastAPI fills the other parameters of this function from the address, where anybody can write.
+    """
+    raise HTTPException(401, "log in first")
 
 
 Person = Annotated[int, Depends(person)]
@@ -967,6 +972,16 @@ def test_a_person_changes_and_deletes_their_own_data(
     assert client.get(path).status_code == 404
 
 
-def test_nobody_gets_in_without_a_login(client: TestClient) -> None:
-    assert client.get("/api/reminders").status_code == 500
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/api/reminders"),
+        ("GET", "/api/reminders"),
+        ("GET", "/api/reminders/1"),
+        ("PUT", "/api/reminders/1"),
+        ("DELETE", "/api/reminders/1"),
+    ],
+)
+def test_nobody_gets_in_without_a_login(client: TestClient, method: str, path: str) -> None:
+    assert client.request(method, path, json={"text": "text"}).status_code == 401
 ```

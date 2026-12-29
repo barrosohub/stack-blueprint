@@ -1,12 +1,13 @@
 // Builds the Python project documented in templates/, runs the checker on it with --run,
 // starts its image, and reads its contract from the web half of the React template.
 // Docker and DATABASE_URL are optional on a workstation and required in CI.
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { testAgentChat } from "./agent-chat.mjs";
 import { available, backendProject } from "./backend-project.mjs";
 import {
   applyDocumentedChanges,
+  documentedPaths,
   template,
   writeDocumentedFiles,
   writeFile,
@@ -111,20 +112,17 @@ try {
     // The next two parts bring their own 0002, so the project goes back to the one before each.
     rmSync(resolve(project.api, VERSIONS, "0002_add_a_column.py"));
     writeDocumentedFiles("python-postgres", project.api);
-    const app = resolve(project.api, "src/api/app.py");
-    const before = readFileSync(app, "utf8");
+    const before = documentedPaths("python-postgres", "####").map((path) => {
+      const file = resolve(project.api, path);
+      return [file, existsSync(file) ? readFileSync(file, "utf8") : null];
+    });
     writeDocumentedFiles("python-postgres", project.api, { heading: "####" });
     applyDocumentedChanges("python-postgres", project.api, "####");
     check();
-    for (const path of [
-      `${VERSIONS}/0002_reminders.py`,
-      "src/api/person.py",
-      "src/api/reminders",
-      "tests/test_reminders.py",
-    ]) {
-      rmSync(resolve(project.api, path), { recursive: true });
+    for (const [file, content] of before) {
+      if (content === null) rmSync(file);
+      else writeFile(project.api, file, content);
     }
-    writeFile(project.api, "src/api/app.py", before);
 
     const migrations = resolve(project.api, "src/api/db");
     for (const page of ["rust-agent-records", "rust-agent"]) {
