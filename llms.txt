@@ -84,6 +84,7 @@ page for the layer you are changing.
 
 - [Agent-Native Consumption](guides/agent-consumption.md)
 - [Choose by Cost](guides/cost.md)
+- [I Installed a Malicious Package](guides/malicious-package.md)
 - [Migration Paths](guides/migration-paths.md)
 - [New Frontend Project](guides/new-project-setup.md)
 - [Package Versions](guides/package-versions.md)

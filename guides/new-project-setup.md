@@ -40,6 +40,7 @@ node --version  # Verify >=22.22
 pnpm --version
 pnpm create vite@9.4.0 my-project --template react-ts
 cd my-project
+echo 'minimumReleaseAge: 10080' > pnpm-workspace.yaml
 pnpm install
 git init
 pnpm pkg set packageManager=pnpm@12.29.0
@@ -47,6 +48,9 @@ pnpm pkg set packageManager=pnpm@12.29.0
 
 Create `.nvmrc` with a maintained Node.js release, such as `26`. CI reads this file, and it reads the
 version of pnpm from `packageManager`, so neither is written twice.
+
+`minimumReleaseAge` makes each new version of a package [wait 7 days](../stack/security.md#wait-before-a-new-version). Write it
+before the first `pnpm install`: later, pnpm refuses a lockfile that already has a newer version.
 
 ## Step 2: Keep the Core Small
 

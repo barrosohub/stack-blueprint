@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Rules for GitHub Actions workflows** in the [security page](stack/security.md#github-actions-workflows): never run
   code from a fork in `pull_request_target`, and never share a cache between pull requests and a release. They come from
   the attack on TanStack of 2026-05-11.
+- **How long to wait before a new version** in pnpm, npm, Cargo, uv, and Go, and how to let an urgent fix pass, in the
+  [security page](stack/security.md#wait-before-a-new-version). pnpm waits 1 day since version 11, but its default accepts
+  a new release when the command names it.
+- **Which vulnerability to fix first,** and why a missing score does not mean low risk.
+- **A guide for the day when a malicious package is installed:** [what to do, in order](guides/malicious-package.md), with a
+  table for the keys of the project.
 - **zizmor is recommended** to find insecure workflows ([ADR-062](docs/adr/0036-scan-workflows.md)). The checker does
   not require it.
 

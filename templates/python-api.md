@@ -136,7 +136,8 @@ openapi:
 
 `uv lock` uses only releases that are at least a week old, also when Dependabot runs it. When pip-audit finds a
 vulnerability and the fix cannot wait, add
-`exclude-newer-package = { name-of-the-package = false }` under `[tool.uv]`, and remove it a week later.
+`exclude-newer-package = { name-of-the-package = false }` under `[tool.uv]`, and remove it a week later. Name also the
+packages that come with the fix, such as `botocore` with `boto3`: without them, uv keeps the old version.
 
 ## Code
 
