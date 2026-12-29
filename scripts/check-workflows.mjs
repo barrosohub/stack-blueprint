@@ -67,7 +67,7 @@ try {
   } else {
     // An empty folder also has no findings.
     const audited = new Set(
-      [...stderr.matchAll(/ completed (\S+)/g)].map(([, path]) => path),
+      [...stderr.matchAll(/ completed (.+)$/gm)].map(([, path]) => path),
     );
     const missing = expected.filter((path) => !audited.has(path));
     if (missing.length > 0) {
