@@ -74,28 +74,43 @@ function installOf(...names) {
 }
 
 try {
-  // 1. A person who follows the page, and adds nothing.
+  // 1. A person who follows the page, and adds nothing. Not here: steps 9 and 11, the mocks of an API, and the steps
+  // after 13. Step 10 comes later, because a project can skip it.
   const start = [1, 2, 3, 4, 5, 6, 7, 8, 12];
   followSteps(start, folder, { skip: ["Network Contract Mocks"] });
   const verify = [];
   followSteps([13], project, {
     run: (code) => verify.push(...code.split("\n")),
   });
-  runCommands("git add --all", project);
-  // The hook of step 3 checks this commit.
-  runCommands(
-    'git -c user.name=test -c user.email=test@example.com commit -m "chore: start"',
-    project,
-  );
+  const commit = (message) =>
+    runCommands(
+      `git add --all\ngit -c user.name=test -c user.email=test@example.com commit -m "${message}"`,
+      project,
+    );
+  commit("chore: start");
+  // The hook of step 3 must also refuse a bad file.
+  write("src/bad.ts", "export const bad = (value: any): unknown => value;\n");
+  let refused = "nothing";
+  try {
+    commit("chore: a bad file");
+  } catch ({ message }) {
+    refused = message;
+  }
+  if (!refused.includes("no-explicit-any"))
+    throw new Error(`The hook did not refuse a bad file: ${refused}`);
+  runCommands("git reset -q --hard", project);
   const results = [];
   for (const line of verify) {
-    const args = line.split("#")[0].trim().split(/\s+/).slice(1);
-    // One browser is enough to test the page.
-    if (args[0] === "test:e2e") args.push("--project=chromium");
-    results.push(await expectResult(line, args, true));
+    try {
+      runCommands(line, project);
+      results.push(true);
+    } catch ({ message }) {
+      console.error(`Template check failed: ${line}\n${message}`);
+      results.push(false);
+    }
   }
   const left = runCommands("git status --porcelain", project);
-  if (left !== "") {
+  if (left.trim() !== "") {
     throw new Error(`The checks left files that Git does not ignore:\n${left}`);
   }
 

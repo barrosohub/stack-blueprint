@@ -39,7 +39,7 @@ build:
     current: "8.4.2"
     evaluated: "2026-12-26"
     install: "vite"
-    scaffold: "pnpm create vite@9.4.0 <project> --template react-ts"
+    scaffold: "pnpm create vite@9.4.0 <project> --template react-ts --no-interactive"
     plugins: "@vitejs/plugin-react"
     plugin_react_current: "6.3.1"
     bundler: "Rolldown (bundled with Vite 8; Rust)"

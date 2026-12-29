@@ -58,7 +58,7 @@ export default defineConfig(
     },
   },
   {
-    // The CLI of shadcn/ui writes these files in its own style. Every other rule still applies.
+    // The CLI of shadcn/ui writes these files in its own style. Remove this part without shadcn/ui.
     files: ["src/shared/components/ui/**"],
     rules: {
       "@typescript-eslint/consistent-type-imports": "off",

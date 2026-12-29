@@ -1,6 +1,7 @@
 // Follows guides/new-project-setup.md like a person who knows nothing else: it runs the commands of a step,
 // writes the files that the step shows, and copies the files of the templates that it links. What the page forgets
-// stays missing, and the checks of the project fail.
+// stays missing, and the checks of the project fail. It does not read the sentences, so an instruction that is only
+// in a sentence has no test.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { posix, resolve } from "node:path";
@@ -19,7 +20,8 @@ const BASH =
     ? "C:\\Program Files\\Git\\bin\\bash.exe"
     : "bash";
 
-// Three differences from what a person runs. A computer in CI has no libraries for a browser.
+// What a person runs, with three differences: this checkout in place of the release, only one of the three browsers,
+// and its libraries, which a computer in CI does not have.
 const commandsOf = (code) =>
   code
     .replaceAll(
@@ -29,25 +31,42 @@ const commandsOf = (code) =>
     .replace(
       "playwright install",
       `playwright install${process.env.CI ? " --with-deps" : ""} chromium`,
-    );
+    )
+    .replace("pnpm test:e2e", "pnpm test:e2e --project=chromium");
 
-/** Runs commands in the shell, and returns what they wrote. */
+/**
+ * Runs commands in the shell, and returns what they wrote. On Linux they have a terminal, as for a person, so a command
+ * that asks a question gets no answer and fails.
+ */
 export function runCommands(code, directory) {
-  const { status, stdout, stderr, error } = spawnSync(
-    BASH,
-    ["-e", "-o", "pipefail", "-c", commandsOf(code)],
-    {
-      cwd: directory,
-      encoding: "utf8",
-      // An agent has no terminal to answer a question.
-      stdio: ["ignore", "pipe", "pipe"],
-      // The lowest version that the page accepts, so that a new release does not change this test.
-      env: { ...process.env, pnpm_config_resolution_mode: "lowest-direct" },
+  const script = `set -e -o pipefail\n${commandsOf(code)}`;
+  const [command, ...args] =
+    process.platform === "linux"
+      ? // Without a width, the progress line of shadcn/ui never ends.
+        ["script", "-qefc", `stty cols 120 rows 40\n${script}`, "/dev/null"]
+      : [BASH, "-c", script];
+  const { status, stdout, stderr, error } = spawnSync(command, args, {
+    cwd: directory,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: 180_000,
+    maxBuffer: Infinity,
+    env: {
+      ...process.env,
+      SHELL: "/bin/bash",
+      // A person does not have these. With them, some tools ask nothing, and Playwright does not build.
+      CI: undefined,
+      CONTINUOUS_INTEGRATION: undefined,
+      GITHUB_ACTIONS: undefined,
+      // The lowest version that the page accepts, so that few new releases change this test. The packages that shadcn/ui
+      // chooses, and its components, are always the current ones.
+      pnpm_config_resolution_mode: "lowest-direct",
     },
-  );
-  if (error) throw error;
+  });
   if (status !== 0) {
-    throw new Error(`Exit ${status}:\n${code}\n${stdout}${stderr}`);
+    throw new Error(
+      `Exit ${error?.code ?? status}:\n${code}\n${stdout}${stderr}`,
+    );
   }
   return stdout;
 }

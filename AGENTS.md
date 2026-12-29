@@ -19,6 +19,7 @@ rules in `agents/` describe consuming projects, not this one.
 | A TypeScript rule that a linter can prove | `eslint/index.js`, `oxlint/index.js`                                                            | `pnpm test:eslint`              |
 | A Rust lint or a banned crate             | `[lints]`, `clippy.toml`, and `deny.toml` in `templates/rust-api.md`; bans also in `stack.yaml` | `pnpm test:rust-templates`      |
 | The explanation of a layer or a decision  | `stack/`, `targets/`, `guides/`, `rationale/`                                                   | `pnpm check`                    |
+| The guide for a new project               | `guides/new-project-setup.md`                                                                   | `pnpm test:templates`           |
 | A frontend template                       | `templates/`                                                                                    | `pnpm test:templates`           |
 | The animation or 3D template              | `templates/animation.md`, `templates/three-scene.md`                                            | `pnpm test:animation-templates` |
 | A Rust template                           | `templates/rust-*.md`                                                                           | `pnpm test:rust-templates`      |
@@ -35,8 +36,8 @@ Never edit them by hand.
 ## Checks
 
 - `pnpm check` runs everything that works offline. Run it before every commit.
-- `pnpm test:templates` follows the guide for a new project in an empty folder, word for word, and adds the other frontend
-  templates. It opens a browser. It needs the network, and port 4173 free.
+- `pnpm test:templates` runs the commands of the guide for a new project in an empty folder, copies the files that it
+  shows or links, and adds the other frontend templates. It opens a browser. It needs the network, and port 4173 free.
 - `pnpm test:animation-templates` opens a page from the animation and 3D templates in Chromium. It needs
   the network.
 - `pnpm test:full-stack-template` builds the repository with React and Rust. It needs Rust and

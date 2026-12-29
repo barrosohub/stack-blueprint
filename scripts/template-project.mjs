@@ -60,8 +60,18 @@ const COPIES = {
   },
 };
 
+// The templates that a new project does not copy, and why.
+const NOT_COPIED = {
+  "templates/husky-setup.md":
+    "the page has the files, and links it for a monorepo",
+  "templates/dependabot.yml.md": "it works only on GitHub",
+  "templates/performance-budgets.md": "a person chooses the numbers",
+};
+
 /** Copies the files of a linked page. A link that only explains something copies nothing. */
 export function copyLinked(link, directory) {
+  if (link.startsWith("templates/") && !COPIES[link] && !NOT_COPIED[link])
+    throw new Error(`${link}: say in COPIES what a person copies from it`);
   for (const [path, start] of Object.entries(COPIES[link] ?? {})) {
     const code = blockOf(link.split("#")[0], start);
     if (path === "package.json") mergeJson(directory, path, JSON.parse(code));

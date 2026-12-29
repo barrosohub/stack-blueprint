@@ -38,7 +38,7 @@ node --version  # Verify >=22.22
 # If Corepack is available: corepack use pnpm@12.29.0
 # Otherwise use the official pnpm installer or: npm install -g pnpm@12.29.0
 pnpm --version
-pnpm create vite@9.4.0 my-project --template react-ts
+pnpm create vite@9.4.0 my-project --template react-ts --no-interactive
 cd my-project
 echo 'minimumReleaseAge: 10080' > pnpm-workspace.yaml
 pnpm install
@@ -112,8 +112,8 @@ Replace the three files with the ones of [the TypeScript template](../templates/
 pnpm add tailwindcss@^4.3.5 @tailwindcss/vite@^4.3.5
 ```
 
-See [templates/vite.config.md](../templates/vite.config.md) — enable tsconfig
-paths, the React plugin, and the Tailwind plugin.
+Replace `vite.config.ts` with the one of [the Vite template](../templates/vite.config.md). It has the paths of
+`tsconfig.json`, the React plugin, and the Tailwind plugin.
 
 ## Step 6: Configure Vitest
 
@@ -121,7 +121,7 @@ paths, the React plugin, and the Tailwind plugin.
 pnpm add -D vitest@^5.1.2 @testing-library/react@^16.3.3 @testing-library/dom@^10.4.2 @testing-library/jest-dom@^8.0.0 jsdom@^31.3.0
 ```
 
-See [templates/vitest.config.md](../templates/vitest.config.md).
+Create `vitest.config.ts` and `src/test/setup.ts` from [the Vitest template](../templates/vitest.config.md).
 
 ## Step 7: Create cn() Utility
 
@@ -269,6 +269,9 @@ pnpm dlx shadcn@4.24.1 add button input dialog
 
 If the CLI creates a folder named `@`, the alias is missing in the root `tsconfig.json` (step 4).
 
+These three components pass the checks of step 13. Others, such as `sidebar` and `calendar`, can need a correction,
+because they are now your code.
+
 ## Step 11: DESIGN.md Design Contract (Optional, Provisional)
 
 Activate this step only when the product has an agreed visual identity, needs
@@ -295,16 +298,17 @@ pnpm add -D @google/design.md@0.5.0
 }
 ```
 
-5. Generate and import the Tailwind 4 tokens:
+5. Generate the Tailwind 4 tokens:
 
 ```bash
 pnpm design:lint
 pnpm design:tokens
 ```
 
+6. Add this line to `src/app/app.css`, after `@import "tailwindcss";`. Keep the rest of the file, which has the theme of
+   shadcn/ui:
+
 ```css
-/* src/app/app.css */
-@import "tailwindcss";
 @import "./design-tokens.css";
 ```
 
@@ -338,6 +342,9 @@ pnpm add -D @playwright/test@^1.66.0 @axe-core/playwright@^4.14.1
 pnpm exec playwright install
 printf "test-results/\nplaywright-report/\n" >> .gitignore
 ```
+
+On Linux, a browser can need more libraries: use `pnpm exec playwright install --with-deps`, which asks for the
+password of the administrator.
 
 Copy [templates/playwright.config.md](../templates/playwright.config.md), define
 the browser/runtime matrix, and add the critical journeys before launch.

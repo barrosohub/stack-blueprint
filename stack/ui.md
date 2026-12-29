@@ -99,11 +99,14 @@ out of the box.
 
 ```bash
 pnpm dlx shadcn@4.24.1 init --base base --preset nova
-# Then add components as needed:
+# Now change the folders in components.json, as in step 10 of the guide below. Then add components as needed:
 pnpm dlx shadcn@4.24.1 add button
 pnpm dlx shadcn@4.24.1 add dialog
 pnpm dlx shadcn@4.24.1 add input
 ```
+
+[Step 10 of the guide for a new project](../guides/new-project-setup.md#step-10-shadcnui-recommended) has the folders.
+Without them, the CLI writes to `src/components/ui`, outside the structure of the blueprint.
 
 ---
 
