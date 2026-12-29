@@ -1,7 +1,7 @@
 ---
 title: "Roadmap"
-version: "4.8.0"
-updated: "2026-12-28"
+version: "4.10.0"
+updated: "2026-12-29"
 tier: 4
 ---
 
@@ -9,7 +9,13 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.9.0 (2026-12-28)
+## Current: v4.10.0 (2026-12-29)
+
+- [x] **Safer workflows (`ADR-062`):** [the rules](../stack/security.md#github-actions-workflows), no stored token in the templates, and zizmor, recommended
+- [x] **The wait before a new version,** [in each package manager](../stack/security.md#wait-before-a-new-version), and which vulnerability to fix first
+- [x] **A guide for the day when [a malicious package is installed](../guides/malicious-package.md)**
+
+## Previous: v4.9.0 (2026-12-28)
 
 - [x] **The Apache License 2.0** (`ADR-061`), and also MIT for the templates and the code blocks that people copy
 

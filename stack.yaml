@@ -3,8 +3,8 @@
 # This file is the single source of truth for versions.
 
 schema_version: "1.4"
-blueprint_version: "4.9.0"
-updated: "2026-12-28"
+blueprint_version: "4.10.0"
+updated: "2026-12-29"
 
 core:
   typescript:
