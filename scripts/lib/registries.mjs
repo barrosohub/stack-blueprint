@@ -2,6 +2,8 @@
 const TIMEOUT_MS = 30_000;
 /** Most malicious packages are found in days. */
 const YOUNG_DAYS = 30;
+/** The document of one npm package can have 30 MB. */
+const AT_THE_SAME_TIME = 6;
 
 class NoAnswer extends Error {}
 
@@ -42,16 +44,22 @@ function json(text) {
   return value;
 }
 
+/** A page of a proxy can be valid JSON too, so each answer must be about the name. */
+function mustBe(isIt) {
+  if (!isIt) throw new NoAnswer("the answer is not from the registry");
+}
+
+// `sort` puts a date that is missing at the end.
 const oldest = (dates) =>
-  dates
-    .filter((date) => !Number.isNaN(Date.parse(date)))
-    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  dates.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
 
 async function npm(name) {
   const answer = json(
     await get(`https://registry.npmjs.org/${name.replace("/", "%2f")}`),
   );
-  const versions = Object.keys(answer?.versions ?? {});
+  if (answer === null) return null;
+  mustBe(answer.name === name);
+  const versions = Object.keys(answer.versions ?? {});
   // A name whose versions were all removed stays in the registry.
   if (versions.length === 0) return null;
   const latest = answer["dist-tags"]?.latest;
@@ -61,7 +69,8 @@ async function npm(name) {
     };
   const { deprecated, repository } = answer.versions[latest] ?? {};
   return {
-    created: answer.time?.created,
+    // The name can be older than what is there now.
+    created: oldest(versions.map((version) => answer.time?.[version])),
     signs: [
       deprecated && "its author marked it as deprecated",
       latest && !repository && "it names no source code",
@@ -69,7 +78,7 @@ async function npm(name) {
   };
 }
 
-async function crates(name) {
+async function crate(name) {
   const id = name.toLowerCase();
   const folder =
     id.length < 3
@@ -81,11 +90,21 @@ async function crates(name) {
   if (text === null) return null;
   // One line for each version.
   const versions = text.trim().split("\n").map(json);
+  mustBe(versions.every((one) => one.name?.toLowerCase() === id));
   return {
+    realName: versions[0].name,
     created: oldest(versions.map(({ pubtime }) => pubtime)),
     signs: [versions.every(({ yanked }) => yanked) && "its author withdrew it"],
   };
 }
+
+/** `cargo add serde-json` adds `serde_json`. */
+const crates = async (name) =>
+  (await crate(name)) ??
+  (/[-_]/.test(name)
+    ? ((await crate(name.replaceAll("_", "-"))) ??
+      (await crate(name.replaceAll("-", "_"))))
+    : null);
 
 async function pypi(name) {
   const id = name.toLowerCase().replace(/[-_.]+/g, "-");
@@ -96,9 +115,12 @@ async function pypi(name) {
     ),
   );
   if (answer === null) return null;
+  mustBe(answer.name === id && Array.isArray(answer.files));
+  const { files } = answer;
   // `archived`, `deprecated`, or `quarantined`, which PyPI uses for a suspect.
   const status = answer["project-status"]?.status ?? "active";
-  const { files } = answer;
+  if (status === "quarantined")
+    return { gone: "PyPI put it in quarantine, because it can be malicious" };
   return {
     created: oldest(files.map((file) => file["upload-time"])),
     signs: [
@@ -115,12 +137,19 @@ async function go(name) {
   // The proxy writes a capital letter as `!` and the small one.
   const address = (module) =>
     `https://proxy.golang.org/${module.replace(/[A-Z]/g, (letter) => `!${letter.toLowerCase()}`)}`;
-  const latest = json(await get(`${address(name)}/@latest`));
+  // `go get` also takes a package inside a module, and the proxy knows only modules.
+  let module = name;
+  let latest = json(await get(`${address(module)}/@latest`));
+  while (latest === null && module.split("/").length > 2) {
+    module = module.slice(0, module.lastIndexOf("/"));
+    latest = json(await get(`${address(module)}/@latest`));
+  }
   if (latest === null) return null;
+  mustBe(typeof latest.Version === "string");
   // `/v5` is another module, and the project is as old as the one without it.
-  const project = name.replace(/\/v\d+$/, "");
+  const project = module.replace(/\/v\d+$/, "");
   const [manifest, list] = await Promise.all([
-    get(`${address(name)}/@v/${latest.Version}.mod`),
+    get(`${address(module)}/@v/${latest.Version}.mod`),
     get(`${address(project)}/@v/list`),
   ]);
   const [first] = (list ?? "")
@@ -128,6 +157,11 @@ async function go(name) {
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   return {
+    realName: module,
+    note:
+      module === name
+        ? undefined
+        : "nothing here says that the module has this package",
     // Without a tag, the only date is the one of the last commit.
     created:
       first && json(await get(`${address(project)}/@v/${first}.info`))?.Time,
@@ -144,35 +178,39 @@ export const registries = {
     ask: npm,
     known: "react",
     banned: "packages",
-    name: /^(?:@[\w.~-]+\/)?[\w.~-]+$/,
+    // `zod`, `zod@4`, or `@types/node@latest`. After the `@`, a `:` or a `/` names another place or another package.
+    text: /^((?:@[a-z\d~][\w.~-]*\/)?[a-z\d~][\w.~-]*)(?:@[^:/\s]*)?$/i,
+    isPrivate: (name) => name.startsWith("@"),
   },
   crates: {
     ask: crates,
     known: "serde",
     banned: "crates",
-    name: /^[a-z][\w-]*$/i,
+    text: /^([a-z][\w-]*)(?:@[^:/\s]*)?$/i,
+    isPrivate: () => false,
   },
   pypi: {
     ask: pypi,
     known: "requests",
     banned: "pypi",
-    name: /^[a-z\d](?:[\w.-]*[a-z\d])?$/i,
+    // `fastapi[standard]>=0.168,<0.169 ; python_version > "3.13"`
+    text: /^([a-z\d](?:[\w.-]*[a-z\d])?)\s*(?:\[[\w\s,.-]*\])?\s*(?:(?:[<>=!~]=?=?\s*[\w.*+!]+\s*,?\s*)*)(?:;[^/]*)?$/i,
+    isPrivate: () => false,
   },
   go: {
     ask: go,
     known: "github.com/google/uuid",
     banned: "modules",
-    name: /^[\w-]+(?:\.[\w-]+)+(?:\/[\w.~-]+)*$/,
+    text: /^([a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[\w.~-]+)+)(?:@[^:\s]*)?$/i,
+    isPrivate: () => true,
   },
 };
 
-/** The name in what an install command accepts, such as `zod@4` or `fastapi[standard]>=0.168`. Null for a path or an address. */
+/** The name in what an install command takes. Null for an option, a path, an address, a file, or another place. */
 export function nameIn(registry, text) {
-  const name =
-    registry === "pypi"
-      ? text.replace(/(?:\[[^\]]*\])?\s*(?:[<>=!~].*)?$/, "")
-      : text.replace(/(?!^)@[^/]*$/, "");
-  return registries[registry].name.test(name) ? name : null;
+  const name = registries[registry].text.exec(text)?.[1];
+  const isFile = /\.(?:tgz|tar|gz|bz2|xz|zip|whl|txt)$/i.test(name ?? "");
+  return name && !isFile && !name.includes("/.") ? name : null;
 }
 
 async function answerFor(registry, name, now, banned) {
@@ -180,12 +218,13 @@ async function answerFor(registry, name, now, banned) {
     const found = await registries[registry].ask(name);
     if (found === null) return { name, state: "missing" };
     if (found.gone) return { name, state: "missing", text: found.gone };
+    const { realName = name, created, note } = found;
     // `python-jose` and `Python_Jose` are one package, and so are the major versions of a Go module.
     const plain =
       registry === "pypi"
         ? name.toLowerCase().replace(/[-_.]+/g, "-")
-        : name.replace(/\/v\d+$/, "");
-    const days = Math.floor((now - Date.parse(found.created)) / 86_400_000);
+        : realName.replace(/\/v\d+$/, "");
+    const days = Math.floor((now - Date.parse(created)) / 86_400_000);
     const signs = [
       days < YOUNG_DAYS && "it is very new",
       ...found.signs,
@@ -193,12 +232,16 @@ async function answerFor(registry, name, now, banned) {
         .filter((entry) => entry[registries[registry].banned]?.includes(plain))
         .map(({ reason }) => `the blueprint does not recommend it (${reason})`),
     ].filter(Boolean);
-    const age = Number.isNaN(days) ? "its age is unknown" : `${days} days old`;
-    return {
-      name,
-      state: "exists",
-      text: `exists, ${age}${signs.length > 0 ? `. LOOK: ${signs.join(", ")}` : ""}`,
-    };
+    const text = [
+      realName === name ? "exists" : `${realName} exists`,
+      Number.isNaN(days) ? "its age is unknown" : `${days} days old`,
+      note,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return signs.length > 0
+      ? { name, state: "look", text: `${text}. LOOK: ${signs.join(", ")}` }
+      : { name, state: "exists", text };
   } catch (error) {
     // A registry can also change the form of its answer.
     const reason =
@@ -211,11 +254,17 @@ async function answerFor(registry, name, now, banned) {
 
 /** Asks about each name, and says what the registry proves. `banned` is the list of stack.yaml. */
 export async function lookUp(registry, names, banned = [], now = Date.now()) {
-  const answers = await Promise.all(
-    names.map((name) => answerFor(registry, name, now, banned)),
-  );
+  const answers = [];
+  const waiting = [...names.entries()];
+  const work = async () => {
+    for (let one = waiting.shift(); one; one = waiting.shift()) {
+      const [index, name] = one;
+      answers[index] = await answerFor(registry, name, now, banned);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_THE_SAME_TIME }, work));
   if (!answers.some(({ state }) => state === "missing")) return answers;
-  const { known } = registries[registry];
+  const { known, isPrivate } = registries[registry];
   const { state } = await answerFor(registry, known, now, []);
   return answers.map((answer) => {
     if (answer.state !== "missing") return answer;
@@ -225,7 +274,7 @@ export async function lookUp(registry, names, banned = [], now = Date.now()) {
         state: "unknown",
         text: `no answer: something between you and the registry also hides ${known}`,
       };
-    const orPrivate = answer.name.startsWith("@") ? ", or it is private" : "";
+    const orPrivate = isPrivate(answer.name) ? ", or it is private" : "";
     return { ...answer, text: answer.text ?? `DOES NOT EXIST${orPrivate}` };
   });
 }

@@ -65,8 +65,8 @@ This skill works on its own, without a clone of the blueprint:
    npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 package <npm|crates|pypi|go> <name>...
    ```
 
-   Do not ask about a private package. When one does not exist, do not guess another name: look for it in the official documentation of the tool. When the
-   answer says `LOOK`, tell the person what it says, and wait.
+   Do not ask about a private package. Exit code 1: do not install it, and do not guess another name. Look for the package in the official documentation of the
+   tool. Exit code 2: say that the name is not confirmed, and do not install it. Exit code 3: tell the person the signs, and wait.
 
    Apply only authorized changes. Prefer official CLIs after the preflight, pin
    reproducible inputs, preserve unrelated work, and never expose secrets.

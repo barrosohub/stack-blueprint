@@ -89,20 +89,25 @@ A language model can invent the name of a package. In a [study of 2025](https://
 with 16 models, at least 5.2% of the packages that commercial models named did not exist, and 21.7% with open models. An attacker can register one
 of these names and wait. This is called slopsquatting.
 
-**Ask before you install,** because the script of a malicious package runs during the install:
+**Ask before you install,** because the script of a malicious package can run during the install:
 
 ```sh
 npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.11.0 package npm zod react-hook-form
 ```
 
-It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost:
+It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost. The exit code is the answer:
 
-- **A package that does not exist** gives the exit code 1. So does a name that npm keeps empty after it removed the package.
-- **`LOOK` shows a sign,** and the exit code stays 0: the package is younger than 30 days, its author withdrew it or marked it as deprecated, PyPI archived it or
-  put it in quarantine, it names no source code, or we do not recommend it.
-- **No answer** gives the exit code 2, and proves nothing.
+| Code | What it means                                                                                                                                                     |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Each package exists, without a sign                                                                                                                               |
+| 1    | One does not exist, or its registry took it away: npm keeps the name empty, or PyPI put it in quarantine                                                          |
+| 2    | No answer, or a wrong command. It proves nothing. Behind a company proxy, set `NODE_USE_ENV_PROXY=1`                                                              |
+| 3    | Each one exists, and one has a sign to read: it is younger than 30 days, its author withdrew or deprecated it, it names no source code, or we do not recommend it |
+
 - **A package that exists is not proved good.** The attack works because somebody registered the name. Read its page, and compare the name with the one in the
   official documentation of the tool.
+- **Not every registry has every sign.** Only npm says if a package names its source code. The age of a Go module without a tag is unknown. For a package
+  inside a Go module, the answer is about the module.
 - **The names go to the public registry,** so do not ask about a private package. The command never reads your project.
 
 ### Which Vulnerability First

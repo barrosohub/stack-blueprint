@@ -3,17 +3,21 @@
 // it made alone could send the name of a private package.
 import { readFileSync } from "node:fs";
 import YAML from "yaml";
-import { nameIn, lookUp, registries } from "./lib/registries.mjs";
+import { lookUp, nameIn, registries } from "./lib/registries.mjs";
 
 const usage = `Usage: stack-blueprint package <${Object.keys(registries).join("|")}> <name>...
 
 Run it before you install. It asks the public registry about each name, so do not ask about a private package.
-Exit code 0: each package exists. Read the signs too. 1: one of them does not exist. 2: there is no answer.`;
+
+Exit code 0: each package exists, without a sign to look at. That does not prove that it is good.
+          1: one of them does not exist, or its registry took it away.
+          2: there is no answer, or the command is wrong.
+          3: each one exists, and one of them has a sign to read first.`;
 
 const [registry, ...given] = process.argv.slice(3);
-if (registry === "--help") {
+if ([registry, ...given].includes("--help")) {
   console.log(usage);
-} else if (!(registry in registries) || given.length === 0) {
+} else if (!Object.hasOwn(registries, registry ?? "") || given.length === 0) {
   console.error(usage);
   process.exitCode = 2;
 } else {
@@ -30,18 +34,26 @@ if (registry === "--help") {
     );
     const answers = await lookUp(registry, [...new Set(names)], banned);
     for (const { name, text } of answers) console.log(`${name}: ${text}`);
-    if (answers.some(({ state }) => state === "missing")) {
+    const those = (wanted) =>
+      answers
+        .filter(({ state }) => state === wanted)
+        .map(({ name }) => name)
+        .join(", ");
+    // The last lines say everything that is not good, because a long list hides it.
+    const [missing, unknown, look] = ["missing", "unknown", "look"].map(those);
+    if (missing)
       console.log(
-        "Do not guess another name. Look for the package in the official documentation.",
+        `Do not install: ${missing}. Do not guess another name. Look for the package in the official documentation.`,
       );
-      process.exitCode = 1;
-    } else if (answers.some(({ state }) => state === "unknown")) {
-      console.log("No answer proves nothing. Try again before you install.");
-      process.exitCode = 2;
-    } else {
+    if (unknown)
+      console.log(
+        `Not confirmed: ${unknown}. No answer proves nothing, so ask again before you install.`,
+      );
+    if (look) console.log(`Read the signs before you install: ${look}.`);
+    if (!missing && !unknown && !look)
       console.log(
         "A package that exists is not proved good. Read its page before you install it.",
       );
-    }
+    process.exitCode = missing ? 1 : unknown ? 2 : look ? 3 : 0;
   }
 }
