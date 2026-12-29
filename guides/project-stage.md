@@ -60,7 +60,7 @@ that part will be written again anyway. Then:
 3. Move one part at a time, with both versions running, and test how to go back.
 4. Write what would make you stop in the middle. Half a migration must also be a place where the project can stay.
 
-The [migration guide](migration-paths.md) has the steps for each technology.
+The [migration guide](migration-paths.md) has the steps for each technology. For Next.js, [another page](nextjs.md) helps to decide.
 
 ## A technology that we do not cover
 

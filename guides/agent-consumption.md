@@ -187,8 +187,9 @@ A decision keeps the library, and not an old version of it: the checker does not
 without known ones. The lint preset does not read decisions. For a library that stays, set `stack-blueprint/no-banned-packages` to `"off"` in the
 [lint configuration](../templates/oxlint.config.md) of the project.
 
-An established project with another bundler and another test runner needs four decisions: `core.no-banned-packages`, with the names of
-its packages, `frontend.vite`, `frontend.vite-config`, and `frontend.vitest`. The same reason can serve all of them.
+An established project with another bundler needs three decisions: `core.no-banned-packages`, with the names of its packages,
+`frontend.vite`, and `frontend.vite-config`. With another test runner, it also needs `frontend.vitest` and `frontend.vitest-config`. The same
+reason can serve all of them. For Next.js, see [its page](nextjs.md#record-that-it-stays).
 
 A technology that the blueprint [only watches](../docs/adr/0030-watched-technologies.md) gives a warning, such as
 `core.watching-surrealdb`. A decision with that ID keeps it. The checker reads npm, Cargo, Go, and

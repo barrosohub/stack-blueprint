@@ -399,16 +399,8 @@ Land runtime/config prerequisites first, then tools, then optional capability ch
 
 ## From Next.js → Vite
 
-1. Classify the app: client-rendered pages become a Vite SPA with TanStack
-   Router or React Router; real SSR/SSG needs become React Router 8 framework
-   mode (Vite-based).
-2. Move route files to the chosen router and replace `next/link`, `next/image`,
-   and `next/navigation` with router and platform equivalents.
-3. Move API routes to a Worker/BFF (`@cloudflare/vite-plugin`) or the existing
-   backend; keep `fetch` + Zod boundaries.
-4. Replace `NEXT_PUBLIC_*` with `VITE_*` and re-check the CSP.
-5. Migrate behind a parallel preview with tested rollback. A waiver with a date
-   shows when the migration should end.
+Most projects should stay. Read [Next.js: Stay or Leave](nextjs.md) first: it says when leaving can make sense, and how to do it in a small and in
+a large application.
 
 ## From Jest → Vitest
 

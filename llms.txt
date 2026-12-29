@@ -88,6 +88,7 @@ page for the layer you are changing.
 - [I Installed a Malicious Package](guides/malicious-package.md)
 - [Migration Paths](guides/migration-paths.md)
 - [New Frontend Project](guides/new-project-setup.md)
+- [Next.js: Stay or Leave](guides/nextjs.md)
 - [Package Versions](guides/package-versions.md)
 - [Start From the Project You Have](guides/project-stage.md)
 - [Frontend Project Structure](guides/project-structure.md)

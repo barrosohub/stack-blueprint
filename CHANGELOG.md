@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The guide to leave Next.js is now [a decision](guides/nextjs.md), and the default is to stay.** It says which versions have support, how to
+  record that Next.js stays, when leaving can make sense, and how to do it in a large application.
+
+### Fixed
+
+- **The list of decisions for an established project** left out `frontend.vitest-config`. A project with another bundler and another test
+  runner needs five of them. See [Decisions](guides/agent-consumption.md#decisions).
+
 ## [4.11.0] — 2026-12-29
 
 ### Added

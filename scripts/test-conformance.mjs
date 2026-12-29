@@ -717,7 +717,7 @@ try {
     );
   }
 
-  // The four decisions that guides/agent-consumption.md gives to a project that stays on webpack.
+  // The decisions that guides/agent-consumption.md gives to a project that stays on webpack, with another test runner.
   const onWebpack =
     (...ids) =>
     (project) => {
@@ -735,18 +735,24 @@ try {
         },
       )(project);
       rmSync(resolve(project, "vite.config.ts"));
+      rmSync(resolve(project, "vitest.config.ts"));
     };
   check(
     "established-project-on-webpack",
-    onWebpack("frontend.vite", "frontend.vite-config", "frontend.vitest"),
+    onWebpack(
+      "frontend.vite",
+      "frontend.vite-config",
+      "frontend.vitest",
+      "frontend.vitest-config",
+    ),
     0,
-    /"status": "pass"[\s\S]*"decided": 4\n/,
+    /"status": "pass"[\s\S]*"decided": 5\n/,
   );
   check(
     "established-project-without-a-decision",
-    onWebpack("frontend.vite", "frontend.vite-config"),
+    onWebpack("frontend.vite", "frontend.vite-config", "frontend.vitest"),
     1,
-    /"id": "frontend\.vitest",[^{]*"status": "fail"/,
+    /"id": "frontend\.vitest-config",[^{]*"status": "fail"/,
   );
 
   // A watched technology is only a warning, and a decision silences it.
