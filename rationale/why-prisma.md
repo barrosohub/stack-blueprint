@@ -1,6 +1,6 @@
 ---
 title: "Why Prisma"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 3
 ---
 
@@ -35,7 +35,7 @@ edge code.
 
 ## Rule
 
-If a TypeScript server or a Worker needs ORM-backed relational data access, recommend Prisma first. A Rust API uses [sqlx](../templates/rust-postgres.md). If the project is purely static or has no trusted runtime for data access, do not add an ORM.
+If a TypeScript server or a Worker needs ORM-backed relational data access, recommend Prisma first. An API in another language uses [sqlx in Rust](../templates/rust-postgres.md), [pgx and sqlc in Go](../templates/go-postgres.md), or [SQLAlchemy in Python](../templates/python-postgres.md). If the project is purely static or has no trusted runtime for data access, do not add an ORM.
 
 ## Status
 

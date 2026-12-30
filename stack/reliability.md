@@ -1,7 +1,7 @@
 ---
 title: "Production Reliability"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 1
 scope: "mandatory for user-facing production applications"
 ---
@@ -25,7 +25,8 @@ scope: "mandatory for user-facing production applications"
 Do not install capability-specific tooling until the corresponding profile
 applies. Once a profile applies, its evidence is part of the merge gate.
 
-For the backend, the [Rust API template](../templates/rust-api.md) has the checks, the health route, and the
+For the backend, the API templates in [Rust](../templates/rust-api.md), [Go](../templates/go-api.md), and
+[Python](../templates/python-api.md) have the checks, the health route, and the
 shutdown that a server needs. Sections about browsers, journeys, and Web Vitals apply only to interfaces.
 
 ## Definition of Done
@@ -33,8 +34,8 @@ shutdown that a server needs. Sections about browsers, journeys, and Web Vitals 
 A production change MUST satisfy every applicable item:
 
 1. The install from the lockfile succeeds in a clean environment (`--frozen-lockfile` in pnpm, `--locked` in cargo).
-2. `typecheck`, `lint`, unit/integration tests, and the production build pass. In Rust, the five checks of
-   [the guide](../agents/rust.md) pass.
+2. `typecheck`, `lint`, unit/integration tests, and the production build pass. In [Rust](../agents/rust.md),
+   [Go](../agents/go.md), and [Python](../agents/python.md), the checks of the guide pass.
 3. Critical user journeys pass against the built artifact, not only the dev server.
 4. New automated accessibility violations are blocked and the manual checklist is complete.
 5. Performance stays within the project's documented budgets.
@@ -46,8 +47,8 @@ A production change MUST satisfy every applicable item:
 
 The reference workflow and configs live in
 [templates/github-actions-ci.md](../templates/github-actions-ci.md),
-[templates/rust-api.md](../templates/rust-api.md#ci), and
-[templates/playwright.config.md](../templates/playwright.config.md).
+[templates/playwright.config.md](../templates/playwright.config.md), and the API templates in [Rust](../templates/rust-api.md#ci),
+[Go](../templates/go-api.md#ci), and [Python](../templates/python-api.md#ci).
 
 ## CI Merge Gate
 

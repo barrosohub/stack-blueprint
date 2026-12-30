@@ -325,64 +325,47 @@ function titles(directory, skip = []) {
     .join("\n");
 }
 
-// Pages that are not only for a React project. A page that is in neither list is.
-const audiences = {
-  Rust: [
-    "stack/rust.md",
-    "templates/rust-agent-records.md",
-    "templates/rust-agent.md",
-    "templates/rust-api.md",
-    "templates/rust-jobs.md",
-    "templates/rust-mcp.md",
-    "templates/rust-postgres.md",
-    "templates/rust-qdrant.md",
-    "templates/rust-sqlite.md",
-    "templates/rust-sqlite-agent-records.md",
-    "templates/rust-sqlite-jobs.md",
-    "templates/rust-sqlite-vector-search.md",
-    "templates/rust-vector-search.md",
-  ],
-  Go: ["stack/go.md", "templates/go-api.md", "templates/go-postgres.md"],
-  Python: [
-    "stack/python.md",
-    "templates/python-api.md",
-    "templates/python-postgres.md",
-  ],
-  "Every stack": [
-    "stack/agent-records.md",
-    "stack/agents.md",
-    "stack/databases.md",
-    "stack/email.md",
-    "stack/managed-services.md",
-    "stack/messaging.md",
-    "stack/observability.md",
-    "stack/reliability.md",
-    "stack/security.md",
-    "stack/vector-search.md",
-    "templates/dependabot.yml.md",
-    "templates/performance-budgets.md",
-    "templates/react-rust.md",
-    "templates/security-review-ci.md",
-    "templates/threat-model.md",
-  ],
-};
+// The name of a file says its language, as in `rust-api.md`. These pages are for more than one stack, and the others are for React.
+const everyStack = new Set([
+  "stack/agent-records.md",
+  "stack/agents.md",
+  "stack/databases.md",
+  "stack/email.md",
+  "stack/managed-services.md",
+  "stack/messaging.md",
+  "stack/observability.md",
+  "stack/reliability.md",
+  "stack/security.md",
+  "stack/vector-search.md",
+  "templates/dependabot.yml.md",
+  "templates/performance-budgets.md",
+  "templates/react-rust.md",
+  "templates/security-review-ci.md",
+  "templates/threat-model.md",
+]);
+const languages = { rust: "Rust", go: "Go", python: "Python" };
 
 function titlesByStack(directory) {
-  const links = titles(directory).split("\n");
-  const listed = Object.entries(audiences).map(([name, paths]) => [
-    name,
-    paths
-      .filter((path) => path.startsWith(`${directory}/`))
-      .map((path) => {
-        const link = links.find((candidate) => candidate.endsWith(`(${path})`));
-        if (!link) throw new Error(`llms.txt lists ${path}, which is missing`);
-        return link;
-      }),
-  ]);
-  const others = links.filter(
-    (link) => !listed.some(([, group]) => group.includes(link)),
+  const groups = Object.fromEntries(
+    ["React and TypeScript", ...Object.values(languages), "Every stack"].map(
+      (name) => [name, []],
+    ),
   );
-  return [["React and TypeScript", others], ...listed]
+  const links = titles(directory).split("\n");
+  for (const path of everyStack) {
+    if (
+      path.startsWith(`${directory}/`) &&
+      !links.some((link) => link.endsWith(`(${path})`))
+    ) {
+      throw new Error(`llms.txt lists ${path}, which is missing`);
+    }
+  }
+  for (const link of links) {
+    const [, path, prefix] = link.match(/\(([^()]*\/(\w+)[^()]*)\)$/);
+    const group = everyStack.has(path) ? "Every stack" : languages[prefix];
+    groups[group ?? "React and TypeScript"].push(link);
+  }
+  return Object.entries(groups)
     .map(([name, group]) => `### ${name}\n\n${group.join("\n")}`)
     .join("\n\n");
 }

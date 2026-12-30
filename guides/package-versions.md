@@ -53,9 +53,10 @@ Install a package only when the project needs it.
 
 <!-- /versions -->
 
-## Contract with a Rust API
+## Contract with the API
 
-[React and Rust](../templates/react-rust.md) shows how to use it.
+[React and Rust](../templates/react-rust.md) shows how to use it. It works the same way with an API in [Go](../templates/go-api.md#with-a-react-app) or
+[Python](../templates/python-api.md#with-a-react-app).
 
 <!-- versions:contract -->
 
@@ -166,7 +167,8 @@ Prisma is only for a project with a TypeScript server or Worker. Write the versi
 
 <!-- /versions -->
 
-Its command-line tool is the package `auth`, with the same version. With a Rust API, use [its own login](../stack/rust.md#login).
+Its command-line tool is the package `auth`, with the same version. With a Rust API, use [its own login](../stack/rust.md#login). For [Go](../stack/go.md#not-covered-yet) and
+[Python](../stack/python.md#not-covered-yet), we have no tested login.
 
 ## Data & State
 

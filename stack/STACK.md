@@ -63,7 +63,7 @@ What this stack **does NOT define** (project-dependent):
 Those are **deployment targets** in `targets/`; hosting a web front-end always
 defaults to Cloudflare Workers Static Assets.
 A new backend uses [Rust](rust.md) first, [Go](go.md) for a named reason, and [Python](python.md) when it needs its libraries
-([ADR-044](../docs/adr/0018-choose-a-stack.md)). The server-side rows below are for
+([ADR-054](../docs/adr/0028-go-second-backend-language.md)). The server-side rows below are for
 a thin layer on Workers and for servers that are already in TypeScript.
 Every new web front-end deploys to Cloudflare Workers Static Assets by default
 (Cloudflare-First Deployment Policy). Existing Pages projects remain supported,
@@ -85,7 +85,7 @@ non-fit, without making any cloud provider part of the mandatory core stack.
 | Unit/integration test                      | Vitest                                                                   | ≥5.0.5 (`5.1.2`)       | ✅ Core                                                        |
 | Production E2E                             | Playwright                                                               | ≥1.61 (`1.66.0`)       | ✅ Required for deployed user-facing apps                      |
 | Accessibility                              | WCAG 2.2 AA + axe + manual evaluation                                    | `4.14.1`               | ✅ Required by applicable profile                              |
-| Quality                                    | Protected CI + Husky + lint-staged + Oxlint + Prettier                   | Oxlint `1.99.0`        | ✅ Core                                                        |
+| Quality                                    | Protected CI + Oxlint + Prettier. Husky and lint-staged are optional     | Oxlint `1.99.0`        | ✅ Core                                                        |
 | Browser policy                             | Baseline Widely Available + explicit exceptions                          | current baseline       | ✅ Core                                                        |
 | API boundary                               | fetch + AbortSignal + Zod + MSW                                          | MSW ≥3 (`3.0.10`)      | ✅ Required when networked                                     |
 | Performance                                | Core Web Vitals + route budgets                                          | field + lab            | ✅ Required for production services                            |
@@ -181,7 +181,7 @@ Each layer has its own document:
 
 - `stack.yaml` and its JSON Schema define the canonical machine-readable stack.
 - `agent-contract.json` holds every rule as `required` or `default`. The project guide in `agents/`, `llms.txt`, and `llms-full.txt` are generated from it, `stack.yaml`, and `profiles/`.
-- `core` applies to every project and is language-neutral. Each stack profile (`frontend` and `rust`) holds the technology baseline of one stack, and every UI profile extends `frontend`. Optional profiles activate only from explicit evidence.
+- `core` applies to every project and is language-neutral. Each stack profile (`frontend`, `rust`, `go`, and `python`) holds the technology baseline of one stack, and every UI profile extends `frontend`. Optional profiles activate only from explicit evidence.
 - Consumers record profiles, permanent decisions, and expiring waivers in `blueprint.config.json`.
 - The local checker reports file, package, script, and evidence conformance as JSON
   or Markdown without modifying the target project.

@@ -1,6 +1,6 @@
 ---
 title: "Why Better Auth"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 3
 ---
 
@@ -34,7 +34,7 @@ Use Better Auth as the recommended optional authentication layer when a project 
 
 ## Rule
 
-If a TypeScript server or a Worker needs authentication, recommend Better Auth first. A Rust API has [its own login](../stack/rust.md#login). If a project does not need authentication, do not install an auth stack by default.
+If a TypeScript server or a Worker needs authentication, recommend Better Auth first. A Rust API has [its own login](../stack/rust.md#login), and for [Go](../stack/go.md#not-covered-yet) and [Python](../stack/python.md#not-covered-yet) we have no tested login. If a project does not need authentication, do not install an auth stack by default.
 
 ## Status
 

@@ -76,6 +76,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The [CI template](templates/github-actions-ci.md#required-package-scripts) says to run `pnpm run ci`. `pnpm ci` installs the packages again, runs no check, and
   ends without an error.
 - The example of the [README](README.md#1-give-it-to-your-agent) did not say where the application runs, so it had more than one good answer.
+- **Some pages named only Rust where Go and Python also apply.** The rule for data and login sent every new backend to the Rust guide. Now it says the
+  guide of its own language, and the pages about hosting, CI, login, logs, and structure lead to the three.
+- **[Electron and Tauri](rationale/electron-vs-tauri.md):** the numbers for size, memory, and startup had no source. The sizes are now what each project
+  says about itself, and the others are gone.
+- [Moment.js](rationale/why-date-fns.md) does not change `Date.prototype`, and its authors call it a project in maintenance mode, not deprecated.
+- `llms.txt` lists the [agent in Python](templates/python-agent.md) under Python, and not under React.
+- The package asked for pnpm 12.0, and the documents for 12.10, which fixes GHSA-jg5c-8mvg-5wph (critical). Now both say 12.10.
+- **[README](README.md):** it gave Vitest 5.0 as the minimum, and the checker asks for 5.0.5. Its table has no version now, and leads to the page
+  that has them. The first `blueprint.config.json` had `production-service`, which a new project does not pass, and which does not work alone.
+- The minimum of React comes from ADR-028, and not from ADR-002. three.js, which is below 1.0, has a date for its next review.
+- [STACK](stack/STACK.md) called Husky and lint-staged core. They are optional.
 
 ## [4.13.0] — 2026-12-30
 

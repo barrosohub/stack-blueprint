@@ -1,7 +1,7 @@
 ---
 title: "Cloudflare Platform Capabilities (optional)"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 scope: "optional-capability-gated"
 ---
@@ -16,8 +16,8 @@ scope: "optional-capability-gated"
 
 Enable capabilities from this document ONLY when:
 
-1. The project deploys a Cloudflare Worker: with a [web app](cloudflare-workers-static-assets.md), in front of a
-   [Rust API](cloudflare-containers.md), or alone, as a [queue consumer](../templates/cloudflare-queues.md).
+1. The project deploys a Cloudflare Worker: with a [web app](cloudflare-workers-static-assets.md), in front of an
+   [API in a container](cloudflare-containers.md), or alone, as a [queue consumer](../templates/cloudflare-queues.md).
 2. An explicit product requirement demands the specific runtime capability.
 3. Access boundaries, quotas, telemetry/privacy rules, and failure recovery are
    documented before provisioning bindings in `wrangler.jsonc`.
@@ -68,7 +68,7 @@ Choose with [Queues and Background Jobs](../stack/messaging.md), and start from 
 ### 3. AI Gateway + Workers AI + Vectorize + AI Search
 
 - **AI Gateway (recommended proxy):** Place model calls behind AI Gateway on a
-  Worker, or in a Rust API, to protect provider API keys, enforce rate limits, inspect _User
+  Worker, or in the API, to protect provider API keys, enforce rate limits, inspect _User
   Insights_, and enable response caching. _Auto Router_ and the _Web Search API_ are in beta.
 - **Workers AI / Vectorize / AI Search (GA Oct 2026):** Use Workers AI for
   serverless edge inference, Vectorize for custom vector indexes, and AI Search
@@ -100,7 +100,7 @@ Choose with [Queues and Background Jobs](../stack/messaging.md), and start from 
   explicitly required).
 - **Guardrail:** Containers are GA (with filesystem snapshots still in Beta as
   of `2026-12-06`). Never spin up Containers for static UI or for a
-  standard CRUD API in TypeScript, which runs on Workers. For a Rust API, Containers is the step after
+  standard CRUD API in TypeScript, which runs on Workers. For an API in Rust, Go, or Python, Containers is the step after
   [your own server](own-server.md). See [Cloudflare Containers](cloudflare-containers.md).
 
 ## Deferred Betas & Explicit Exclusions

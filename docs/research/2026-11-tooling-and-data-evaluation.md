@@ -1,14 +1,14 @@
 ---
 title: "Tooling and Data Evaluation Protocol"
 version: "2.0.0"
-updated: "2026-11-28"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # Tooling and Data Evaluation Protocol
 
 > **Updated by [ADR-042](../adr/0016-oxlint-default-linter.md):** Oxlint is the default linter since 4.4.0. The text below is
-> the original protocol.
+> the original protocol. What it calls principle 4 of the roadmap is principle 5 today, "One at a time".
 
 ## Decision and scope
 

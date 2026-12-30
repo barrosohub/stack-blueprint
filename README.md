@@ -79,11 +79,14 @@ Create `blueprint.config.json` in the project, with the [profiles](#profiles) th
 ```json
 {
   "blueprint_version": "4.13.0",
-  "profiles": ["browser-app", "production-service"]
+  "profiles": ["browser-app"]
 }
 ```
 
 For a Rust API, use `"profiles": ["rust-api"]`. For an API in Go or Python, use `go-api` or `python-api`.
+
+When the project has real users, add `production-service`. It asks for more, such as a plan to go back to the previous version, so a new project
+does not pass at first.
 
 ### 3. Check the project
 
@@ -112,15 +115,17 @@ Starting from nothing? Use **React** for the interface and **[Rust first](ration
 
 ### Frontend: React and TypeScript
 
+[Package Versions](guides/package-versions.md) has the minimum and the tested version of each one.
+
 | Job             | Default                                                                                     | Also supported                           |
 | --------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Language and UI | [TypeScript ≥7, React ≥19.2.9](stack/core.md)                                               |                                          |
-| Build and tests | [Vite ≥8.3.7, Vitest ≥5, Playwright ≥1.61](stack/build-and-test.md)                         |                                          |
-| Packages        | [pnpm ≥12 on Node 26 LTS](stack/tooling.md)                                                 | Bun runtime                              |
-| Routing         | [TanStack Router ≥1](stack/core.md)                                                         | React Router ≥8                          |
+| Language and UI | [TypeScript and React](stack/core.md)                                                       |                                          |
+| Build and tests | [Vite, Vitest, and Playwright](stack/build-and-test.md)                                     |                                          |
+| Packages        | [pnpm on Node.js LTS](stack/tooling.md)                                                     | Bun runtime                              |
+| Routing         | [TanStack Router](stack/core.md)                                                            | React Router                             |
 | Components      | [shadcn/ui on Base UI](stack/ui.md)                                                         | Radix, React Aria                        |
-| Styling         | [Tailwind CSS ≥4; CSS and React before Motion](stack/styling.md)                            | [three.js](stack/graphics-3d.md), for 3D |
-| Data and state  | [TanStack Query ≥5.60, Zustand](stack/state-and-data.md)                                    |                                          |
+| Styling         | [Tailwind CSS; CSS and React before Motion](stack/styling.md)                               | [three.js](stack/graphics-3d.md), for 3D |
+| Data and state  | [TanStack Query, Zustand](stack/state-and-data.md)                                          |                                          |
 | Forms           | [React Hook Form, Zod](stack/forms.md)                                                      |                                          |
 | Hosting         | [Cloudflare Workers Static Assets](targets/cloudflare-workers-static-assets.md)             | [Vercel, on request](targets/vercel.md)  |
 | Desktop and PWA | Optional: [Electron](targets/electron.md), [Tauri](targets/tauri.md), [PWA](targets/pwa.md) |                                          |
@@ -190,7 +195,7 @@ For code rules that a linter can prove, the [Oxlint configuration](templates/oxl
 
 ## Profiles
 
-A profile is a set of requirements for one kind of project. `core` always applies, and the others add to it.
+A profile is a set of requirements for one kind of project. `core` always applies, and the others add to it. `production-service` does not work alone: add it to one of the others.
 
 | Your project                               | Profile                     |
 | ------------------------------------------ | --------------------------- |

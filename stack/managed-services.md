@@ -9,7 +9,7 @@ tier: 1
 
 This layer recommends providers only when the project needs the
 capability and already has the required backend, server-side, or edge
-runtime surface. These services are optional. They work with a Rust API and with
+runtime surface. These services are optional. They work with an API in Rust, Go, or Python, and with
 TypeScript; where the integration differs, the page says so.
 
 To choose between SQLite, D1, and Postgres, read [Choose a Database](databases.md) first.
@@ -33,7 +33,7 @@ To choose between SQLite, D1, and Postgres, read [Choose a Database](databases.m
 
 - Neon is the database provider, not an ORM or app-state solution
 - Keep privileged connection strings server-side
-- In Rust, connect with [sqlx](../templates/rust-postgres.md) and the direct connection string
+- In [Rust](../templates/rust-postgres.md), [Go](../templates/go-postgres.md), and [Python](../templates/python-postgres.md), use the driver of the template and the direct connection string
 - On Cloudflare Workers, use [Hyperdrive](#postgres-edge-acceleration-optional-cloudflare-workers-cloudflare-hyperdrive) with `pg`
 - In JavaScript on another serverless host, `@neondatabase/serverless` is the preferred integration
 - TanStack Query remains the frontend standard for fetching app data; Neon is the backing database, not a replacement for query/cache patterns
@@ -183,7 +183,7 @@ billing without this cache. Read on 2026-12-30.
 | Role      | Model-agnostic AI gateway (caching, rate limits, observability) |
 | Status    | ⭐ Recommended optional when the project calls language models  |
 
-- Place LLM calls behind **AI Gateway** on a trusted BFF/Worker (paired with Workers AI or external providers) so API keys never ship to the browser and cost and caching remain centrally controlled. A Rust API calls the gateway over HTTP. When the model also chooses what to do next, read [AI agents](agents.md). Auto Router and the Web Search API are in beta.
+- Place LLM calls behind **AI Gateway** on a trusted BFF/Worker (paired with Workers AI or external providers) so API keys never ship to the browser and cost and caching remain centrally controlled. An API in Rust, Go, or Python calls the gateway over HTTP. When the model also chooses what to do next, read [AI agents](agents.md). Auto Router and the Web Search API are in beta.
 
 ## Email (optional)
 

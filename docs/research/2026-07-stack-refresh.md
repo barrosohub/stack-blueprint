@@ -1,5 +1,10 @@
 # Pesquisa de atualização do stack — 30/07/2026
 
+> **In English:** this is the research of July 2026 behind [ADR-027](../adr/0001-frontend-stack-2-modernization.md), kept in the
+> language in which it was written. It compared version 1.9.0 with the official sources, and asked for a major release: TypeScript 7,
+> Vite 8, Prisma 7, pnpm 11, ESLint 10, Base UI as the default of shadcn/ui, and Workers Static Assets in the place of Cloudflare Pages.
+> Its versions are history. [Package Versions](../../guides/package-versions.md) has the ones of today.
+
 ## Escopo e método
 
 Esta revisão confronta o estado declarado na versão `1.9.0` do blueprint

@@ -1,7 +1,7 @@
 ---
 title: "Deprecated / Decided Against"
 version: "4.12.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 4
 ---
 
@@ -17,7 +17,7 @@ Technologies that were evaluated and explicitly rejected from the stack. The che
 | **styled-components**     | Runtime JS overhead, conflicts with Tailwind approach                      | Tailwind CSS                                                                                   |
 | **Emotion**               | Same runtime overhead issues as styled-components                          | Tailwind CSS                                                                                   |
 | **Jest**                  | Slower, requires extra config for ESM/TypeScript                           | Vitest                                                                                         |
-| **Moment.js**             | Deprecated by maintainers, mutable, not tree-shakable                      | date-fns                                                                                       |
+| **Moment.js**             | A legacy project in maintenance mode, mutable, not tree-shakable           | date-fns                                                                                       |
 | **Day.js**                | date-fns tree-shakes better in most scenarios                              | date-fns                                                                                       |
 | **Formik**                | More re-renders, larger bundle, less maintained                            | React Hook Form + Zod                                                                          |
 | **Yup**                   | Weaker TypeScript inference than Zod                                       | Zod                                                                                            |

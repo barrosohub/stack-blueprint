@@ -1,7 +1,7 @@
 ---
 title: "API & Network Boundaries"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 scope: "mandatory when a web interface or a TypeScript server consumes network APIs"
 ---
@@ -11,8 +11,9 @@ scope: "mandatory when a web interface or a TypeScript server consumes network A
 > TypeScript types disappear at runtime. All network data is untrusted until it
 > passes runtime validation.
 
-This page is for the web interface and for TypeScript on a server or Worker. A Rust API follows the
-[limits of the Rust page](rust.md#async): a timeout for each outgoing call, and typed responses.
+This page is for the web interface and for TypeScript on a server or Worker. An API in
+another language needs the same two things: a time limit for each outgoing call, and a type that checks each response. The pages of
+[Rust](rust.md#async), [Go](go.md#time-limits-and-goroutines), and [Python](python.md#limits-of-a-request) have their limits.
 
 ## Default
 
@@ -42,7 +43,7 @@ See [templates/api-client.md](../templates/api-client.md).
   not security.
 - Generate types/clients from OpenAPI only when the upstream specification is canonical,
   versioned, and checked for drift. Generated TypeScript alone does not validate runtime data.
-- With a Rust API in the same repository, generate the Zod schemas with Orval from the
+- With an API in Rust, Go, or Python in the same repository, generate the Zod schemas with Orval from the
   `openapi.json` that the API commits. See [React and Rust in one repository](../templates/react-rust.md).
 - Keep transport DTOs separate from domain models when normalization is required.
 - Never silently coerce malformed success payloads into empty domain values.

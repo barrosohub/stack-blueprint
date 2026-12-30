@@ -1,7 +1,7 @@
 ---
 title: "Electron Target"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 target: "electron"
 ---
@@ -119,12 +119,12 @@ for the chosen Electron release matrix.
 
 ## Trade-offs
 
-| Advantage                                   | Disadvantage          |
-| ------------------------------------------- | --------------------- |
-| Chromium = identical rendering everywhere   | 80–150 MB bundle      |
-| Node.js access for file system, native APIs | 200–300 MB RAM idle   |
-| Mature, battle-tested (10+ years)           | Slower startup (1–2s) |
-| VS Code, Slack, Discord use it              | No mobile support     |
+| Advantage                                   | Disadvantage                                 |
+| ------------------------------------------- | -------------------------------------------- |
+| Chromium = identical rendering everywhere   | A large application                          |
+| Node.js access for file system, native APIs | Each app brings its own Chromium and Node.js |
+| Mature, battle-tested (10+ years)           | No mobile support                            |
+| VS Code, Slack, Discord use it              |                                              |
 
 See [rationale/electron-vs-tauri.md](../rationale/electron-vs-tauri.md) for full analysis.
 

@@ -116,6 +116,7 @@ pool has five: count them for every process, and stay below the limit of the dat
 FastAPI has no limit for the body or for the time. The template sets both: 1 MiB, and 7 seconds. Uvicorn then
 has 8 seconds to finish the open requests, and Docker waits 10. One route can have
 [other limits](../templates/python-api.md#a-route-that-needs-other-limits).
+These are the limits of a request that arrives. Set a time limit on each call to another service too.
 
 - **The time starts after the headers arrive.** Uvicorn has no limit for a client that sends them slowly, so never open its port to
   the internet. Keep the tunnel, or another proxy, in front of it.

@@ -1,6 +1,6 @@
 ---
 title: "Electron vs Tauri"
-updated: "2026-02-28"
+updated: "2026-12-30"
 tier: 3
 ---
 
@@ -8,19 +8,20 @@ tier: 3
 
 ## Comparison Matrix
 
-| Dimension             | Electron          | Tauri v2                 |
-| --------------------- | ----------------- | ------------------------ |
-| Bundle size           | 80–150 MB         | 3–10 MB                  |
-| RAM idle              | 200–300 MB        | 30–40 MB                 |
-| Startup               | 1–2 sec           | <500 ms                  |
-| Backend               | Node.js           | Rust                     |
-| UI engine             | Chromium bundled  | Native WebView           |
-| Rendering consistency | Pixel-perfect     | May vary per OS          |
-| Mobile support        | ❌                | ✅ (iOS, Android)        |
-| Security default      | Permissive        | Restrictive              |
-| Maturity              | 10+ years         | Stable since 2024        |
-| Learning curve        | Easy (JS/TS only) | Moderate (Rust required) |
-| Native module access  | Full via Node.js  | Via Tauri plugins/Rust   |
+| Dimension             | Electron                                                                          | Tauri v2                                                         |
+| --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Size                  | Most apps are above [100 MB](https://www.electronjs.org/docs/latest/why-electron) | A minimal app can be below [600 KB](https://v2.tauri.app/start/) |
+| Backend               | Node.js                                                                           | Rust                                                             |
+| UI engine             | Chromium bundled                                                                  | Native WebView                                                   |
+| Rendering consistency | Pixel-perfect                                                                     | May vary per OS                                                  |
+| Mobile support        | ❌                                                                                | ✅ (iOS, Android)                                                |
+| Security default      | Permissive                                                                        | Restrictive                                                      |
+| Maturity              | 10+ years                                                                         | Stable since 2024                                                |
+| Learning curve        | Easy (JS/TS only)                                                                 | Moderate (Rust required)                                         |
+| Native module access  | Full via Node.js                                                                  | Via Tauri plugins/Rust                                           |
+
+The sizes are what each project says about itself, read on 2026-12-30, and they do not compare the same application. We have no measure of memory or of startup: measure
+your own application on the oldest computer that it must support.
 
 ## Choose Electron When
 
@@ -31,11 +32,10 @@ tier: 3
 
 ## Choose Tauri When
 
-- Bundle size and RAM footprint are priorities
+- A small download is a priority
 - Team has or wants to learn Rust
 - Future mobile deployment is planned
 - Security-first approach is preferred
-- Fast startup time matters
 
 ## Agent Behavior
 

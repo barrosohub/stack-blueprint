@@ -75,4 +75,4 @@ in `docs/adr/` (ADR-027 and later).
 
 - New decisions go in `docs/adr/`; `rationale/` explains one technology
 - New decisions follow the same format
-- Changes to decisions require a MINOR or MAJOR version bump
+- [One table](.github/CONTRIBUTING.md#versions) says the version of each change

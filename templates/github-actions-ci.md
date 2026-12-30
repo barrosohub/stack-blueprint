@@ -7,8 +7,8 @@ tier: 2
 
 # Frontend CI with GitHub Actions Template
 
-Use this baseline for a React application. For a Rust project, use the workflow in the
-[Rust API template](rust-api.md#ci). For both in one repository, use the one in
+Use this baseline for a React application. For a backend, use the workflow of its template:
+[Rust](rust-api.md#ci), [Go](go-api.md#ci), or [Python](python-api.md#ci). For a web app and an API in one repository, use the one in
 [React and Rust](react-rust.md#repository).
 
 The baseline is for user-facing applications. Remove a capability-specific

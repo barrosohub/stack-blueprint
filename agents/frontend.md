@@ -57,7 +57,7 @@ works and suggest recording it as a decision, instead of migrating without being
 - Animation: stop at the first step that does the job. CSS with Tailwind, then `<ViewTransition>` of React 19.3 or later, then Motion, imported from `motion/react`. Do not add a library for a fade or a hover. Every animation respects `prefers-reduced-motion`.
 - 3D is optional. Use an image, a video, or CSS when it is enough, a small effect library for only a globe or a background, and three.js for a real scene. Load it on demand, keep an image as the fallback, give it a button to pause, and stop drawing off the screen.
 - Dates: date-fns, with `@date-fns/tz` for time zones.
-- Relational data: Prisma 7. Login: Better Auth. Both only in a server that is already TypeScript, or in a Worker. A new backend follows the Rust guide.
+- Relational data: Prisma 7. Login: Better Auth. Both only in a server that is already TypeScript, or in a Worker. A new backend in Rust, Go, or Python follows the guide of that language.
 - Managed services, only when needed: Neon Postgres, Cloudflare (D1, R2, KV, Hyperdrive without its cache for sessions and permissions, Turnstile, Images, Stream, AI Gateway), and Resend for email. Brevo, SMTP2GO, and Cloudflare Email Sending (beta) are supported options.
 - Quality: Oxlint and Prettier in CI. ESLint with the same rules is approved without an exception. Husky and lint-staged are optional local feedback.
 - React Compiler: opt in gradually after compatibility checks.

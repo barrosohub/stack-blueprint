@@ -402,7 +402,8 @@ pnpm exec stack-blueprint check --project .   # Compare the project with its pro
 
 ## Step 14: If the Project Needs Authentication
 
-With a Rust API, the API owns the login: follow [Login](../stack/rust.md#login) and skip this step.
+With an API in Rust, Go, or Python, the API owns the login: skip this step. For Rust, follow [Login](../stack/rust.md#login). For
+[Go](../stack/go.md#not-covered-yet) and [Python](../stack/python.md#not-covered-yet), we have no tested login, and their pages say what to do.
 
 In a TypeScript server or a Worker, use Better Auth as the default auth layer only when the project needs login/session management.
 
@@ -414,8 +415,8 @@ In a TypeScript server or a Worker, use Better Auth as the default auth layer on
 
 ## Step 15: If the Project Needs Data Access / ORM
 
-With a Rust API, the database is behind the API: follow the [Postgres template](../templates/rust-postgres.md) and
-skip this step.
+With an API in another language, the database is behind the API: follow the Postgres template for
+[Rust](../templates/rust-postgres.md), [Go](../templates/go-postgres.md), or [Python](../templates/python-postgres.md), and skip this step.
 
 In a TypeScript server or a Worker, use Prisma only when the project has backend, server-side, or edge runtime and actually needs ORM-backed relational data access.
 
@@ -465,7 +466,7 @@ a terminal, collaborative state, or PDF viewing:
 Only if needed:
 
 - Web frontend hosting (mandatory #1 default, Cloudflare-First Deployment Policy) → see [Workers Static Assets](../targets/cloudflare-workers-static-assets.md), [Cloudflare Platform Capabilities](../targets/cloudflare-platform-capabilities.md), [templates/wrangler.jsonc.md](../templates/wrangler.jsonc.md), and [`profiles/cloudflare-worker-app.json`](../profiles/cloudflare-worker-app.json) (add `@cloudflare/vite-plugin@^1.72.0` when combining Vite 8 with a Worker entry point)
-- Rust API → see [Your own server](../targets/own-server.md), the default, or [Cloudflare Containers](../targets/cloudflare-containers.md)
+- API in Rust, Go, or Python → see [Your own server](../targets/own-server.md), the default, or [Cloudflare Containers](../targets/cloudflare-containers.md)
 - Existing Pages project only → see [Cloudflare Pages](../targets/cloudflare-pages.md)
 - Vercel (explicit request or recorded Cloudflare non-fit only) → see [targets/vercel.md](../targets/vercel.md)
 - Neither Cloudflare target implies D1, KV, R2, Hyperdrive, or Workers runtime bindings unless product capabilities require them

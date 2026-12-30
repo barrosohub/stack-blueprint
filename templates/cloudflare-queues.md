@@ -62,7 +62,7 @@ about three: write, read, and delete.
 
 ## Send from an API outside Workers
 
-A Rust API on Containers or on your own server has no `env.RECEIPTS`. It has two ways to send:
+An API on Containers or on your own server has no `env.RECEIPTS`. It has two ways to send:
 
 - **Call this Worker:** `POST /receipts` with `Authorization: Bearer <CALLER_TOKEN>` and the message as JSON. It
   answers 202 when the message is in the queue. Prefer this one: the format of the message stays in one place.
@@ -80,7 +80,7 @@ Use the queue for one short step. Use the Workflow when the process has several 
 a person or a date. Each step runs again after a failure, so each step also needs a key.
 
 A Workflow is written in TypeScript or Python, because the `worker` crate has no Workflows. It calls
-the Rust API like the queue does.
+the API like the queue does.
 
 We did not prove that a Workflow recovers when its machine stops in the middle of a step. Test it on
 your own deploy before the process depends on it.
