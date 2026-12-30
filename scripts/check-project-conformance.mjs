@@ -17,7 +17,7 @@ import { readCargoProject, readToml } from "./lib/cargo.mjs";
 import { readAutomation } from "./lib/automation.mjs";
 import { withoutCodeComments } from "./lib/code-comments.mjs";
 import { globMatcher, pathIn, reaches } from "./lib/glob.mjs";
-import { goFolders, readGoProject } from "./lib/go.mjs";
+import { readGoProject } from "./lib/go.mjs";
 import { installedVersionReader } from "./lib/package-lock.mjs";
 import {
   entriesOf,
@@ -1151,8 +1151,8 @@ function reportFor(
 const harmless = (text) =>
   text
     .replace(/##(?=[\w.]*\[)/g, "## ")
-    .replace(/^([^\S\n]*)::/gm, "$1: :")
-    .replace(/[^\P{Cc}\n]+/gu, " ");
+    .replace(/[^\P{Cc}\n]+/gu, " ")
+    .replace(/(^|\n)([^\S\n]*)::/g, "$1$2: :");
 
 // The text of one cell of a table, which adds no cell and no line.
 const cell = (text) =>
@@ -1349,22 +1349,15 @@ try {
   const roots = [
     ...new Set([projectRoot, packageRoot, cargoRoot, uvRoot]),
   ].filter(Boolean);
-  const usesGo = profiles.some(({ id }) => id === "go");
-  stayInside([
-    ...roots,
-    // Without a repository, only `go.work` says which folders belong together, as in the build of an image.
-    ...(repositoryRoot
-      ? [repositoryRoot]
-      : usesGo
-        ? goFolders(projectRoot)
-        : []),
-  ]);
+  stayInside([...roots, repositoryRoot].filter(Boolean));
   const packageJson = readJson(resolve(projectRoot, "package.json"));
   const projectFiles = walkProjectFiles(projectRoot);
   const cargoProject = usesRust
     ? readCargoProject(projectRoot, cargoRoot, projectFiles)
     : null;
-  const goProject = usesGo ? readGoProject(projectRoot) : null;
+  const goProject = profiles.some(({ id }) => id === "go")
+    ? readGoProject(projectRoot, Boolean(repositoryRoot))
+    : null;
   const pythonProject = usesPython
     ? readPythonProject(projectRoot, uvRoot, projectFiles)
     : null;

@@ -69,7 +69,7 @@ export const isPlaceholderLine = (command) =>
 
 /** A script of package.json. Without `set -e`, only its last part decides. */
 export const isPlaceholderScript = (command) =>
-  /(?:^|[;&|\n])\s*set\s[^;&|\n]*(?:-[a-z]*e|\berrexit\b)/.test(command)
+  /(?:^|[;&|\n])[^\S\n]*set\s[^;&|\n]*(?:-[a-z]*e|\berrexit\b)/.test(command)
     ? isPlaceholderLine(command.replace(/\bset\s[^;&|\n]*/g, ""))
     : results(command)
         .slice(-1)

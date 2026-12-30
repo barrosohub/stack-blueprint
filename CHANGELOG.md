@@ -21,8 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The checker read any file that a project gave to it.** A pipe stopped it, a link to a device could take all the memory of the computer,
-  and a link could show a file of another project. Some texts of 100 characters kept it busy for years. It now reads only normal files
-  inside the project, lists the others, and answers in seconds.
+  and a link could show a file of another project. Some texts of 100 characters kept it busy without end. It now reads only normal files
+  of the project, and lists the others. The texts that we found take seconds.
 - **A project could write its own lines in the report,** also a command of GitHub Actions.
 - **The checker refused healthy projects:** version 0.5 of the design.md CLI, which our guide installs, browser tests in `tests/` or in a subfolder,
   the endings `.mts`, `.cts`, `.mjs`, and `.cjs` of a configuration, `cargo test` for the documentation tests, `#![forbid(unsafe_code)]` in the

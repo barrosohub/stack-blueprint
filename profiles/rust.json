@@ -79,7 +79,7 @@
         "description": "CI or a task runner checks formatting.",
         "name": "rust:fmt",
         "command": "cargo fmt --all --check",
-        "pattern": "\\bcargo( \\+\\S+)? fmt\\b.*--check\\b|\\bactions-rust-lang/rustfmt@",
+        "pattern": "\\bcargo( \\+\\S+)? fmt\\b.*--check\\b|\\b[\\w-]+/rustfmt(?:-action|-check)?@",
         "severity": "error"
       },
       {
@@ -87,7 +87,7 @@
         "description": "CI or a task runner runs clippy. The checker does not look for `-D warnings`, which makes a warning fail.",
         "name": "rust:clippy",
         "command": "cargo clippy --workspace --all-targets --locked -- -D warnings",
-        "pattern": "\\bcargo( \\+\\S+)? clippy\\b",
+        "pattern": "\\bcargo( \\+\\S+)? clippy\\b|\\b[\\w-]+/(?:rs-)?clippy(?:-action|-check)?@",
         "severity": "error"
       },
       {
@@ -103,7 +103,7 @@
         "description": "CI or a task runner runs the documentation tests, which cargo-nextest skips. `cargo test` runs them too, unless it has a filter or a target such as `--lib`.",
         "name": "rust:doctest",
         "command": "cargo test --workspace --doc --locked",
-        "pattern": "\\bcargo( \\+\\S+)? test\\b.*--doc\\b|\\bcargo( \\+\\S+)? test(?: +(?:(?:-[pFjZ]|--(?:package|exclude|features|target|target-dir|manifest-path|profile|color|config|jobs|message-format|artifact-dir|lockfile-path))(?:=| +)(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\$\\{\\{[^}\\n]*\\}\\}|[^\\s\"'$-][^\\s]*|\\$[^\\s{]\\S*)|-(?!(?:[pFjZhV]|-(?:package|exclude|features|target|target-dir|manifest-path|profile|color|config|jobs|message-format|artifact-dir|lockfile-path|all-targets|bins?|bench(?:es)?|examples?|help|ignored|lib|list|no-run|tests?|version))(?![\\w-]))-?[A-Za-z][\\w-]*(?:=\\S+)?|\\$\\([^)\\n]*\\)|\\$\\{[\\w@*]+\\}|\"?\\$[@*]\"?|\\{\\{[^}\\n]*\\}\\}))*(?: +--(?: +(?:--(?:test-threads|skip|format|color|logfile)(?:=| +)[^\\s-]\\S*|-(?!(?:h|-(?:ignored|list|help|exact|test-threads|skip|format|color|logfile))(?![\\w-]))-?[A-Za-z][\\w-]*(?:=\\S+)?|\\$\\([^)\\n]*\\)|\\$\\{[\\w@*]+\\}|\"?\\$[@*]\"?|\\{\\{[^}\\n]*\\}\\}))*)?(?= *(?:$|[\\n&|;\\\"'`)\\]}>\\\\]|\\d>))",
+        "pattern": "\\bcargo( \\+\\S+)? test\\b.*--doc\\b|\\bcargo( \\+\\S+)? test(?: +(?:(?:-[pFjZ]|--(?:package|exclude|features|target|target-dir|manifest-path|profile|color|config|jobs|message-format|artifact-dir|lockfile-path))(?:=| +)(?:\"[^\"\\n]*\"|'[^'\\n]*'|\\$\\{\\{[^}\\n]*\\}\\}|[^\\s\"'$-][^\\s]*|\\$[^\\s{]\\S*)|-(?!(?:[pFjZhV]|-(?:package|exclude|features|target|target-dir|manifest-path|profile|color|config|jobs|message-format|artifact-dir|lockfile-path|all-targets|bins?|bench(?:es)?|examples?|help|ignored|lib|list|no-run|tests?|version))(?![\\w-]))-?[A-Za-z][\\w-]*(?:=\\S+)?|\\$\\([^)\\n]*\\)|\\$\\{[\\w@*]+\\}|\"?\\$[@*]\"?|\\{\\{[^}\\n]*\\}\\}))*(?: +--(?: +(?:(?:-Z|--(?:test-threads|skip|format|color|logfile))(?:=| +)[^\\s-]\\S*|-(?!(?:[hZ]|-(?:ignored|list|help|exact|test-threads|skip|format|color|logfile))(?![\\w-]))-?[A-Za-z][\\w-]*(?:=\\S+)?|\\$\\([^)\\n]*\\)|\\$\\{[\\w@*]+\\}|\"?\\$[@*]\"?|\\{\\{[^}\\n]*\\}\\}))*)?(?= *(?:$|[\\n&|;,\\\"'`)\\]}>\\\\]|\\d>))",
         "when": "library",
         "severity": "error"
       },

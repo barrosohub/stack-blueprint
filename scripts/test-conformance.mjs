@@ -4464,6 +4464,115 @@ react@^19.0.0, react@^19.0.1:
     );
   }
 
+  // The third look: the forms of an action, comments that are none, and Jenkins.
+  const inWorkflow = (from, text) =>
+    all(edit("justfile", from, "cargo build"), write(workflow, text));
+  for (const [name, text, status] of [
+    [
+      "commented-step",
+      "- run: ./build\n#  - uses: actions-rs/cargo@v1\n#    with:\n#      command: clippy\n",
+      "fail",
+    ],
+    [
+      "commented-field",
+      "- uses: actions-rs/cargo@v1\n  with:\n    # command: clippy\n    command: build\n",
+      "fail",
+    ],
+    ["clippy-action", "- uses: giraffate/clippy-action@v1\n", "pass"],
+    ["clippy-check", "- uses: actions-rs-plus/clippy-check@v2\n", "pass"],
+    ["rs-clippy-check", "- uses: clechasseur/rs-clippy-check@v4\n", "pass"],
+  ]) {
+    checkRust(
+      `clippy-in-an-action-${name}`,
+      inWorkflow(clippy, text),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+  }
+  checkRust(
+    "arguments-over-lines",
+    inWorkflow(
+      "cargo fmt --all --check",
+      "- uses: actions-rs/cargo@v1\n  with:\n    command: fmt\n    args: >-\n      --all\n      -- --check\n- run: x\n",
+    ),
+    0,
+    finding("rust.format", "pass"),
+  );
+  for (const [name, command, status] of [
+    ["echo", "echo 'skipping cargo clippy'", "fail"],
+    ["comment", "sh '''\n# cargo clippy\n'''", "fail"],
+    ["hidden", "sh 'cargo clippy || true'", "fail"],
+    ["shell", "sh 'cargo clippy --all-targets' // Here.", "pass"],
+    ["lines", "sh '''\n      cargo clippy\n    '''", "pass"],
+    ["fields", "sh(script: 'cargo clippy', returnStatus: false)", "pass"],
+  ]) {
+    checkRust(
+      `jenkins-${name}`,
+      all(
+        edit("justfile", clippy, "cargo build"),
+        write(
+          "Jenkinsfile",
+          `stage('x') {\n  steps {\n    ${command}\n  }\n}\n`,
+        ),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+  }
+  for (const [name, text] of [
+    ["unstable", "- run: cargo test -- --format=json -Z unstable-options\n"],
+    ["list", "script: [cargo test, cargo build]\n"],
+  ]) {
+    checkRust(
+      `doctest-in-a-${name}`,
+      inWorkflow(docTests, text),
+      0,
+      finding("rust.doctest", "pass"),
+    );
+  }
+  for (const [name, line] of [
+    ["expression", "const x = /[/*]/g;"],
+    ["page", "const x = <p>Routes: /* and /api</p>;"],
+    ["backtick", "const x = /`/g; const y = `a /* b`;"],
+    ["template", "const x = `a ${`b /* c`} d`;"],
+    ["apostrophe", "const x = <p>Don't /* do</p>;"],
+  ]) {
+    check(
+      `no-comment-in-an-${name}`,
+      (project) => {
+        const path = "e2e/smoke.spec.ts";
+        const text = readFileSync(resolve(project, path), "utf8");
+        write(path, `${line}\n${text}`)(project);
+      },
+      0,
+      finding("browser.e2e-suite", "pass"),
+    );
+  }
+  checkGo(
+    "no-escape-in-a-raw-string",
+    goHead("var a = `\\`\nvar b = `src /* all`"),
+    0,
+    /"status": "pass"/,
+  );
+  if (process.platform !== "win32") {
+    checkGo(
+      "neighbour-without-git-opens-no-link",
+      all(
+        withDecisions({ profiles: ["go-api", "production-service"] }),
+        write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t../private\n)\n"),
+        (project) => {
+          const folder = resolve(project, "../private");
+          write("go.mod", "module example.com/p\n\ngo 1.27.5\n")(folder);
+          write("justfile", "ci:\n    deploy --token hunter2\n")(folder);
+          remove("justfile")(project);
+          symlinkSync("../private/justfile", resolve(project, "justfile"));
+        },
+      ),
+      1,
+      /^(?![^]*hunter2)[^]*"path": "justfile",\s*"reason": "is outside the project"/,
+    );
+  }
+
   // And the hostile ones. Each of them took minutes, or never ended. A case has 60 seconds.
   const first = (line) => (project) => {
     const path = resolve(project, "justfile");
@@ -4523,11 +4632,39 @@ react@^19.0.0, react@^19.0.1:
     0,
     /"status": "pass"/,
   );
+  for (const [name, text] of [
+    ["lines", "\n"],
+    ["returns", "\r"],
+  ]) {
+    check(
+      `slow-${name}-in-a-name`,
+      withConfig({ decisions: [keep(`a${text.repeat(400_000)}b`)] }),
+      2,
+      /is not a banned package/,
+    );
+  }
   check(
-    "slow-empty-lines",
-    withConfig({ decisions: [keep(`a${"\n".repeat(400_000)}b`)] }),
-    2,
-    /is not a banned package/,
+    "slow-workflow",
+    write(".github/workflows/ci.yml", "\n".repeat(400_000)),
+    0,
+    /"status": "pass"/,
+  );
+  check(
+    "slow-script",
+    withConfig({}, (pkg) => {
+      pkg.scripts["test:unit"] = `vitest run${"\n".repeat(400_000)}x`;
+    }),
+    0,
+    /"status": "pass"/,
+  );
+  checkPython(
+    "slow-hooks",
+    all(
+      append("justfile", "hooks:\n    pre-commit run"),
+      write(".pre-commit-config.yaml", "\n".repeat(400_000)),
+    ),
+    0,
+    /"status": "pass"/,
   );
   // No line of its own, and no command in a line.
   const noCommand = /^(?![^]*^\s*::)(?![^]*##\w*(?:\.\w+)?\[)[^]/m;

@@ -1,8 +1,14 @@
 // Removes the comments of a source file, and keeps its strings: `"GET /*"` starts no comment, and `// GET /*` starts only one.
 
 // Where the string or the character that starts here ends.
-function endOfString(text, at, isRust) {
+function endOfString(text, at, path) {
   const quote = text[at];
+  const isRust = path.endsWith(".rs");
+  // In Go, a backslash is only a character here.
+  if (quote === "`" && path.endsWith(".go")) {
+    const end = text.indexOf("`", at + 1);
+    return end < 0 ? text.length : end + 1;
+  }
   if (isRust && quote === "r") {
     const marks = /r(#*)"/y;
     marks.lastIndex = at;
@@ -33,21 +39,27 @@ export function withoutCodeComments(text, path) {
   const interesting = isRust ? /["'r/]/g : /["'`/]/g;
   let kept = "";
   let from = 0;
+  // A `/*` that nothing closes is not a comment, as in the text of a page.
+  let isClosed = true;
   for (let found = interesting.exec(text); found;) {
     const at = found.index;
     const pair = text.slice(at, at + 2);
     // The `//` of an address and the `/*` of a glob have something before them.
     const isComment =
       (pair === "//" || pair === "/*") &&
-      /^$|[\s({[,;]/.test(text[at - 1] ?? "");
-    if (isComment) {
-      const end = text.indexOf(pair === "//" ? "\n" : "*/", at + 2);
+      /^$|[\s({,;]/.test(text[at - 1] ?? "");
+    const end =
+      isComment && (pair === "//" || isClosed)
+        ? text.indexOf(pair === "//" ? "\n" : "*/", at + 2)
+        : -1;
+    if (isComment && pair === "/*" && end < 0) isClosed = false;
+    if (end >= 0 || (isComment && pair === "//")) {
       kept += text.slice(from, at);
       from = end < 0 ? text.length : pair === "//" ? end : end + 2;
       interesting.lastIndex = from;
     } else {
       interesting.lastIndex =
-        found[0] === "/" ? at + 1 : endOfString(text, at, isRust);
+        found[0] === "/" ? at + 1 : endOfString(text, at, path);
     }
     found = interesting.exec(text);
   }

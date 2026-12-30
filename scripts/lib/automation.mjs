@@ -41,7 +41,6 @@ const directories = [
 // Nobody writes such a line, and an expression can take minutes on it.
 const MAX_LINE = 5_000;
 
-const isCode = (path) => /(?:\.(?:go|rs)|Jenkinsfile)$/.test(path);
 // The name of a step, or the description of a task.
 const isName =
   /^\s*(?:-\s+)?(?:name|displayName|label|title|desc|description|summary)\s*:/;
@@ -61,28 +60,60 @@ function withoutShellComment(line) {
   return line;
 }
 
+const indentOf = (line) => line.search(/\S/);
+
+// `args: --all`, and also `args: >-` with its text in the next lines.
+function fieldOf(step, name) {
+  const at = step.findIndex((line) => line.includes(`${name}:`));
+  if (at < 0) return "";
+  const value = step[at].slice(step[at].indexOf(`${name}:`) + name.length + 1);
+  if (!/^\s*[>|][+-]?\s*$/.test(value)) return value.trim();
+  const next = step.slice(at + 1);
+  const end = next.findIndex(
+    (line) => line.trim() && indentOf(line) <= indentOf(step[at]),
+  );
+  return next
+    .slice(0, end < 0 ? next.length : end)
+    .map((line) => line.trim())
+    .join(" ");
+}
+
 // The action has the command in its fields: `command: fmt` and `args: --all -- --check`.
-function commandsOfCargoAction(text) {
-  const steps = text.split(/^\s*-\s(?=.*:)/m);
+function commandsOfCargoAction(lines) {
+  const steps = [[]];
+  for (const line of lines) {
+    if (/^\s*-\s/.test(line)) steps.push([]);
+    steps.at(-1).push(line);
+  }
   return steps
-    .filter((step) => /\buses:\s*["']?actions-rs\/cargo@/.test(step))
+    .filter((step) =>
+      step.some((line) => /\buses:\s*["']?actions-rs\/cargo@/.test(line)),
+    )
     .map((step) => {
-      const [, command = ""] = step.match(/\bcommand:\s*["']?([\w-]+)/) ?? [];
-      const [, args = ""] = step.match(/\bargs:\s*(.*)/) ?? [];
-      return `cargo ${command} ${args}`;
+      const [command = ""] = fieldOf(step, "command").match(/[\w-]+/) ?? [];
+      return `cargo ${command} ${fieldOf(step, "args")}`;
     });
 }
 
 // Comments, names, and printed text do not run anything, and `|| true` hides the result.
 function executableText(path, content) {
-  const lines = content.replace(/\r\n/g, "\n");
-  if (isCode(path)) return withoutCodeComments(lines, path);
+  const text = content.replace(/\r\n/g, "\n");
+  if (/\.(?:go|rs)$/.test(path)) return withoutCodeComments(text, path);
   const isYaml = /\.ya?ml$/.test(path);
-  const text = lines.replace(/\\\n\s*/g, " ");
-  return [...text.split("\n"), ...(isYaml ? commandsOfCargoAction(text) : [])]
+  const isJenkins = path === "Jenkinsfile";
+  const lines = (isJenkins ? withoutCodeComments(text, path) : text)
+    .replace(/\\\n\s*/g, " ")
+    .split("\n")
     .map((line) => line.slice(0, MAX_LINE))
+    // sh 'cargo fmt --check' => cargo fmt --check
+    .map((line) =>
+      isJenkins
+        ? line.replace(/^\s*(?:sh|bat)\b[\s(]*['"]+(.*?)['")\s]*$/, "$1")
+        : line,
+    )
+    .map(withoutShellComment);
+  return [...lines, ...(isYaml ? commandsOfCargoAction(lines) : [])]
     .filter((line) => !(isYaml && isName.test(line)))
-    .map(withoutShellComment)
     .filter(
       (line) =>
         !isPlaceholderLine(line.replace(/^\s*(?:-\s+)?(?:run:\s*)?[@-]?/, "")),

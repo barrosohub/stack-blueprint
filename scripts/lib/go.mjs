@@ -54,7 +54,7 @@ function afterReplacement(dependency, replaced) {
 }
 
 function readModule(path) {
-  const entries = directives(readText(path));
+  const entries = directives(readText(path, { isNamed: true }));
   const replaced = replacements(entries);
   const values = (name) =>
     entries
@@ -87,33 +87,25 @@ function readModule(path) {
   };
 }
 
-/** The folders that `go.work` uses, or the project. */
-export function goFolders(projectRoot) {
-  const text = readText(resolve(projectRoot, "go.work"));
-  const names = text
-    ? directives(text)
-        .filter(({ name }) => name === "use")
-        .map(({ words }) => unquoted(words[0]))
-    : ["."];
-  return names
-    .map((name) => resolve(projectRoot, name))
-    .filter((folder) => isThere(folder));
-}
-
 /**
  * Every module that the project owns: those that its go.work uses, or its own go.mod.
  * Returns null when the project has neither file.
  */
-export function readGoProject(projectRoot) {
+export function readGoProject(projectRoot, hasRepository) {
+  const workspace = readText(resolve(projectRoot, "go.work"));
+  const folders = workspace
+    ? directives(workspace)
+        .filter(({ name }) => name === "use")
+        .map(({ words }) => unquoted(words[0]))
+    : ["."];
   const paths = [
-    ...new Set(
-      goFolders(projectRoot).map((folder) => resolve(folder, "go.mod")),
-    ),
+    ...new Set(folders.map((name) => resolve(projectRoot, name, "go.mod"))),
   ]
     .filter(isThere)
-    // On one computer, a workspace can use the repository next to it, which has its own check.
+    // On one computer, a workspace can use the repository next to it, which has its own check. Without a repository, as
+    // in the build of an image, nobody can say which module is of another one.
     .filter((path) => {
-      if (isInside(path)) return true;
+      if (!hasRepository || isInside(path)) return true;
       notRead.set(path, "is outside the project");
       return false;
     });

@@ -42,17 +42,18 @@ export function isInside(path) {
   );
 }
 
-function reasonToRefuse(path, limit) {
+// `isNamed` is for a file that a manifest names in another folder, and not for a link.
+function reasonToRefuse(path, limit, isNamed) {
   const file = statSync(path);
   if (!file.isFile()) return "is not a normal file";
   if (file.size > limit) return `has more than ${limit / 1_000_000} MB`;
-  return isInside(path) ? null : "is outside the project";
+  return isNamed || isInside(path) ? null : "is outside the project";
 }
 
 /** The text, or null without the file. It stops at a file that it must not read, because nobody can say what it has. */
-export function readText(path, limit = MAX_BYTES) {
+export function readText(path, { limit = MAX_BYTES, isNamed = false } = {}) {
   if (!isThere(path)) return null;
-  const reason = reasonToRefuse(path, limit);
+  const reason = reasonToRefuse(path, limit, isNamed);
   if (reason) throw Object.assign(new Error(`${path} ${reason}`), { reason });
   // Some editors on Windows write this mark at the start.
   return readFileSync(path, "utf8").replace(/^\uFEFF/, "");
@@ -70,7 +71,7 @@ export function readJson(path) {
 /** The same for a file that only proves something: the report names it, and it counts as missing. */
 export function readEvidence(path, limit = MAX_EVIDENCE) {
   try {
-    return readText(path, limit);
+    return readText(path, { limit });
   } catch (error) {
     const reason = isLocked(error)
       ? NO_PERMISSION

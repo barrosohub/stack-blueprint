@@ -41,10 +41,10 @@ const hookCommands = {
 
 // A hook that changes a file fails, so the one that formats is also a check.
 const hooks = (text) => [
-  ...matches(text, /^\s*(?:-\s+)?id:\s*["']?([\w-]+)/gm).map(
+  ...matches(text, /^[ \t]*(?:-\s+)?id:\s*["']?([\w-]+)/gm).map(
     (id) => hookCommands[id] ?? id,
   ),
-  ...matches(text, /^\s*(?:-\s+)?entry:\s*(.+)$/gm),
+  ...matches(text, /^[ \t]*(?:-\s+)?entry:\s*(.+)$/gm),
 ];
 
 const descriptions = ["help", "env", "args", "deps", "uses"];
