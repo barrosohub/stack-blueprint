@@ -48,6 +48,7 @@ const COPIES = {
   "templates/playwright.config.md": {
     "playwright.config.ts": "// playwright.config.ts",
     "e2e/accessibility.spec.ts": "// e2e/accessibility.spec.ts",
+    "e2e/phone.spec.ts": "// e2e/phone.spec.ts",
   },
   "templates/github-actions-ci.md": {
     ".github/workflows/ci.yml": "# .github/workflows/ci.yml",
@@ -262,4 +263,14 @@ export function writeDataPages(project) {
     "src/shared/api/session.ts",
   ])
     writeFile(project, path, blockOf("stack/state-and-data.md", `// ${path}`));
+}
+
+/** The provider of the language, with a second language that goes from right to left. */
+export function writeLocales(project) {
+  const page = "stack/i18n.md";
+  const provider = "src/app/LocaleProvider.tsx";
+  writeFile(project, provider, blockOf(page, `// ${provider}`));
+  const english = blockOf(page, "{\n");
+  writeFile(project, "src/i18n/en.json", english);
+  writeFile(project, "src/i18n/ar.json", english.replace("Hello", "مرحبا"));
 }
