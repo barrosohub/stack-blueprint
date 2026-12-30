@@ -62,6 +62,12 @@ function unproven() {
     );
 }
 
+// After a wrong case, another checker can still wait for a pipe, and nothing else ends it.
+const running = new Set();
+process.on("exit", () => {
+  for (const child of running) child.kill("SIGKILL");
+});
+
 function run(project, flags, env, format) {
   return new Promise((done, fail) => {
     const child = spawn(
@@ -74,6 +80,7 @@ function run(project, flags, env, format) {
       // A checker that waits for a file never ends.
       { env: { ...process.env, ...env }, timeout: 60_000 },
     );
+    running.add(child);
     let output = "";
     let report = "";
     child.stdout.on("data", (chunk) => {
@@ -82,7 +89,10 @@ function run(project, flags, env, format) {
     });
     child.stderr.on("data", (chunk) => (output += chunk));
     child.on("error", fail);
-    child.on("close", (status) => done({ status, output, report }));
+    child.on("close", (status) => {
+      running.delete(child);
+      done({ status, output, report });
+    });
   });
 }
 
@@ -397,7 +407,6 @@ try {
   }
 
   for (const [name, specifier] of [
-    ["catalog", "catalog:"],
     ["workspace", "workspace:*"],
     ["git", "github:facebook/react"],
   ]) {
@@ -3521,6 +3530,444 @@ react@^19.0.0, react@^19.0.1:
     toolsInRoot({ vitest: "5.1.2", redux: "5.0.1" }),
     0,
     finding("core.no-banned-packages", "pass"),
+  );
+
+  // What a rule already did not allow, and the checker did not see.
+  const react19 = (specifier) =>
+    withConfig({}, (pkg) => (pkg.dependencies.react = specifier));
+  const inCatalog = (specifier, path, text) =>
+    all(react19(specifier), write(path, text));
+  for (const [name, mutate, status] of [
+    [
+      "pnpm",
+      inCatalog(
+        "catalog:",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: ^19.3.0\n",
+      ),
+      "pass",
+    ],
+    [
+      "pnpm-named",
+      inCatalog(
+        "catalog:ui",
+        "pnpm-workspace.yaml",
+        "catalogs:\n  ui:\n    react: 19.3.1\n",
+      ),
+      "pass",
+    ],
+    [
+      "pnpm-default",
+      inCatalog(
+        "catalog:default",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: 19.3.1\n",
+      ),
+      "pass",
+    ],
+    [
+      "yarn",
+      inCatalog("catalog:", ".yarnrc.yml", "catalog:\n  react: 19.3.1\n"),
+      "pass",
+    ],
+    [
+      "bun",
+      withConfig({}, (pkg) => {
+        pkg.dependencies.react = "catalog:";
+        pkg.workspaces = { packages: [], catalog: { react: "19.3.1" } };
+      }),
+      "pass",
+    ],
+    [
+      "alias",
+      inCatalog(
+        "catalog:",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: npm:react@19.3.1\n",
+      ),
+      "pass",
+    ],
+    [
+      "old-fail",
+      inCatalog(
+        "catalog:",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: ^18.3.1\n",
+      ),
+      "fail",
+    ],
+    [
+      "other-name-fail",
+      inCatalog(
+        "catalog:ui",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: 19.3.1\n",
+      ),
+      "fail",
+    ],
+    ["without-entry-fail", react19("catalog:"), "fail"],
+  ]) {
+    check(
+      `catalog-${name}`,
+      mutate,
+      status === "pass" ? 0 : 1,
+      finding("frontend.react", status),
+    );
+  }
+  check(
+    "catalog-broken",
+    inCatalog("catalog:", "pnpm-workspace.yaml", "catalog: [\n"),
+    2,
+    /Invalid YAML in \S+pnpm-workspace\.yaml/,
+  );
+  // Without a lockfile that knows the version, only the lowest version of the range counts.
+  for (const [name, specifier, status] of [
+    ["all-new", "^19.2.9 || ~19.3.0", "pass"],
+    ["spaces", ">= 19.2.9 < 20", "pass"],
+    ["limit-first", "<20 >=19.2.9", "pass"],
+    ["one-old", ">=19.2.9 || ^17.0.0", "fail"],
+    ["only-a-limit", "<19.9.0", "fail"],
+    [
+      "registry-file",
+      "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+      "pass",
+    ],
+    [
+      "old-registry-file",
+      "https://registry.npmjs.org/react/-/react-18.3.1.tgz",
+      "fail",
+    ],
+  ]) {
+    check(
+      `range-${name}`,
+      react19(specifier),
+      status === "pass" ? 0 : 1,
+      finding("frontend.react", status),
+    );
+  }
+  check(
+    "git-with-an-old-version-in-the-lockfile",
+    all(
+      react19("github:facebook/react#v18.3.1"),
+      edit(
+        "pnpm-lock.yaml",
+        "specifier: 19.3.1\n        version: 19.3.1",
+        "specifier: github:facebook/react#v18.3.1\n        version: 18.3.1",
+      ),
+    ),
+    1,
+    /"observed": "react@github:facebook\/react#v18\.3\.1, installed 18\.3\.1/,
+  );
+
+  // A banned package under another section, another name, or in another member.
+  check(
+    "banned-optional",
+    withConfig({}, (pkg) => (pkg.optionalDependencies = { redux: "5.0.1" })),
+    1,
+    banned("fail", "redux@5\\.0\\.1"),
+  );
+  for (const [name, specifier, observed] of [
+    [
+      "file",
+      "https://registry.npmjs.org/redux/-/redux-5.0.1.tgz",
+      "redux@5\\.0\\.1",
+    ],
+    [
+      "scoped-file",
+      "https://npm.example.com/a/@reduxjs/toolkit/-/toolkit-2.0.0.tgz",
+      "@reduxjs/toolkit@2\\.0\\.0",
+    ],
+    ["alias", "npm:@reduxjs/toolkit@2.0.0", "@reduxjs/toolkit@2\\.0\\.0"],
+  ]) {
+    check(
+      `banned-other-name-${name}`,
+      withConfig({}, (pkg) => (pkg.dependencies.store = specifier)),
+      1,
+      banned("fail", observed),
+    );
+  }
+  const packageIn = (path, name) =>
+    write(`${path}/package.json`, `{ "dependencies": { "${name}": "5.0.1" } }`);
+  const inWorkspace = (...others) =>
+    all(
+      write(
+        "pnpm-workspace.yaml",
+        "packages:\n  - ./packages/*/\n  - '!packages/old'\n",
+      ),
+      ...others,
+    );
+  for (const [name, mutate, folder] of [
+    ["pnpm", inWorkspace(packageIn("packages/ui", "redux")), "packages/ui"],
+    [
+      "npm",
+      all(
+        withConfig({}, (pkg) => (pkg.workspaces = ["packages/**"])),
+        packageIn("packages/a/ui", "redux"),
+      ),
+      "packages/a/ui",
+    ],
+    [
+      "yarn",
+      all(
+        withConfig({}, (pkg) => (pkg.workspaces = { packages: ["ui"] })),
+        packageIn("ui", "redux"),
+      ),
+      "ui",
+    ],
+    ["excluded", inWorkspace(packageIn("packages/old", "redux")), null],
+    ["not-a-member", inWorkspace(packageIn("examples/ui", "redux")), null],
+    ["without-workspace", packageIn("packages/ui", "redux"), null],
+    [
+      "kept",
+      inWorkspace(
+        withConfig({ decisions: [keep("redux")] }),
+        packageIn("packages/ui", "redux"),
+      ),
+      null,
+    ],
+    [
+      "leaving",
+      inWorkspace(
+        withConfig({ waivers: [{ ...waiver(BANNED), packages: ["redux"] }] }),
+        packageIn("packages/ui", "redux"),
+      ),
+      null,
+    ],
+  ]) {
+    check(
+      `banned-in-member-${name}`,
+      mutate,
+      0,
+      folder
+        ? new RegExp(
+            `"warnings": 1,[^]*"id": "core\\.banned-in-members",\\s*"severity": "warning",\\s*"status": "fail",[^]*"observed": "redux@5\\.0\\.1 in ${folder}"`,
+          )
+        : /^(?![^]*banned-in-members)[^]*"status": "pass"/,
+    );
+  }
+
+  // A waiver can name what leaves.
+  const leaves = (...packages) => ({ ...waiver(BANNED), packages });
+  for (const [name, config, packages, status, observed] of [
+    [
+      "named",
+      { waivers: [leaves("redux")] },
+      ["redux"],
+      "waived",
+      "redux@1\\.0\\.0",
+    ],
+    [
+      "unsafe",
+      { waivers: [leaves("react-scripts")] },
+      ["react-scripts"],
+      "waived",
+      "react-scripts@1\\.0\\.0",
+    ],
+    [
+      "added-later",
+      { waivers: [leaves("redux")] },
+      ["redux", "react-scripts"],
+      "fail",
+      "react-scripts@1\\.0\\.0",
+    ],
+    [
+      "expired",
+      { waivers: [{ ...leaves("redux"), expires: "2020-01-01" }] },
+      ["redux"],
+      "fail",
+      "redux@1\\.0\\.0",
+    ],
+    [
+      "with-decision",
+      { waivers: [leaves("react-scripts")], decisions: [keep("redux")] },
+      ["redux", "react-scripts"],
+      "waived",
+      "react-scripts@1\\.0\\.0",
+    ],
+    [
+      "with-decision-and-another",
+      { waivers: [leaves("react-scripts")], decisions: [keep("redux")] },
+      ["redux", "react-scripts", "jest"],
+      "fail",
+      "jest@1\\.0\\.0",
+    ],
+    // As before: without names, it covers all.
+    [
+      "without-names",
+      { waivers: [waiver(BANNED)] },
+      ["redux", "react-scripts"],
+      "waived",
+      "redux@1\\.0\\.0",
+    ],
+  ]) {
+    check(
+      `waiver-${name}`,
+      withConfig(config, withPackages(...packages)),
+      status === "fail" ? 1 : 0,
+      banned(status, observed),
+    );
+  }
+  for (const [name, config, message] of [
+    [
+      "unknown",
+      { waivers: [leaves("lodash")] },
+      /lodash is not a banned package/,
+    ],
+    [
+      "technology",
+      { waivers: [leaves("next.js")] },
+      /next\.js is the name of a technology\. Write its packages: next/,
+    ],
+    [
+      "other-requirement",
+      { waivers: [{ ...waiver("frontend.react"), packages: ["redux"] }] },
+      /only a waiver for core\.no-banned-packages has packages/,
+    ],
+    ["empty", { waivers: [leaves()] }, /Invalid consumer config/],
+  ]) {
+    check(`waiver-names-${name}`, withConfig(config), 2, message);
+  }
+  // The same package with another spelling.
+  const withDecisions = (config) => (project) => {
+    const path = resolve(project, "blueprint.config.json");
+    const before = JSON.parse(readFileSync(path, "utf8"));
+    write(
+      "blueprint.config.json",
+      JSON.stringify({ ...before, ...config }),
+    )(project);
+  };
+  const jwt = "github.com/dgrijalva/jwt-go/v4";
+  checkGo(
+    "major-version-is-unsafe-too",
+    withDecisions({ decisions: [keep(jwt)] }),
+    2,
+    /jwt-go\/v4 has a known defect/,
+  );
+  for (const name of [jwt, "github.com/dgrijalva/jwt-go"]) {
+    checkGo(
+      `waiver-major-version-${name.split("/").at(-1)}`,
+      all(
+        addToModule(`require ${jwt} v4.0.0-preview1`),
+        withDecisions({ waivers: [leaves(name)] }),
+      ),
+      0,
+      banned("waived", "github\\.com/dgrijalva/jwt-go/v4@4\\.0\\.0-preview1"),
+    );
+  }
+  checkPython(
+    "spelling-is-unsafe-too",
+    withDecisions({ decisions: [keep("Python_Jose")] }),
+    2,
+    /Python_Jose has a known defect/,
+  );
+
+  // A script with a result that is known before it runs.
+  const [never, may] = ["fail", "pass"];
+  for (const [index, [command, status]] of [
+    ['echo "Error: no test specified" && exit 1', never],
+    ["exit 1", never],
+    ["vitest run || true", never],
+    ["vitest run || echo failed", never],
+    ["vitest run 2>&1 || :", never],
+    ["vitest run; exit 0", never],
+    ["vitest run && exit 1", never],
+    ["echo one && echo two", never],
+    ["vitest run || exit 1", may],
+    ["vitest run && echo done", may],
+    ["rm -f report || true && vitest run", may],
+    ["echo start; vitest run", may],
+    ["vitest run;", may],
+    ['node -e "a() || true"', may],
+    ["vitest run | tee report", may],
+  ].entries()) {
+    check(
+      `known-result-${index}`,
+      withConfig({}, (pkg) => (pkg.scripts["test:unit"] = command)),
+      status === "pass" ? 0 : 1,
+      finding("frontend.script-unit", status),
+    );
+  }
+  const clippy =
+    "cargo clippy --workspace --all-targets --locked -- -D warnings";
+  for (const [name, command, status] of [
+    ["hidden", `${clippy} || true`, "fail"],
+    ["message", `${clippy}; echo done`, "pass"],
+    ["exit", `${clippy} || exit 1`, "pass"],
+  ]) {
+    checkRust(
+      `result-${name}-recipe`,
+      edit("justfile", clippy, command),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+    checkRust(
+      `result-${name}-workflow`,
+      all(
+        edit("justfile", clippy, "cargo build"),
+        write(".github/workflows/ci.yml", `      - run: ${command}\n`),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+  }
+
+  // A test or a comment proves nothing about the program.
+  const limit = "\t\tReadHeaderTimeout: 5 * time.Second,\n";
+  for (const [name, mutate] of [
+    ["test", write("internal/app/limits_test.go", `package app\n${limit}`)],
+    ["comment", write("internal/app/limits.go", `package app\n//${limit}`)],
+  ]) {
+    checkGo(
+      `limits-only-in-a-${name}`,
+      all(edit("cmd/api/main.go", limit, ""), mutate),
+      1,
+      finding("go-api.server-limits", "fail"),
+    );
+  }
+  for (const path of [
+    "tests/helpers.py",
+    "src/api/test_app.py",
+    "conftest.py",
+  ]) {
+    checkPython(
+      `limits-only-in-${path.replaceAll("/", "-")}`,
+      all(
+        edit("src/api/app.py", "max_body_size=1024 * 1024", ""),
+        write(path, "app = FastAPI(max_body_size=1)\n"),
+      ),
+      1,
+      finding("python-api.body-limit", "fail"),
+    );
+  }
+  check(
+    "commented-browser-test",
+    write("e2e/smoke.spec.ts", '// test("opens", async () => {});\n'),
+    1,
+    finding("browser.e2e-suite", "fail"),
+  );
+
+  // Exceptions for everything do not make an empty folder conform.
+  const everything = ["frontend.json", "browser-app.json"]
+    .flatMap(requirementsOf)
+    .map(({ id }) => decision(id));
+  check(
+    "empty-folder",
+    (project) => {
+      withDecisions({ decisions: everything })(project);
+      for (const name of readdirSync(project)) {
+        if (name !== "blueprint.config.json") remove(name)(project);
+      }
+    },
+    2,
+    /Nothing in \S+ proves any requirement/,
+  );
+  check(
+    "exception-for-each-other-requirement",
+    withDecisions({
+      decisions: everything.filter(({ id }) => id !== "frontend.package-json"),
+    }),
+    0,
+    /"status": "pass"/,
   );
 
   await runCases();

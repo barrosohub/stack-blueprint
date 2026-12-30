@@ -48,7 +48,14 @@
           "id": { "type": "string", "minLength": 1 },
           "reason": { "type": "string", "minLength": 1 },
           "owner": { "type": "string", "minLength": 1 },
-          "expires": { "type": "string", "format": "date" }
+          "expires": { "type": "string", "format": "date" },
+          "packages": {
+            "description": "Only for core.no-banned-packages: the packages that leave until the date. Without it, the waiver covers every banned package, also one that somebody adds later.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
         }
       }
     }

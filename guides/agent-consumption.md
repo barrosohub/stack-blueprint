@@ -56,8 +56,8 @@ result without a review.
 The report keeps two things apart:
 
 - **Evidence score:** the expected files, versions, and scripts exist. It does not
-  prove that they work. A script that only prints or returns success (`echo ok`,
-  `true`) counts as missing.
+  prove that they work. A script whose result is known before it runs (`echo ok`, `vitest run || true`, or the `exit 1` of
+  `npm init`) counts as missing, and so does a text that is only in a comment.
 - **Executed checks:** with `--run`, the checker also runs the project's own
   `typecheck`, `lint`, `test:unit`, and `build` scripts, and fails if one fails. It
   never runs `deploy` or `preview`.
@@ -99,6 +99,9 @@ merge conflict. The checker does not read `bun.lockb`, a `package-lock.json` of 
 without a workspace. Then only the range counts.
 
 For a project that uses none of the four stacks, do not run the checker: use [the practices for any stack](../agents/any-stack.md).
+
+**In a monorepo of npm packages,** run the checker in each application. A tool that is installed in the root of the workspace counts for all of them,
+and so does the version in a `catalog:`. In the root, a banned package in another member is only a warning, because an example can have another stack.
 
 The checker reads files and uses no network by itself. With `--run`, the tools of the project can use it. Another command,
 [`package`](../stack/security.md#packages-that-nobody-published), asks a public registry if a package exists.
@@ -192,8 +195,9 @@ Reports count decisions separately, so they stay visible. A requirement cannot h
 ```
 
 A package marked `unsafe` in [`stack.yaml`](../stack.yaml) has a known defect or no maintainer, so it accepts only a waiver with
-a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. Until its date, the waiver covers every
-other banned package, also one that somebody adds later. An
+a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. Name the packages in the waiver too,
+with the same field `packages`. Without names, the waiver covers every other banned package until its date, also one that somebody adds
+later. Versions of the checker before 4.13 refuse `packages` in a waiver. An
 [agent](project-stage.md) never writes this decision alone. Versions of the checker before 4.11 refuse `packages`.
 
 A decision keeps the library, and not an old version of it: the checker does not look for vulnerabilities, so keep a supported version

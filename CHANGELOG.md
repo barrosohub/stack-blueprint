@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A waiver for a banned package can name it,** with [`packages`](guides/agent-consumption.md#decisions), as a decision does. Another banned package, or one
+  that somebody adds later, fails then. A waiver without names covers all of them, as before.
+- The report of the checker starts with what failed, why, what it found, and what it expected. Without a configuration, it shows the
+  smallest one.
+- **Checks that run in Woodpecker, Forgejo, Gitea, CircleCI, Buildkite, Cirrus, Drone, Travis, Azure Pipelines, Bitbucket, Jenkins, or
+  Earthly count,** and so do those in a program of the repository, such as `cargo xtask`.
+
+- A warning for a banned package in another member of an npm workspace, when the check runs in the root.
+
+### Fixed
+
+- **The checker read any file that a project gave to it.** A pipe stopped it, a link to a device could take all the memory of the computer,
+  and a link could show a file of another project. It now reads only normal files inside the project, and lists the others.
+- **A project could write its own lines in the report,** also a command of GitHub Actions.
+- **The checker refused healthy projects:** version 0.5 of the design.md CLI, which our guide installs, browser tests in `tests/` or in a subfolder,
+  the endings `.mts`, `.cts`, `.mjs`, and `.cjs` of a configuration, `cargo test` for the documentation tests, `#![forbid(unsafe_code)]` in the
+  code, tools in the root of a monorepo, a folder without permission, and a `package.json` that starts with a byte order mark.
+- **The checker accepted what a rule already did not allow, so a project can start to fail:**
+  - a banned package in `optionalDependencies`, or under another name
+  - an old version in a `catalog:`, in a file of the registry, or in one side of `||`
+  - a script with a result that is known before it runs, such as `vitest run || true` or the `test` of `npm init`
+  - server limits and logs that are only in a test or in a comment
+  - an empty folder with an exception for each requirement
+
 ## [4.12.1] — 2026-12-29
 
 ### Added

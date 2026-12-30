@@ -156,6 +156,16 @@
               "minLength": 1
             }
           },
+          "none_of": {
+            "description": "Paths that any_of also finds, and that prove nothing, such as a test.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "other_places": {
             "description": "Paths that other files use too, such as unit tests in tests/. A file there also needs one of these texts.",
             "type": "object",
