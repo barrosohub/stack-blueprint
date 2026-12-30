@@ -29,9 +29,10 @@
     "packages": [
       {
         "id": "design.cli",
-        "description": "Pinned @google/design.md CLI is installed.",
+        "description": "The CLI @google/design.md is installed with an exact version, because it is an alpha.",
         "any_of": ["@google/design.md"],
         "min_version": ">=0.4.0 <0.6.0",
+        "exact": true,
         "severity": "error"
       }
     ],

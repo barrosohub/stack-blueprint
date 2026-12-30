@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The report of the checker lists what [a person must read](guides/agent-consumption.md),** because it cannot say if a document is true. In JSON, the
+  finding has `needs_reading`.
 - **[Your own server](targets/own-server.md):** scripts to [deploy](targets/own-server.md#deploysh) and to
   [back up Postgres](targets/own-server.md#backupsh), the commands to [restore a copy](targets/own-server.md#restore-a-copy), and
   [alerts](targets/own-server.md#alerts). A version that does not start gives its place back to the previous one, and a backup that fails
@@ -26,7 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was still writing saved the conversation again. `agent::forget` deletes it, and keeps the cost of the day.
 - **The end of a password could reach the log** in [Rust with Postgres](templates/rust-postgres.md#the-address-of-the-database), when somebody wrote it in
   `DATABASE_URL` with a `?` that was not encoded.
-
 - **A private file of the API could reach another person.** Cloudflare keeps an answer without `Cache-Control` for 120 minutes when its
   address ends in `.csv`, `.pdf`, `.xlsx`, or another extension of [its list](stack/security.md#private-files-and-the-cache-of-cloudflare). The
   APIs in Rust, Go, and Python now send `Cache-Control: no-store`, and a public route can set another value.
@@ -38,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The checker approved what it did not prove.** A project that passed by mistake can fail now:
+  - **CI:** a workflow inside a package of a monorepo, which GitHub never runs, counted as the CI of the project. Now a workflow counts only in the root of
+    the repository, with any file name, and `production.ci` needs one that runs for a pull request, or the file of another CI service.
+  - **Documents:** a file with one letter was enough. Now a document needs a title with a text below it, or a text of 20 letters.
+  - **Versions above the limit:** `>=19.2.9` with React 20 installed passed. The installed version decides now.
+  - **Exact versions and development tools:** `design.cli` needs one exact version, and `cf.wrangler` must be in `devDependencies`.
 - **Five slow queries stopped a whole API in Rust with Postgres.** A query went on after its request ended, and kept its connection. Now it has
   [the same 7 seconds](templates/rust-postgres.md#the-address-of-the-database). A request that takes too long gets 503, and not 408, which lets some
   browsers send it again.

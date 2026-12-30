@@ -72,6 +72,7 @@ export function declaredPackages(manifest, fromCatalog, readInstalled) {
       );
       found.set(target, {
         version,
+        sections: [...(found.get(target)?.sections ?? []), section],
         installed: () => readInstalled(name, specifier),
       });
     }
