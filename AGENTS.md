@@ -47,7 +47,7 @@ Never edit them by hand.
   the network, and ports 8080, 4173, and 4174 free.
 - `pnpm test:rust-templates` does the same for Rust. It needs Rust, cargo-nextest, and
   cargo-deny, plus Docker for the image, `DATABASE_URL` for a Postgres with pgvector 0.8.7, and
-  `QDRANT_URL`. Add `api`, `sqlite`, `mcp`, or `optional` to run only that part.
+  `QDRANT_URL`. Add `api`, `image`, `sqlite`, `mcp`, or `optional` to run only that part.
 - `pnpm test:go-templates` does the same for Go. It needs Go, golangci-lint, and sqlc, plus Docker for
   the image and `DATABASE_URL` for a Postgres where it can create databases.
 - `pnpm test:python-templates` does the same for Python, with its agent. It needs uv, plus Docker for the image and
