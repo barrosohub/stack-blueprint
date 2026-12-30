@@ -4521,6 +4521,15 @@ react@^19.0.0, react@^19.0.1:
       finding("rust.format", "pass"),
     );
   }
+  checkRust(
+    "arguments-over-lines-with-a-filter",
+    inWorkflow(
+      docTests,
+      "- uses: actions-rs/cargo@v1\n  with:\n    command: test\n    args: >-\n      health\n",
+    ),
+    1,
+    finding("rust.doctest", "fail"),
+  );
   for (const [name, command, status] of [
     ["echo", "echo 'skipping cargo clippy'", "fail"],
     ["comment", "sh '''\n# cargo clippy\n'''", "fail"],
@@ -4528,7 +4537,7 @@ react@^19.0.0, react@^19.0.1:
     ["shell", "sh 'cargo clippy --all-targets' // Here.", "pass"],
     ["lines", "sh '''\n      cargo clippy\n    '''", "pass"],
     ["fields", "sh(script: 'cargo clippy', returnStatus: false)", "pass"],
-    ["quotes", 'sh "cargo clippy --config \\"a=1\\""', "pass"],
+    ["quotes", 'sh "echo \\"x\\" && cargo clippy"', "pass"],
     ["stage", "stage('cargo clippy') { steps { sh 'x' } }", "fail"],
     ["one-line", "steps { echo 'no cargo clippy' }", "fail"],
     ["one-line-command", "stage('x') { steps { sh 'cargo clippy' } }", "pass"],
