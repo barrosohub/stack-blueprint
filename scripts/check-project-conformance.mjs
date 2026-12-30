@@ -14,7 +14,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
-import { readAutomation } from "./lib/automation.mjs";
+import { MAX_LINE, readAutomation } from "./lib/automation.mjs";
 import { withoutCodeComments } from "./lib/code-comments.mjs";
 import { globMatcher, pathIn, reaches } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
@@ -287,7 +287,8 @@ function readRecipeFile(projectRoot) {
   const recipes = {};
   let current = null;
   const text = path ? readEvidence(path) : null;
-  for (const line of text?.split("\n") ?? []) {
+  const lines = text?.split("\n") ?? [];
+  for (const line of lines.map((whole) => whole.slice(0, MAX_LINE))) {
     const header = line.match(/^@?([A-Za-z_][\w-]*)[^:=]*:(?!=)\s*([^#]*)/);
     if (header) {
       current = header[1];

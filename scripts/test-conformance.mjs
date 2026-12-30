@@ -4506,15 +4506,21 @@ react@^19.0.0, react@^19.0.1:
     0,
     finding("rust.format", "pass"),
   );
-  checkRust(
-    "arguments-over-lines",
-    inWorkflow(
-      "cargo fmt --all --check",
-      "- uses: actions-rs/cargo@v1\n  with:\n    command: fmt\n    args: >-\n      --all\n      -- --check\n- run: x\n",
-    ),
-    0,
-    finding("rust.format", "pass"),
-  );
+  for (const [name, before] of [
+    ["folded", " >-\n      --all"],
+    ["indented", " >2-\n      --all"],
+    ["plain", " --all"],
+  ]) {
+    checkRust(
+      `arguments-over-lines-${name}`,
+      inWorkflow(
+        "cargo fmt --all --check",
+        `- uses: actions-rs/cargo@v1\n  with:\n    command: fmt\n    args:${before}\n      -- --check\n- run: x\n`,
+      ),
+      0,
+      finding("rust.format", "pass"),
+    );
+  }
   for (const [name, command, status] of [
     ["echo", "echo 'skipping cargo clippy'", "fail"],
     ["comment", "sh '''\n# cargo clippy\n'''", "fail"],
@@ -4522,6 +4528,10 @@ react@^19.0.0, react@^19.0.1:
     ["shell", "sh 'cargo clippy --all-targets' // Here.", "pass"],
     ["lines", "sh '''\n      cargo clippy\n    '''", "pass"],
     ["fields", "sh(script: 'cargo clippy', returnStatus: false)", "pass"],
+    ["quotes", 'sh "cargo clippy --config \\"a=1\\""', "pass"],
+    ["stage", "stage('cargo clippy') { steps { sh 'x' } }", "fail"],
+    ["one-line", "steps { echo 'no cargo clippy' }", "fail"],
+    ["one-line-command", "stage('x') { steps { sh 'cargo clippy' } }", "pass"],
   ]) {
     checkRust(
       `jenkins-${name}`,
@@ -4606,6 +4616,23 @@ react@^19.0.0, react@^19.0.1:
     /"status": "pass"/,
   );
   if (process.platform !== "win32") {
+    checkGo(
+      "neighbour-without-git-is-a-link",
+      all(
+        write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t./lib\n)\n"),
+        (project) => {
+          const name = "module-of-another-project";
+          write(
+            name,
+            "module example.com/customer\n\ngo 1.20\n",
+          )(resolve(project, ".."));
+          mkdirSync(resolve(project, "lib"));
+          symlinkSync(`../../${name}`, resolve(project, "lib/go.mod"));
+        },
+      ),
+      2,
+      /^(?![^]*customer)[^]*lib\/go\.mod is outside the project/,
+    );
     checkGo(
       "neighbour-without-git-opens-no-link",
       all(
@@ -4707,6 +4734,30 @@ react@^19.0.0, react@^19.0.1:
     }),
     0,
     /"status": "pass"/,
+  );
+  checkRust(
+    "slow-jenkins",
+    write("Jenkinsfile", `${`sh ${"'".repeat(4_900)}\ry\n`.repeat(200)}`),
+    0,
+    /"status": "pass"/,
+  );
+  checkRust(
+    "slow-names",
+    write(".github/workflows/ci.yml", `${"a-".repeat(2_400)}\n`.repeat(1_000)),
+    0,
+    /"status": "pass"/,
+  );
+  checkRust(
+    "slow-recipe",
+    append("justfile", "a".repeat(400_000)),
+    0,
+    /"status": "pass"/,
+  );
+  checkPython(
+    "slow-version",
+    write(".python-version", `${"1".repeat(400_000)}\n`),
+    0,
+    finding("python.toolchain", "pass"),
   );
   checkPython(
     "slow-hooks",

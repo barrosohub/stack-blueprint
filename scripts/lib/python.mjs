@@ -61,7 +61,8 @@ function lockedVersions(directories) {
 
 // "3.14" => "3.14.0"
 function fullVersion(text, pattern) {
-  const version = text?.match(pattern)?.[1];
+  // A version is short, and an expression can take minutes on a long text.
+  const version = text?.slice(0, 1_000).match(pattern)?.[1];
   return version && [...version.split("."), "0", "0"].slice(0, 3).join(".");
 }
 

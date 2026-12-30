@@ -79,7 +79,7 @@
         "description": "CI or a task runner checks formatting.",
         "name": "rust:fmt",
         "command": "cargo fmt --all --check",
-        "pattern": "\\bcargo( \\+\\S+)? fmt\\b.*--check\\b|\\b[\\w-]+/rustfmt(?:-action|-check)?@",
+        "pattern": "\\bcargo( \\+\\S+)? fmt\\b.*--check\\b|/rustfmt(?:-action|-check)?@",
         "severity": "error"
       },
       {
@@ -87,7 +87,7 @@
         "description": "CI or a task runner runs clippy. The checker does not look for `-D warnings`, which makes a warning fail.",
         "name": "rust:clippy",
         "command": "cargo clippy --workspace --all-targets --locked -- -D warnings",
-        "pattern": "\\bcargo( \\+\\S+)? clippy\\b|\\b[\\w-]+/(?:rs-)?clippy(?:-action|-check)?@",
+        "pattern": "\\bcargo( \\+\\S+)? clippy\\b|/(?:rs-)?clippy(?:-action|-check)?@",
         "severity": "error"
       },
       {

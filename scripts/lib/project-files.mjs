@@ -1,7 +1,13 @@
 // Reads the files of a project that nobody checked yet. A pipe never answers, a device such as `/dev/zero` fills the
 // memory of the computer, and a link can lead to a file of another project. So only a normal file is read, and a link
 // must stay inside the repository.
-import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import {
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
 
 export const MAX_BYTES = 50_000_000;
@@ -47,7 +53,8 @@ function reasonToRefuse(path, limit, isNamed) {
   const file = statSync(path);
   if (!file.isFile()) return "is not a normal file";
   if (file.size > limit) return `has more than ${limit / 1_000_000} MB`;
-  return isNamed || isInside(path) ? null : "is outside the project";
+  if (isNamed && !lstatSync(path).isSymbolicLink()) return null;
+  return isInside(path) ? null : "is outside the project";
 }
 
 /** The text, or null without the file. It stops at a file that it must not read, because nobody can say what it has. */

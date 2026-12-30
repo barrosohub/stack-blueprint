@@ -39,7 +39,7 @@ const directories = [
 ];
 
 // Nobody writes such a line, and an expression can take minutes on it.
-const MAX_LINE = 5_000;
+export const MAX_LINE = 5_000;
 
 // The name of a step, or the description of a task.
 const isName =
@@ -60,20 +60,33 @@ function withoutShellComment(line) {
   return line;
 }
 
+// sh 'cargo fmt --check' => cargo fmt --check, and the name of a stage or a message is no command.
+function shellOfJenkins(line) {
+  const text = line.replace(/\b(?:stage\s*\(|echo\s)\s*(['"])[^'"\n]*\1/g, "");
+  const start = text.match(/^\s*(?:sh|bat)\b[\s(]*(['"]+)/);
+  if (!start) return text;
+  const [quote] = start[1];
+  const command = text.slice(start[0].length);
+  let end = command.lastIndexOf(quote);
+  while (command[end - 1] === quote) end -= 1;
+  return end < 0 ? command : command.slice(0, end);
+}
+
 const indentOf = (line) => line.search(/\S/);
 
-// `args: --all`, and also `args: >-` with its text in the next lines.
+// `args: --all`, also with more text in the next lines, or `args: >-` with all of it there.
 function fieldOf(step, name) {
   const at = step.findIndex((line) => line.includes(`${name}:`));
   if (at < 0) return "";
   const value = step[at].slice(step[at].indexOf(`${name}:`) + name.length + 1);
-  if (!/^\s*[>|][+-]?\s*$/.test(value)) return value.trim();
   const next = step.slice(at + 1);
   const end = next.findIndex(
     (line) => line.trim() && indentOf(line) <= indentOf(step[at]),
   );
-  return next
-    .slice(0, end < 0 ? next.length : end)
+  return [
+    /^\s*[>|][-+\d]*\s*$/.test(value) ? "" : value,
+    ...next.slice(0, end < 0 ? next.length : end),
+  ]
     .map((line) => line.trim())
     .join(" ");
 }
@@ -105,12 +118,7 @@ function executableText(path, content) {
     .replace(/\\\n\s*/g, " ")
     .split("\n")
     .map((line) => line.slice(0, MAX_LINE))
-    // sh 'cargo fmt --check' => cargo fmt --check
-    .map((line) =>
-      isJenkins
-        ? line.replace(/^\s*(?:sh|bat)\b[\s(]*['"]+(.*?)['")\s]*$/, "$1")
-        : line,
-    )
+    .map((line) => (isJenkins ? shellOfJenkins(line) : line))
     .map(withoutShellComment);
   return [...lines, ...(isYaml ? commandsOfCargoAction(lines) : [])]
     .filter((line) => !(isYaml && isName.test(line)))
