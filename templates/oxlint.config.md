@@ -8,7 +8,7 @@ tier: 2
 # oxlint.config.ts Template
 
 ```bash
-pnpm add -D oxlint@^1.99.0 oxlint-tsgolint@^7.1.2000 "stack-blueprint@github:barrosohub/stack-blueprint#v4.12.1"
+pnpm add -D oxlint@^1.99.0 oxlint-tsgolint@^7.1.2000 "stack-blueprint@github:barrosohub/stack-blueprint#v4.13.0"
 ```
 
 ```typescript

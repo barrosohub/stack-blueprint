@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.13.0] — 2026-12-30
+
 ### Added
 
 - **A waiver for a banned package can name it,** with [`packages`](guides/agent-consumption.md#decisions), as a decision does. Another banned package, or one
@@ -15,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   smallest one.
 - **Checks that run in Woodpecker, Forgejo, Gitea, CircleCI, Buildkite, Cirrus, Drone, Travis, Azure Pipelines, Bitbucket, Jenkins, or
   Earthly count,** and so do those in a program of the repository, such as `cargo xtask`.
-
 - A warning for a banned package in another member of an npm workspace, when the check runs in the root.
 
 ### Fixed

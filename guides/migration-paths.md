@@ -1,7 +1,7 @@
 ---
 title: "Migration Paths"
-version: "4.12.1"
-updated: "2026-12-29"
+version: "4.13.0"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -11,6 +11,25 @@ tier: 2
 
 **First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
 already decided to move.
+
+## Blueprint 4.12 → 4.13
+
+Configurations stay valid. **A project can start to fail, when it passed by mistake.** The rules did not change. The checker now sees what
+it did not see before, so run the new version once before you change the version in your CI.
+
+1. **Run the check.** The report starts with "What to correct": what failed, what it found, and what it expected.
+2. **Correct what appears.** These passed by mistake:
+   - a banned package in `optionalDependencies`, or under another name
+   - an old version in a `catalog:`, in a file of the registry, in the tag of a Git address, or in one side of `||`
+   - a script with a result that is known before it runs, such as `vitest run || true` or the `test` of `npm init`
+   - server limits and logs that are only in a test or in a comment
+   - a command that is only in the name of a CI step, or in a comment
+3. **Remove the exceptions that you no longer need.** Browser tests in `tests/`, a configuration that ends in `.mts`, tools in the root of a
+   monorepo, and checks outside GitHub Actions pass now without a decision or a waiver.
+4. **Name the packages in a waiver** of `core.no-banned-packages`, with [`packages`](agent-consumption.md#decisions). Without names it still
+   covers every banned package. Change the version in your CI first, because an older checker refuses this field.
+5. **Update the checker also when nothing fails,** if you check projects that other people wrote. An older version reads any file that the
+   project gives to it.
 
 ## Blueprint 4.12.0 → 4.12.1
 
@@ -288,7 +307,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.1 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

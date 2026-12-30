@@ -3,7 +3,7 @@
 
 # Stack Blueprint: Go Guide
 
-> Rules for projects that use the Stack Blueprint `4.12.1` (2026-12-29).
+> Rules for projects that use the Stack Blueprint `4.13.0` (2026-12-30).
 > The project's own instructions and the user's requests come first. When they
 > conflict with this guide, follow them and say so.
 
@@ -108,7 +108,7 @@ sqlc are release binaries.
 ## Check the project
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.1 check --project <path>
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project <path>
 ```
 
 The checker needs Node.js, but not Go. Add `--run` to also execute golangci-lint, the

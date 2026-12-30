@@ -92,7 +92,7 @@ of these names and wait. This is called slopsquatting.
 **Ask before you install,** because the script of a malicious package can run during the install:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.1 package npm zod react-hook-form
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package npm zod react-hook-form
 ```
 
 It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost. The exit code is the answer:
