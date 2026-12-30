@@ -1,6 +1,6 @@
 ---
 title: "Roadmap"
-version: "4.12.0"
+version: "4.12.1"
 updated: "2026-12-29"
 tier: 4
 ---
@@ -9,7 +9,14 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.12.0 (2026-12-29)
+## Current: v4.12.1 (2026-12-29)
+
+- [x] **The data of one person away from the next:** [the page loads again](../stack/state-and-data.md#when-the-person-changes) after a sign-in and a sign-out, in every tab
+- [x] **A refused request says why,** in the [login](../stack/forms.md#integration-pattern) and in the [API client](../templates/api-client.md)
+- [x] **[An installable app](../targets/pwa.md)** lets a social login and a download reach the server
+- [x] **[The language of the page](../stack/i18n.md#setup),** and a test at the width of a phone
+
+## Previous: v4.12.0 (2026-12-29)
 
 - [x] **[A command that asks if a package exists](../stack/security.md#packages-that-nobody-published),** before an agent installs it
 - [x] **[The guide for a new project](../guides/new-project-setup.md)** works from the first command to the last, and a test runs its commands

@@ -1,6 +1,6 @@
 ---
 title: "Template: An AI Agent in TypeScript"
-version: "4.8.2"
+version: "4.12.1"
 updated: "2026-12-29"
 tier: 2
 ---

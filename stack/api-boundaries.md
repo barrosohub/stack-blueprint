@@ -1,6 +1,6 @@
 ---
 title: "API & Network Boundaries"
-version: "4.4.1"
+version: "4.12.1"
 updated: "2026-12-29"
 tier: 1
 scope: "mandatory when a web interface or a TypeScript server consumes network APIs"
