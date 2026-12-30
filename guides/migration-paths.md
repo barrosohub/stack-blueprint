@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.12.0"
+version: "4.12.1"
 updated: "2026-12-29"
 tier: 2
 ---
@@ -11,6 +11,21 @@ tier: 2
 
 **First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
 already decided to move.
+
+## Blueprint 4.12.0 → 4.12.1
+
+Configurations stay valid, and no project starts to fail. Do the first step when people sign in to your application and it keeps
+the answers of the server with TanStack Query. Without it, the next person in the same browser can see the data of the last one.
+
+1. **Sign-in and sign-out:** copy [`src/shared/api/session.ts`](../stack/state-and-data.md#when-the-person-changes), import it in
+   `src/main.tsx`, and call `startAgain` after each one. Copy [the API client](../templates/api-client.md) too, because it keeps the
+   answers out of the cache of the browser.
+2. **An installable app:** add `navigateFallbackDenylist` of [the configuration](../targets/pwa.md#configuration), with every address
+   that the server answers. A person who has the old version gets it only after the update.
+3. **[The agent in TypeScript](../templates/typescript-agent.md):** copy `src/agent.ts` and `src/Assistant.tsx` together. The old page
+   says that it asked an employee also when the request was refused.
+4. **Login form:** if you copied [the example](../stack/forms.md#integration-pattern), copy it again. A refused login showed nothing.
+5. **More than one language:** use [the provider](../stack/i18n.md#setup), which also changes `lang` and `dir` of the page.
 
 ## Blueprint 4.11 → 4.12
 
@@ -273,7 +288,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.1 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.12.1] — 2026-12-29
+
 ### Added
 
 - A test that opens the first page of a project at 320 pixels, and refuses a page that scrolls to the side.

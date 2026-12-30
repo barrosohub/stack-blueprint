@@ -51,7 +51,7 @@ This skill works on its own, without a clone of the blueprint:
 5. Run the checker before any other change:
 
    ```sh
-   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.0 check --project <target> --format json
+   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.1 check --project <target> --format json
    ```
 
    Exit code `0` means the project conforms, `1` that it does not, and `2` that the
@@ -62,7 +62,7 @@ This skill works on its own, without a clone of the blueprint:
 7. Before you add a package, ask the public registry about its name, because a model can invent one:
 
    ```sh
-   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.0 package <npm|crates|pypi|go> <name>...
+   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.12.1 package <npm|crates|pypi|go> <name>...
    ```
 
    Do not ask about a private package. Exit code 1: do not install it, and do not guess another name. Look for the package in the official documentation of the

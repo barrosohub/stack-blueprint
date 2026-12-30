@@ -1,6 +1,6 @@
 ---
 title: "Authentication in TypeScript (optional)"
-version: "4.6.0"
+version: "4.12.1"
 updated: "2026-12-29"
 tier: 1
 ---
