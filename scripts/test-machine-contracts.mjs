@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import YAML from "yaml";
 import {
   profileGraphFailures,
   requirementIdFailures,
@@ -11,6 +13,7 @@ import {
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
 import { versionDrift } from "./lib/version-drift.mjs";
+import { withVersionTables } from "./lib/version-tables.mjs";
 
 function profile(id, parents = []) {
   return [`profiles/${id}.json`, { id, extends: parents }];
@@ -215,21 +218,38 @@ assert.match(
 // The names in stack.yaml that are not a package, and an `install` with an option and a pin.
 const npmStack = {
   design_system: {
-    design_md: { current: "0.5.0", install: "@google/design.md@0.5.0" },
+    design_md: {
+      min: ">=0.4.0 <0.6.0",
+      current: "0.5.0",
+      install: "@google/design.md@0.5.0",
+    },
   },
-  agents: { current: "7.1.20", install: "--save-exact ai@7.1.21 zod@^4.6.7" },
+  agents: {
+    min: ">=7.1.20 <8.0.0",
+    current: "7.1.20",
+    install: "--save-exact ai@7.1.21 zod@^4.6.7",
+  },
+  zod: { min: ">=4.6.6 <5.0.0", current: "4.6.7", install: "zod" },
+  icons: { current: "1.0.0", install: "without-minimum" },
+  i18n: { min: "1.2.3", current: "1.2.3", install: "exact-version" },
   core: { min: ">=19.2.9 <20.0.0", current: "19.3.1", install: "react" },
   rust: { crates: { react: { current: "0.1.0", install: "react@0.1" } } },
   targets: {
-    electron: { forge_current: "8.0.1" },
+    electron: { forge_min: ">=8.0.0 <9.0.0", forge_current: "8.0.1" },
     tauri: { min: ">=2.11.1 <3.0.0", current: "2.13.0" },
     cloudflare_workers_static_assets: {
       tooling: "wrangler",
+      tooling_min: ">=4.59.1 <5.0.0",
       tooling_current: "4.173.1",
+      vite_plugin_min: ">=1.6.0 <2.0.0",
       vite_plugin_current: "1.72.2",
     },
   },
-  test: { component_platform: { storybook: { current: "11.0.5" } } },
+  test: {
+    component_platform: {
+      storybook: { min: ">=11.0.0 <12.0.0", current: "11.0.5" },
+    },
+  },
 };
 const npmFailures = (name, range) =>
   npmContractFailures(npmPackages(npmStack), [
@@ -245,7 +265,7 @@ const npmFailures = (name, range) =>
 
 for (const [name, range] of [
   ["@google/design.md", ">=0.4.0 <0.6.0"],
-  ["@google/design.md", "0.5.0"],
+  ["exact-version", "1.2.3"],
   ["react", ">=19.2.9 <20.0.0"],
   ["ai", ">=7.1.20 <8.0.0"],
   ["zod", ">=4.6.6 <5.0.0"],
@@ -265,11 +285,25 @@ for (const [name, range, expected] of [
     /expects 0\.4\.0, but stack\.yaml installs @google\/design\.md@0\.5\.0/,
   ],
   ["@google/design.md", ">=0.4.0 <0.5.0", /installs @google/],
-  ["ai", ">=7.1.21 <8.0.0", /installs ai@7\.1\.20$/],
-  ["ai", ">=7.1.20 <7.1.21", /installs ai@7\.1\.21$/],
+  ["ai", ">=7.1.21 <8.0.0", /installs ai@7\.1\.20$/m],
+  ["ai", ">=7.1.20 <7.1.21", /installs ai@7\.1\.21$/m],
   ["wrangler", "^4.0.0", /installs wrangler@4\.173\.1/],
+  // What the page of versions said, while the profile refused it.
+  ["wrangler", ">=4.0.0 <5.0.0", /but stack\.yaml says >=4\.59\.1 <5\.0\.0/],
+  [
+    "@cloudflare/vite-plugin",
+    ">=1.0.0 <2.0.0",
+    /but stack\.yaml says >=1\.6\.0 <2\.0\.0/,
+  ],
+  [
+    "@electron-forge/cli",
+    ">=8.0.1 <9.0.0",
+    /but stack\.yaml says >=8\.0\.0 <9\.0\.0/,
+  ],
   ["react", ">=19.0.0 <20.0.0", /but stack\.yaml says >=19\.2\.9 <20\.0\.0/],
   ["preact", ">=10.0.0 <11.0.0", /names preact, which stack\.yaml lacks/],
+  // The page would say "any", while the profile refuses an older version.
+  ["without-minimum", ">=1.0.0 <2.0.0", /but stack\.yaml says no minimum/],
 ]) {
   assert.match(npmFailures(name, range), expected, `${name} ${range}`);
 }
@@ -336,6 +370,83 @@ for (const text of [
   '"ty==1.4.0"',
 ]) {
   assert.equal(versionDrift(text, versions).length, 1, text);
+}
+
+// The tables of guides/package-versions.md, with the real sources, and one thing changed in each case.
+const realStack = () => YAML.parse(readFileSync("stack.yaml", "utf8"));
+const versionsPage = readFileSync("guides/package-versions.md", "utf8");
+const rowsOnly = (headers, rows) =>
+  rows.map((row) => row.join(" | ")).join("\n");
+const tablesOf = (change = () => {}, page = versionsPage) => {
+  const stack = realStack();
+  change(stack);
+  return withVersionTables(page, stack, rowsOnly);
+};
+const tables = tablesOf();
+for (const row of [
+  "Wrangler, for Cloudflare Workers | ≥4.59.1 | 4.173.1 | `wrangler`",
+  "Cloudflare plugin for Vite | ≥1.6 | 1.72.2 | `@cloudflare/vite-plugin@^1.72.0`",
+  "electron-updater, only with electron-builder | ≥6.3 | 6.8.11 | `electron-updater`",
+  "ProseMirror | ≥1.42.3 | 1.44.1 | `prosemirror-view prosemirror-state prosemirror-model`",
+  "Code editor | ≥6.0 | 6.44.3 | `@codemirror/view @codemirror/state @codemirror/commands @codemirror/language`",
+  "DESIGN.md | ≥0.4 | 0.5.0 | `@google/design.md@0.5.0`",
+  "Node.js | ≥22.22 | 26 LTS | ",
+  // It does not take the minimum of ESLint, which is another package.
+  "typescript-eslint | any | 8.75.0 | `typescript-eslint`",
+  "Bun, as an alternative runtime | ≥1.4.4 | not tested | ",
+  "TypeScript | ≥7.0 | 7.0.2 | `typescript`",
+  "cmdk | any | 1.1.1 | `cmdk`",
+]) {
+  assert.ok(tables.includes(`\n${row}\n`), row);
+}
+assert.doesNotMatch(tables, /TanStack Store/, "under evaluation");
+// The page on the disk has the same rows, also if the generator stops writing them.
+const onDisk = versionsPage.replace(/ +/g, " ");
+const generatedRows = tables
+  .split("\n")
+  .filter((line) => /^[^|]+ \| /.test(line));
+assert.ok(generatedRows.length > 60, `only ${generatedRows.length} rows`);
+for (const row of generatedRows) {
+  assert.ok(onDisk.includes(`\n| ${row.trim()} |`), `not on the page: ${row}`);
+}
+assert.match(
+  tablesOf((stack) => (stack.build.vite.min = ">=8.9.1 <9.0.0")),
+  /\nVite \| ≥8\.9\.1 \|/,
+);
+assert.equal(
+  tablesOf(undefined, tables),
+  tables,
+  "a second run changes nothing",
+);
+for (const [change, expected] of [
+  [(stack) => delete stack.build.vite, /build\.vite is missing/],
+  [(stack) => (stack.build.vite.min = "^8.3.7"), /build\.vite needs a range/],
+  [(stack) => (stack.build.vite.min = "<9.0.0 >=8.3.7"), /needs a range/],
+  [(stack) => (stack.build.vite.min = ">=8.3.7 <next"), /needs a range/],
+  [
+    (stack) => (stack.quality.oxlint.install = "oxlint"),
+    /quality\.oxlint\.install lacks oxlint-tsgolint/,
+  ],
+  [
+    (stack) => delete stack.targets.electron.updater_min,
+    /targets\.electron\.updater_min is missing/,
+  ],
+  [
+    (stack) => (stack.icons.other = { current: "1.0.0", install: "other" }),
+    /icons\.other is in no table/,
+  ],
+]) {
+  assert.throws(() => tablesOf(change), expected);
+}
+for (const [page, expected] of [
+  [versionsPage.replace("versions:core", "versions:cores"), /Unknown table/],
+  [versionsPage.replace("<!-- versions:core -->", ""), /each table once: core/],
+  [
+    `${versionsPage}\n<!-- versions:core -->\n<!-- /versions -->\n`,
+    /once: core/,
+  ],
+]) {
+  assert.throws(() => tablesOf(undefined, page), expected);
 }
 
 console.log(

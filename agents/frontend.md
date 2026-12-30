@@ -47,7 +47,7 @@ vulnerabilities and a supported version are security, and not a choice of tool.
 Use these in a new project. In an existing project, keep a different choice that
 works and suggest recording it as a decision, instead of migrating without being asked.
 
-- Package manager: pnpm. Runtime: Node.js 26 LTS (22.22 at minimum). Bun is an alternative runtime, not a package manager default.
+- Package manager: pnpm. Runtime: the newest release of Node.js 26 LTS, or of 24 or 22 when the host needs it. Bun is an alternative runtime, not a package manager default.
 - Routing: TanStack Router. Use React Router for teams that already have it or need SSR.
 - State: TanStack Query for server data and Zustand for shared client state.
 - With a Rust, Go, or Python API in the same repository: `apps/web` and `apps/api`, one origin, and Zod schemas that Orval generates from the committed `openapi.json`. Make CI fail when they are stale.

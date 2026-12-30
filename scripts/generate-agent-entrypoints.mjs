@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { withVersionTables } from "./lib/version-tables.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv[2];
@@ -399,6 +400,11 @@ const outputs = new Map([
       `<!-- ${notice}\n     ${license} -->\n\n${text}`,
     ]),
   ),
+  // Only the tables of this page are generated. The text around them is written by hand.
+  [
+    "guides/package-versions.md",
+    withVersionTables(read("guides/package-versions.md"), stack, table),
+  ],
   // An installed skill leaves the repository, so the license goes with it.
   ...["LICENSE", "NOTICE"].map((name) => [
     `skills/apply-stack-blueprint/${name}`,

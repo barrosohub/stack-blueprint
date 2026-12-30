@@ -13,7 +13,7 @@ synchronized.
 - Profiles (ADR-032): `core` is language-neutral; a **stack profile** holds the
   technology baseline of one stack (`frontend`, `rust`, `go`, or `python`) and every supported project must resolve
   to at least one; the remaining profiles are capability-gated.
-- Node.js 26 LTS is the new-project default; Node.js 24 LTS and Node.js 22.22+
+- Node.js 26 LTS is the new-project default; the newest releases of Node.js 24 and 22
   remain supported while maintained.
 - TypeScript 7, React ≥19.2.9 (`19.3.1`), Vite 8, Vitest 5 (`>=5.0.5`), pnpm 12,
   and Oxlint form the baseline toolchain of the frontend. ESLint 10 is the approved alternative (ADR-042).

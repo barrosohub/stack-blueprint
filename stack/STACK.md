@@ -1,7 +1,7 @@
 ---
 title: "Frontend Stack: Complete Reference"
 version: "4.11.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 tokens: "~3000"
 ---
@@ -79,8 +79,8 @@ non-fit, without making any cloud provider part of the mandatory core stack.
 | Routing (default)                          | TanStack Router                                                          | ≥1.0 (`1.171.0`)       | ✅ Core                                                        |
 | Routing (alt)                              | React Router                                                             | ≥8.5.1 (`8.5.4`)       | ✅ Core                                                        |
 | Package Manager                            | pnpm                                                                     | ≥12.10 (`12.29.0`)     | ⭐ Default                                                     |
-| Runtime (default)                          | Node.js                                                                  | 26 LTS; ≥22.22         | ✅ Core                                                        |
-| Runtime (alt)                              | Bun                                                                      | ≥1.0                   | ✅ Alternative                                                 |
+| Runtime (default)                          | Node.js                                                                  | 26 LTS, newest         | ✅ Core                                                        |
+| Runtime (alt)                              | Bun                                                                      | ≥1.4.4                 | ✅ Alternative                                                 |
 | Build                                      | Vite                                                                     | ≥8.3.7 (`8.4.2`)       | ⭐ Mandatory (top priority)                                    |
 | Unit/integration test                      | Vitest                                                                   | ≥5.0.5 (`5.1.2`)       | ✅ Core                                                        |
 | Production E2E                             | Playwright                                                               | ≥1.61 (`1.66.0`)       | ✅ Required for deployed user-facing apps                      |

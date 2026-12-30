@@ -1,7 +1,7 @@
 ---
 title: "Content & Editing"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -34,12 +34,12 @@ tier: 1
 
 ## ProseMirror (Fallback)
 
-| Attribute | Value                                                           |
-| --------- | --------------------------------------------------------------- |
-| Version   | `prosemirror-view` ≥1.42.3, which fixes a security flaw         |
-| Role      | Rich text editing (advanced)                                    |
-| Status    | ⚠️ Secondary                                                    |
-| Install   | `pnpm add prosemirror-state prosemirror-view prosemirror-model` |
+| Attribute | Value                                                                           |
+| --------- | ------------------------------------------------------------------------------- |
+| Version   | `prosemirror-view` ≥1.42.3 (`1.44.1`), because an older one has a security flaw |
+| Role      | Rich text editing (advanced)                                                    |
+| Status    | ⚠️ Secondary                                                                    |
+| Install   | `pnpm add prosemirror-state prosemirror-view prosemirror-model`                 |
 
 ### When to Use (instead of Lexical)
 

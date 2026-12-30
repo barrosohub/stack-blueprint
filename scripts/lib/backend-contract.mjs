@@ -100,7 +100,10 @@ export function npmPackages({ rust, go, python, watching, ...stack }) {
       }
     }
     if (node.tooling_current) {
-      add(node.tooling, { current: node.tooling_current });
+      add(node.tooling, {
+        current: node.tooling_current,
+        min: node.tooling_min,
+      });
     }
     Object.values(node).forEach(visit);
   })(stack);
@@ -110,8 +113,12 @@ export function npmPackages({ rust, go, python, watching, ...stack }) {
   const { storybook } = stack.test.component_platform;
   add("@cloudflare/vite-plugin", {
     current: cloudflare_workers_static_assets.vite_plugin_current,
+    min: cloudflare_workers_static_assets.vite_plugin_min,
   });
-  add("@electron-forge/cli", { current: electron.forge_current });
+  add("@electron-forge/cli", {
+    current: electron.forge_current,
+    min: electron.forge_min,
+  });
   add("@storybook/addon-a11y", storybook);
   add("@storybook/react-vite", storybook);
   add("@tauri-apps/api", tauri);
@@ -148,7 +155,9 @@ export function npmContractFailures(packages, profileDocuments) {
             ...[...versions]
               .filter((version) => !accepts(range, version))
               .map((version) => `${expects} installs ${name}@${version}`),
-            ...(min && min !== range ? [`${expects} says ${min}`] : []),
+            ...(min !== range
+              ? [`${expects} says ${min ?? "no minimum"}`]
+              : []),
           ];
         }),
       ),

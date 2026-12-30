@@ -375,8 +375,8 @@ existing `3.0.0` projects (same major line in `check-project-conformance.mjs`):
 
 When upgrading an existing Blueprint 2.0 project to 3.0.0 (`2026-12-06`):
 
-1. **Runtime & package manager:** Move default CI and `.nvmrc` to **Node.js 26 LTS** (minimum `>=22.22.0` remains supported) and upgrade `pnpm` to **≥12** (`12.29.0` in `packageManager` and `pnpm/action-setup` `v6.1.1`).
-2. **React & TypeScript types:** Ensure React is **≥19.2.9** (`19.3.1` current GA; `19.2.9`+ patches RSC `CVE-2026-126187`, `GHSA-xqc2-xf4c-x3h3`, and `GHSA-h3gv-c5rc-p453`). Replace deprecated global `JSX.Element` component return annotations with `React.JSX.Element` (or omit when inferred).
+1. **Runtime & package manager:** Move default CI and `.nvmrc` to **Node.js 26 LTS** (the newest release of 24 or 22 also works) and upgrade `pnpm` to **≥12** (`12.29.0` in `packageManager` and `pnpm/action-setup` `v6.1.1`).
+2. **React & TypeScript types:** Ensure React is **≥19.2.9** (`19.3.1` current GA; `19.2.9`+ patches `CVE-2026-126187`, `GHSA-xqc2-xf4c-x3h3`, and `GHSA-h3gv-c5rc-p453`, which reach only an application with React Server Components). Replace deprecated global `JSX.Element` component return annotations with `React.JSX.Element` (or omit when inferred).
 3. **Vitest 5 & Testing Library:** Upgrade to **Vitest ≥5.0.5** (`5.1.2` GA; patches `CVE-2026-112948`). Replace `vite-tsconfig-paths` in `vitest.config.ts` with Vitest 5's built-in `resolve: { tsconfigPaths: true }`. Upgrade `@testing-library/jest-dom` to **8.0.0** and install peer `@testing-library/dom` (`^10.4.2`).
 4. **MSW 3:** Upgrade `msw` to **≥3.0** (`3.0.9`) and re-verify browser/node worker setup against the MSW v3 release notes (`templates/vitest.config.md` / `stack/build-and-test.md`).
 5. **ESLint flat config:** Migrate `tseslint.config(...)` helpers in `eslint.config.ts` to ESLint 10's standard `defineConfig(...)` from `"eslint/config"` (`templates/eslint.config.md`).

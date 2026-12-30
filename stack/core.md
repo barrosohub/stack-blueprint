@@ -1,7 +1,7 @@
 ---
 title: "Frontend Core: TypeScript, React, Routing"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -69,9 +69,9 @@ See [templates/tsconfig.json.md](../templates/tsconfig.json.md) for full config.
 > critical CVEs in December 2025 and October 2026 (`CVE-2026-126187` /
 > `GHSA-xqc2-xf4c-x3h3` RCE and `GHSA-h3gv-c5rc-p453` DoS in
 > `react-server-dom-*`, affecting releases through `19.2.8` and `19.3.0`).
-> Client-only SPAs without a server or RSC bundler plugin are unaffected,
-> while RSC applications MUST use at least `19.2.9` on the 19.2 branch or
-> `19.3.1` (pinned in `stack.yaml`). New advisories appear in the
+> A client-only SPA without a server or an RSC bundler plugin is not affected, and no advisory reaches
+> `react` or `react-dom` 19. The minimum is still the same for every project (`ADR-002`). An application with RSC
+> MUST use at least `19.2.9`, or `19.3.1` on the 19.3 branch. New advisories appear in the
 > [React repository](https://github.com/facebook/react/security/advisories).
 
 ### Rules
