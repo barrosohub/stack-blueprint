@@ -110,10 +110,16 @@ Rust installed unless you add `--run`. It checks every member of a Cargo workspa
 takes each version from the lockfile.
 
 Cargo has no `scripts` field, so a check counts as evidence when a CI workflow, a
-`justfile`, a `Makefile`, `mise.toml`, or a script in `scripts/` runs it. A CI workflow is a file of
-GitHub Actions, or `.gitlab-ci.yml`. The `ci` command of
+`justfile`, a `Makefile`, `mise.toml`, or a script in `scripts/` runs it. The checker knows the files of GitHub Actions, GitLab,
+Forgejo, Gitea, Woodpecker, CircleCI, Buildkite, Cirrus, Drone, Travis, Azure Pipelines, Bitbucket, Jenkins, and Earthly.
+When one of them starts a program of the repository, as in `go run ./tools/lint` or `cargo xtask`, the checker reads that program too. The `ci` command of
 `production-service` may be a recipe or a task too. Commented or
 printed commands do not count.
+
+`cargo test` counts as the documentation tests, because it runs them. With a filter, or with a target such as `--lib` or
+`--all-targets`, Cargo skips them, so it does not count. The other tests need cargo-nextest.
+
+`#![forbid(unsafe_code)]` counts like the lints table when each library and program of the crate has it.
 
 ## Go Projects
 

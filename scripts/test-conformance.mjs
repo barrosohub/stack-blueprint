@@ -41,13 +41,6 @@ const folders = new Set();
 // Folders without permission, which must open again before they can be deleted.
 const locked = [];
 
-// Each requirement of a profile needs a case where it passes and a case where it fails. One that cannot pass refuses
-// every project, and one that cannot fail checks nothing. These have no such case yet. Remove a line after you add its
-// case, and never add one.
-const withoutProof = [
-  // stack.yaml installs 0.5.0, and the profile accepts only 0.4.0.
-  "design.cli: pass",
-];
 // "frontend.react" => the results that the cases saw: "pass", "fail".
 const seen = new Map();
 
@@ -56,6 +49,8 @@ function requirementsOf(file) {
   return Object.values(JSON.parse(profile).requirements).flat();
 }
 
+// Each requirement of a profile needs a case where it passes and a case where it fails. One that cannot pass refuses
+// every project, and one that cannot fail checks nothing.
 function unproven() {
   return readdirSync(resolve(root, "profiles"))
     .filter((name) => name.endsWith(".json"))
@@ -3127,12 +3122,10 @@ react@^19.0.0, react@^19.0.1:
     files: Object.fromEntries(Object.keys(files).map((path) => [path, "\n"])),
   });
   const everyRequirement = (profile, status) => {
-    const results = requirementsOf(`${profile}.json`)
-      .filter(({ id }) => !withoutProof.includes(`${id}: ${status}`))
-      .map(
-        ({ id, severity }) =>
-          `(?=[^]*"id": "${id.replaceAll(".", "\\.")}",\\s*"severity": "${severity}",\\s*"status": "${status}")`,
-      );
+    const results = requirementsOf(`${profile}.json`).map(
+      ({ id, severity }) =>
+        `(?=[^]*"id": "${id.replaceAll(".", "\\.")}",\\s*"severity": "${severity}",\\s*"status": "${status}")`,
+    );
     return new RegExp(`^${results.join("")}`);
   };
   for (const [id, addition] of Object.entries(additions)) {
@@ -3140,11 +3133,6 @@ react@^19.0.0, react@^19.0.1:
       ["complete", "pass", addition],
       ["hollow", "fail", hollow(addition)],
     ]) {
-      const isHealthy =
-        status === "pass" &&
-        !requirementsOf(`${id}.json`).some((requirement) =>
-          withoutProof.includes(`${requirement.id}: pass`),
-        );
       check(
         `${name}-${id}`,
         all(
@@ -3154,7 +3142,7 @@ react@^19.0.0, react@^19.0.1:
           }),
           ...Object.entries(files).map(([path, text]) => write(path, text)),
         ),
-        isHealthy ? 0 : 1,
+        status === "pass" ? 0 : 1,
         everyRequirement(id, status),
       );
     }
@@ -3223,12 +3211,323 @@ react@^19.0.0, react@^19.0.1:
       finding(id, "fail"),
     );
   }
+  // Healthy projects that 4.8.1 refused, each with one that must still fail.
+  const rename = (from, to) => (project) => {
+    mkdirSync(dirname(resolve(project, to)), { recursive: true });
+    renameSync(resolve(project, from), resolve(project, to));
+  };
+  for (const [designVersion, status] of [
+    ["0.3.0", "fail"],
+    ["0.4.0", "pass"],
+    ["0.5.0", "pass"],
+    ["0.6.0", "fail"],
+  ]) {
+    check(
+      `healthy-design-${designVersion}`,
+      all(
+        withConfig({ profiles: ["design-system"] }, (pkg) => {
+          pkg.devDependencies["@google/design.md"] = designVersion;
+          pkg.scripts["design:lint"] = "designmd lint DESIGN.md";
+          pkg.scripts["design:check"] = "pnpm design:lint";
+        }),
+        write("DESIGN.md", "# Design\n"),
+        write("src/app/design-tokens.css", "@theme {}\n"),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("design.cli", status),
+    );
+  }
+
+  for (const path of [
+    "tests/example.spec.ts",
+    "e2e/tests/smoke.spec.ts",
+    "e2e/auth/login.spec.ts",
+    "tests/e2e/login.test.ts",
+  ]) {
+    check(
+      `healthy-e2e-${path.replaceAll("/", "-")}`,
+      rename("e2e/smoke.spec.ts", path),
+      0,
+      finding("browser.e2e-suite", "pass"),
+    );
+  }
+  for (const [name, text] of [
+    ["unit", 'import { test } from "vitest";\ntest("adds", () => {});\n'],
+    [
+      "unit-with-comment",
+      '// Not for @playwright/test.\nimport { test } from "vitest";\ntest("adds", () => {});\n',
+    ],
+    ["empty", 'import { expect } from "@playwright/test";\n'],
+  ]) {
+    check(
+      `healthy-e2e-${name}-fail`,
+      all(remove("e2e"), write("tests/sum.spec.ts", text)),
+      1,
+      finding("browser.e2e-suite", "fail"),
+    );
+  }
+  // `finding` looks for an error, and both requirements of the PWA are errors.
+  const pwa = withConfig({ profiles: ["pwa"] });
+  check(
+    "healthy-pwa-suite",
+    all(pwa, rename("e2e/smoke.spec.ts", "tests/pwa.spec.ts")),
+    1,
+    finding("pwa.offline-suite", "pass"),
+  );
+  check(
+    "healthy-pwa-suite-unit-fail",
+    all(pwa, write("tests/pwa.spec.ts", 'import { test } from "vitest";\n')),
+    1,
+    finding("pwa.offline-suite", "fail"),
+  );
+
+  const configFiles = (extension) =>
+    all(
+      ...["vite", "vitest", "playwright"].map((tool) =>
+        rename(`${tool}.config.ts`, `${tool}.config.${extension}`),
+      ),
+    );
+  for (const extension of ["mts", "cts", "js", "mjs", "cjs"]) {
+    // Either file is enough for Vitest, so each case has only one of the two.
+    check(
+      `healthy-config-${extension}`,
+      all(configFiles(extension), remove(`vitest.config.${extension}`)),
+      0,
+      /"status": "pass"/,
+    );
+    check(
+      `healthy-config-vitest-${extension}`,
+      all(configFiles(extension), remove(`vite.config.${extension}`)),
+      1,
+      finding("frontend.vitest-config", "pass"),
+    );
+  }
+  for (const id of [
+    "frontend.vite-config",
+    "frontend.vitest-config",
+    "browser.playwright-config",
+  ]) {
+    check(
+      `healthy-config-json-${id}-fail`,
+      configFiles("json"),
+      1,
+      finding(id, "fail"),
+    );
+  }
+  for (const [name, text, status] of [
+    ["pass", "VitePWA()", "pass"],
+    ["without-plugin-fail", "react()", "fail"],
+  ]) {
+    check(
+      `healthy-pwa-manifest-${name}`,
+      all(pwa, configFiles("mjs"), write("vite.config.mjs", text)),
+      1,
+      finding("pwa.manifest", status),
+    );
+  }
+
+  const docTests = "cargo test --workspace --doc --locked";
+  for (const [name, command, status] of [
+    ["all", "cargo test --workspace --locked", "pass"],
+    ["bare", "cargo test", "pass"],
+    ["toolchain", "cargo +1.94.0 test --all-features", "pass"],
+    ["harness", "cargo test --locked -- --test-threads=1", "pass"],
+    ["next-command", "cargo test && cargo build --lib", "pass"],
+    ["all-targets-fail", "cargo test --all-targets --locked", "fail"],
+    ["one-target-fail", "cargo test --locked --test=health", "fail"],
+    ["filter-fail", "cargo test health", "fail"],
+    ["ignored-fail", "cargo test -- --ignored", "fail"],
+    ["no-run-fail", "cargo test --locked --no-run", "fail"],
+  ]) {
+    checkRust(
+      `healthy-doctest-${name}`,
+      edit("justfile", docTests, command),
+      status === "pass" ? 0 : 1,
+      finding("rust.doctest", status),
+    );
+  }
+  checkRust(
+    "healthy-doctest-step-name-fail",
+    all(
+      edit("justfile", docTests, "cargo build"),
+      write(
+        ".github/workflows/ci.yml",
+        "- name: Run cargo test\n  run: cargo test --lib\n",
+      ),
+    ),
+    1,
+    finding("rust.doctest", "fail"),
+  );
+
+  // Checks that run in another place than GitHub Actions or a justfile.
+  const recipes = readFileSync(resolve(rustFixture, "justfile"), "utf8")
+    .split("\n")
+    .filter((line) => /^\s+\S/.test(line))
+    .map((line) => line.trim());
+  const checksIn = (path, before) =>
+    all(
+      remove("justfile"),
+      write(path, recipes.map((line) => `${before}${line}\n`).join("")),
+    );
+  for (const path of [
+    ".woodpecker.yml",
+    ".woodpecker.yaml",
+    ".woodpecker/ci.yaml",
+    ".forgejo/workflows/ci.yml",
+    ".gitea/workflows/ci.yml",
+    ".circleci/config.yml",
+    ".buildkite/pipeline.yml",
+    ".cirrus.yml",
+    ".drone.yml",
+    ".travis.yml",
+    "azure-pipelines.yml",
+    "bitbucket-pipelines.yml",
+    "Earthfile",
+    "Jenkinsfile",
+  ]) {
+    const name = path.replaceAll("/", "-");
+    checkRust(`ci-${name}`, checksIn(path, "  - "), 0, /"status": "pass"/);
+  }
+  checkRust(
+    "ci-comment-in-Jenkinsfile",
+    checksIn("Jenkinsfile", "  // "),
+    1,
+    finding("rust.clippy", "fail"),
+  );
+  checkRust(
+    "ci-unknown-file",
+    checksIn("docs/ci.yml", "  - "),
+    1,
+    finding("rust.clippy", "fail"),
+  );
+
+  // A program of the repository that starts the tools.
+  const xtask = (command) =>
+    all(
+      remove("justfile"),
+      write("ci.sh", "cargo xtask\n"),
+      write(".gitlab-ci.yml", command),
+      write(
+        "xtask/src/main.rs",
+        `fn main() {\n${recipes
+          .map((line) => {
+            const [program, ...words] = line.split(" ");
+            return `    run(Command::new("${program}").args([${words.map((word) => `"${word}"`).join(", ")}]));\n`;
+          })
+          .join("")}}\n`,
+      ),
+    );
+  for (const [name, command, status] of [
+    ["alias", "check:\n  script:\n    - cargo xtask ci\n", "pass"],
+    [
+      "package",
+      "check:\n  script: cargo run --locked -p xtask -- ci\n",
+      "pass",
+    ],
+    ["not-started", "check:\n  script: cargo build\n", "fail"],
+    ["other-program", "check:\n  script: cargo run -p xtask-old\n", "fail"],
+  ]) {
+    for (const id of ["rust.format", "rust.clippy", "rust.test"]) {
+      checkRust(
+        `xtask-${name}-${id}`,
+        xtask(command),
+        status === "pass" ? 0 : 1,
+        finding(id, status),
+      );
+    }
+  }
+  const lintWith = (path, text) =>
+    all(
+      edit("justfile", "golangci-lint run", "go run ./tools/lint"),
+      write(path, text),
+    );
+  const startsLint =
+    'package main\n\nfunc main() {\n\texec.Command("golangci-lint", "run").Run()\n}\n';
+  for (const [name, path, text, status] of [
+    ["pass", "tools/lint/main.go", startsLint, "pass"],
+    ["test-fail", "tools/lint/main_test.go", startsLint, "fail"],
+    ["other-folder-fail", "tools/other/main.go", startsLint, "fail"],
+    [
+      "comment-fail",
+      "tools/lint/main.go",
+      '// exec.Command("golangci-lint", "run")\n',
+      "fail",
+    ],
+  ]) {
+    checkGo(
+      `lint-in-a-program-${name}`,
+      lintWith(path, text),
+      status === "pass" ? 0 : 1,
+      finding("go.lint", status),
+    );
+  }
+
+  // The attribute covers one library or program, and the lints table covers all of them.
+  const inCode = (...paths) =>
+    all(
+      edit("Cargo.toml", 'unsafe_code = "forbid"', ""),
+      ...["src/lib.rs", "src/main.rs", "src/bin/tool.rs"].map((path) =>
+        write(
+          path,
+          `${paths.includes(path) ? "#![forbid(missing_docs, unsafe_code)]" : "// #![forbid(unsafe_code)]"}\nfn x() {}\n`,
+        ),
+      ),
+    );
+  for (const [name, paths, status] of [
+    ["each", ["src/lib.rs", "src/main.rs", "src/bin/tool.rs"], "pass"],
+    ["not-lib", ["src/main.rs", "src/bin/tool.rs"], "fail"],
+    ["not-main", ["src/lib.rs", "src/bin/tool.rs"], "fail"],
+    ["not-bin", ["src/lib.rs", "src/main.rs"], "fail"],
+  ]) {
+    checkRust(
+      `forbid-in-code-${name}`,
+      inCode(...paths),
+      status === "pass" ? 0 : 1,
+      finding("rust.unsafe-code", status),
+    );
+  }
+  checkRust(
+    "forbid-in-code-without-code",
+    all(edit("Cargo.toml", 'unsafe_code = "forbid"', ""), remove("src")),
+    1,
+    finding("rust.unsafe-code", "fail"),
+  );
+
+  // The tools in the root of a monorepo.
+  const toolsInRoot = (tools) => (project) => {
+    inMonorepo(true)(project);
+    withConfig({}, (pkg) => {
+      for (const name of Object.keys(tools)) delete pkg.devDependencies[name];
+    })(project);
+    write(
+      "package.json",
+      JSON.stringify({ private: true, devDependencies: tools }),
+    )(resolve(project, "../.."));
+  };
+  check(
+    "tools-in-root-pass/apps/web",
+    toolsInRoot({ typescript: "7.0.2", vitest: "5.1.2" }),
+    0,
+    finding("frontend.vitest", "pass"),
+  );
+  check(
+    "tools-in-root-old/apps/web",
+    toolsInRoot({ vitest: "4.0.0" }),
+    1,
+    finding("frontend.vitest", "fail"),
+  );
+  check(
+    "banned-in-root-is-not-of-this-project/apps/web",
+    toolsInRoot({ vitest: "5.1.2", redux: "5.0.1" }),
+    0,
+    finding("core.no-banned-packages", "pass"),
+  );
 
   await runCases();
   assert.deepEqual(
     unproven(),
-    withoutProof,
-    "Add a case for each requirement that has none, and remove from `withoutProof` those that have one now",
+    [],
+    "Add a case for each requirement that has none",
   );
 } finally {
   for (const folder of locked) chmodSync(folder, 0o755);

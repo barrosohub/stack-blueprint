@@ -20,7 +20,14 @@
       {
         "id": "browser.playwright-config",
         "description": "Playwright is configured.",
-        "any_of": ["playwright.config.ts", "playwright.config.js"],
+        "any_of": [
+          "playwright.config.ts",
+          "playwright.config.mts",
+          "playwright.config.cts",
+          "playwright.config.js",
+          "playwright.config.mjs",
+          "playwright.config.cjs"
+        ],
         "content_any_of": ["@playwright/test", "defineConfig"],
         "severity": "error"
       }
@@ -57,13 +64,22 @@
       },
       {
         "id": "browser.e2e-suite",
-        "description": "At least one critical-journey suite is present.",
+        "description": "At least one critical-journey suite is present. In a folder that unit tests use too, such as `tests/`, it must import `@playwright/test`.",
         "any_of": [
-          "e2e/*.spec.ts",
-          "tests/e2e/*.spec.ts",
-          "playwright/*.spec.ts"
+          "e2e/**/*.spec.ts",
+          "e2e/**/*.test.ts",
+          "tests/e2e/**/*.spec.ts",
+          "tests/e2e/**/*.test.ts",
+          "playwright/**/*.spec.ts"
         ],
         "content_any_of": ["test(", "test (", "it(", "it ("],
+        "other_places": {
+          "any_of": ["tests/**/*.spec.ts", "tests/**/*.test.ts"],
+          "content_any_of": [
+            "from \"@playwright/test\"",
+            "from '@playwright/test'"
+          ]
+        },
         "severity": "error"
       }
     ]

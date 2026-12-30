@@ -254,9 +254,23 @@ const automationFiles = [
   "tox.ini",
   "package.json",
   ".gitlab-ci.yml",
+  ".woodpecker.yml",
+  ".woodpecker.yaml",
+  ".circleci/config.yml",
+  ".buildkite/pipeline.yml",
+  ".cirrus.yml",
+  ".drone.yml",
+  ".travis.yml",
+  "azure-pipelines.yml",
+  "bitbucket-pipelines.yml",
+  "Earthfile",
+  "Jenkinsfile",
 ];
 const automationDirectories = [
   [".github/workflows", /\.ya?ml$/],
+  [".forgejo/workflows", /\.ya?ml$/],
+  [".gitea/workflows", /\.ya?ml$/],
+  [".woodpecker", /\.ya?ml$/],
   ["scripts", /\.sh$/],
 ];
 
@@ -267,7 +281,8 @@ function executableText(content) {
     .split("\n")
     .filter(
       (line) =>
-        !/^\s*#/.test(line) &&
+        // `//` starts a comment in a Jenkinsfile, and in the programs that start other programs.
+        !/^\s*(?:#|\/\/)/.test(line) &&
         // The description of a task in a Taskfile.
         !/^\s*(?:desc|summary):/.test(line) &&
         !/^\s*(?:-\s+)?(?:run:\s*)?[@-]?(?:echo|printf)\b[^&|;]*$/.test(line),
@@ -290,9 +305,36 @@ function readAutomation(roots) {
     return paths
       .map((path) => ({ path, content: readEvidence(resolve(root, path)) }))
       .filter(({ content }) => content !== null)
-      .map(({ path, content }) => ({ path, text: executableText(content) }));
+      .map(({ path, content }) => ({ path, text: executableText(content) }))
+      .flatMap((file) => [file, ...programsStartedBy(file, root)]);
   });
 }
+
+// A project can have its checks in a program of its own, which the CI starts: `go run ./tools/lint` or `cargo xtask`.
+function programsStartedBy({ text }, root) {
+  const folders = [
+    ...[...text.matchAll(/\bgo run (\.\/[\w./-]+)/g)].map(([, path]) => path),
+    ...(/\bcargo (?:xtask|run\b[^&|;\n]* (?:-p|--package)[ =]xtask)(?![\w-])/.test(
+      text,
+    )
+      ? ["xtask/src"]
+      : []),
+  ];
+  return [...new Set(folders)].flatMap((folder) =>
+    (existsSync(resolve(root, folder)) ? entriesOf(resolve(root, folder)) : [])
+      .filter(({ name }) => /(?<!_test)\.(?:go|rs)$/.test(name))
+      .map(({ name }) => {
+        const path = `${folder.replace(/^\.\/|\/$/g, "")}/${name}`;
+        const content = readEvidence(resolve(root, path)) ?? "";
+        return { path, text: wordsOf(executableText(content)) };
+      }),
+  );
+}
+
+// exec.Command("golangci-lint", "run") => exec.Command golangci-lint run
+// Command::new("cargo").args(["fmt", "--check"]) => Command::new cargo fmt --check
+const wordsOf = (code) =>
+  code.replace(/\.args?\b|["'`,()[\]&]+/g, " ").replace(/[ \t]+/g, " ");
 
 // A project without package.json keeps its commands in a task runner file.
 function readRecipes(projectRoot) {
@@ -526,6 +568,17 @@ function matchingPaths(projectRoot, projectFiles, requirement) {
   return matched;
 }
 
+// Unit tests live in `tests/` too, so a file in such a place also needs a text that only the right ones have.
+function matchingElsewhere(projectRoot, projectFiles, requirement) {
+  const { any_of, content_any_of } = requirement.other_places;
+  return matchingPaths(projectRoot, projectFiles, {
+    ...requirement,
+    any_of,
+  }).filter((path) =>
+    fileMatchesRequirement(resolve(projectRoot, path), content_any_of),
+  );
+}
+
 function parseSemver(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -643,10 +696,15 @@ function settingValues(
     }));
   }
   if (requirement.file === "Cargo.toml") {
-    return (cargoProject?.crates ?? []).map(({ name, manifest }) => ({
-      owner: name,
-      value: valueAt(manifest, requirement.key),
-    }));
+    return (cargoProject?.crates ?? []).map(
+      ({ name, manifest, forbidsUnsafe }) => ({
+        owner: name,
+        value:
+          requirement.key === "lints.rust.unsafe_code" && forbidsUnsafe
+            ? "forbid"
+            : valueAt(manifest, requirement.key),
+      }),
+    );
   }
   const root = roots.find((directory) =>
     existsSync(resolve(directory, requirement.file)),
@@ -688,8 +746,30 @@ function versionsByName(owners = []) {
   return found;
 }
 
+// Keyed by the package that is really installed, so `npm:` aliases count as their target instead of the local name.
+function declaredPackages(manifest, readInstalled) {
+  const found = new Map();
+  for (const section of [
+    manifest?.peerDependencies,
+    manifest?.devDependencies,
+    manifest?.dependencies,
+  ]) {
+    if (!section || typeof section !== "object") continue;
+    for (const [name, specifier] of Object.entries(section)) {
+      if (typeof specifier !== "string") continue;
+      const alias = specifier.match(/^npm:(@?[^@]+)(?:@(.*))?$/);
+      found.set(alias ? alias[1] : name, {
+        version: alias ? (alias[2] ?? "") : specifier,
+        installed: () => readInstalled(name, specifier),
+      });
+    }
+  }
+  return found;
+}
+
 function inspectProject({
   roots,
+  packageRoot,
   repositoryRoot,
   projectFiles,
   packageJson,
@@ -702,26 +782,16 @@ function inspectProject({
   excepted,
 }) {
   const [projectRoot, ...workspaceRoots] = roots;
-  // Keyed by the package that is really installed, so `npm:` aliases count as
-  // their target instead of the local name.
-  const installedVersions = new Map();
-  const declarations = new Map();
-  const readInstalledVersion = installedVersionReader(roots);
-  for (const section of [
-    packageJson?.peerDependencies,
-    packageJson?.devDependencies,
-    packageJson?.dependencies,
-  ]) {
-    if (!section || typeof section !== "object") continue;
-    for (const [name, version] of Object.entries(section)) {
-      if (typeof version === "string") {
-        const alias = version.match(/^npm:(@?[^@]+)(?:@(.*))?$/);
-        const target = alias ? alias[1] : name;
-        installedVersions.set(target, alias ? (alias[2] ?? "") : version);
-        declarations.set(target, { name, specifier: version });
-      }
-    }
-  }
+  const ownPackages = declaredPackages(
+    packageJson,
+    installedVersionReader(roots),
+  );
+  // A monorepo can install its tools in the root, and Node.js finds them there. The root proves that a tool is
+  // installed, but its other packages are not of this project.
+  const rootPackages = declaredPackages(
+    packageRoot && readJson(resolve(packageRoot, "package.json")),
+    installedVersionReader([packageRoot]),
+  );
   const crateVersions = versionsByName(cargoProject?.crates);
   const moduleVersions = versionsByName(goProject?.modules);
   const pythonVersions = versionsByName(pythonProject?.projects);
@@ -780,6 +850,9 @@ function inspectProject({
     for (const category of ["files", "evidence"]) {
       for (const requirement of profile.requirements[category]) {
         let matches = matchingPaths(projectRoot, projectFiles, requirement);
+        if (matches.length === 0 && requirement.other_places) {
+          matches = matchingElsewhere(projectRoot, projectFiles, requirement);
+        }
         if (requirement.scope) {
           const parents =
             requirement.scope === "repository"
@@ -793,7 +866,13 @@ function inspectProject({
         add(
           profile.id,
           category,
-          requirement,
+          {
+            ...requirement,
+            expected: [
+              ...requirement.any_of,
+              ...(requirement.other_places?.any_of ?? []),
+            ],
+          },
           requirementSatisfied(requirement, matches),
           observedMatches(matches),
         );
@@ -834,9 +913,9 @@ function inspectProject({
       const versionsOf = (name) =>
         isCrate
           ? (crateVersions.get(name) ?? [])
-          : installedVersions.has(name)
-            ? [installedVersions.get(name)]
-            : [];
+          : [ownPackages.get(name) ?? rootPackages.get(name)]
+              .filter(Boolean)
+              .map(({ version }) => version);
       // The range of a crate comes from stack.yaml; an npm range from the profile.
       const rangeOf = (name) =>
         isCrate ? stack.rust.crates[name].min : requirement.min_version;
@@ -863,10 +942,12 @@ function inspectProject({
         );
         // `^19.0.0` allows an old version, but the lockfile can already have a new one. `latest` has no limit, so
         // the next install could bring anything.
-        const declared = isCrate ? null : declarations.get(name);
+        const declared = isCrate
+          ? null
+          : (ownPackages.get(name) ?? rootPackages.get(name));
         const installed =
           declared && rejected.some(isVersionRange)
-            ? readInstalledVersion(declared.name, declared.specifier)
+            ? declared.installed()
             : null;
         if (
           rejected.length === 0 ||
@@ -939,8 +1020,8 @@ function inspectProject({
   const bannedModules = new Set(bannedNames("modules"));
   const installedBanned = [
     ...bannedNames("packages")
-      .filter((name) => installedVersions.has(name))
-      .map((name) => [name, installedVersions.get(name)]),
+      .filter((name) => ownPackages.has(name))
+      .map((name) => [name, ownPackages.get(name).version]),
     ...bannedNames("crates").flatMap((name) =>
       (crateVersions.get(name) ?? []).map((version) => [name, version]),
     ),
@@ -979,8 +1060,7 @@ function inspectProject({
   for (const [registry, versionsOf] of [
     [
       "npm",
-      (name) =>
-        installedVersions.has(name) ? [installedVersions.get(name)] : [],
+      (name) => (ownPackages.has(name) ? [ownPackages.get(name).version] : []),
     ],
     ["crates", (name) => crateVersions.get(name) ?? []],
     [
@@ -1274,13 +1354,9 @@ try {
   const uvRoot = usesPython
     ? workspaceRootOf(projectRoot, declaresUvWorkspace)
     : null;
+  const packageRoot = workspaceRootOf(projectRoot, declaresPackageWorkspace);
   const roots = [
-    ...new Set([
-      projectRoot,
-      workspaceRootOf(projectRoot, declaresPackageWorkspace),
-      cargoRoot,
-      uvRoot,
-    ]),
+    ...new Set([projectRoot, packageRoot, cargoRoot, uvRoot]),
   ].filter(Boolean);
   stayInside([...roots, repositoryRoot].filter(Boolean));
   const packageJson = readJson(resolve(projectRoot, "package.json"));
@@ -1307,6 +1383,7 @@ try {
   );
   const findings = inspectProject({
     roots,
+    packageRoot,
     repositoryRoot,
     projectFiles,
     packageJson,

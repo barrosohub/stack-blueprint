@@ -1,4 +1,4 @@
-// Rules for the `rust`, `go`, and `python` sections of stack.yaml and for the profiles that use them.
+// Compares the profiles with stack.yaml: npm packages, and the `rust`, `go`, and `python` sections.
 
 function preReleaseFailures(section, specs) {
   return Object.entries(specs).flatMap(([name, { min, current, pre_1_0 }]) => {
@@ -77,4 +77,80 @@ export function rustContractFailures(stack, profileDocuments) {
       "Cargo.toml: package.edition": toolchain.edition,
     }),
   ];
+}
+
+/** Every version that stack.yaml installs of each npm package, and the range that it accepts. */
+export function npmPackages({ rust, go, python, watching, ...stack }) {
+  const packages = new Map();
+  const add = (name, { current, min }) => {
+    const known = packages.get(name) ?? { versions: new Set() };
+    if (current) known.versions.add(current);
+    packages.set(name, { ...known, min: known.min ?? min });
+  };
+
+  (function visit(node) {
+    if (!node || typeof node !== "object") return;
+    if (typeof node.install === "string") {
+      const specs = node.install.split(" ").filter((spec) => spec[0] !== "-");
+      for (const [index, spec] of specs.entries()) {
+        const [, name, pin] = spec.match(/^(@?[^@]+)(?:@[\^~]?(.+))?$/);
+        // `current` and `min` belong to the first package of `install`.
+        if (index === 0) add(name, node);
+        if (pin) add(name, { current: pin });
+      }
+    }
+    if (node.tooling_current) {
+      add(node.tooling, { current: node.tooling_current });
+    }
+    Object.values(node).forEach(visit);
+  })(stack);
+
+  // stack.yaml has these versions under other names.
+  const { electron, tauri, cloudflare_workers_static_assets } = stack.targets;
+  const { storybook } = stack.test.component_platform;
+  add("@cloudflare/vite-plugin", {
+    current: cloudflare_workers_static_assets.vite_plugin_current,
+  });
+  add("@electron-forge/cli", { current: electron.forge_current });
+  add("@storybook/addon-a11y", storybook);
+  add("@storybook/react-vite", storybook);
+  add("@tauri-apps/api", tauri);
+  add("@tauri-apps/cli", tauri);
+  return packages;
+}
+
+// Reads what the profiles use: ">=1.2.3 <2.0.0", or one exact version. It refuses a range that it cannot read.
+function accepts(range, version) {
+  return range.split(" ").every((clause) => {
+    const [, operator, ...limit] =
+      clause.match(/^(>=|<|)(\d+)\.(\d+)\.(\d+)$/) ?? [];
+    const parts = version.match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1);
+    if (limit.length === 0 || !parts) return false;
+    const order =
+      parts.map((part, index) => part - limit[index]).find(Boolean) ?? 0;
+    if (operator === ">=") return order >= 0;
+    return operator === "<" ? order < 0 : order === 0;
+  });
+}
+
+export function npmContractFailures(packages, profileDocuments) {
+  return [...profileDocuments].flatMap(([path, { requirements }]) =>
+    requirements.packages
+      .filter(({ ecosystem, min_version }) => !ecosystem && min_version)
+      .flatMap(({ id, any_of, min_version: range }) =>
+        any_of.flatMap((name) => {
+          const { min, versions = new Set() } = packages.get(name) ?? {};
+          if (versions.size === 0) {
+            return [`${path}: ${id} names ${name}, which stack.yaml lacks`];
+          }
+          const expects = `${path}: ${id} expects ${range}, but stack.yaml`;
+          return [
+            ...[...versions]
+              .filter((version) => !accepts(range, version))
+              .map((version) => `${expects} installs ${name}@${version}`),
+            ...(min && min !== range ? [`${expects} says ${min}`] : []),
+          ];
+        }),
+      ),
+  );
 }

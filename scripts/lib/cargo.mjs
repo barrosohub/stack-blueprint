@@ -1,7 +1,7 @@
 // Reads Cargo projects without running cargo, so a check needs only Node.js.
 import { dirname, relative, resolve } from "node:path";
 import { parse } from "smol-toml";
-import { globToRegExp } from "./glob.mjs";
+import { globToRegExp, pathIn } from "./glob.mjs";
 import { isThere, readText } from "./project-files.mjs";
 
 export function readToml(path) {
@@ -72,6 +72,25 @@ function lockedVersions(lock, crateName) {
   );
 }
 
+const forbidsUnsafe = (text) =>
+  /^#!\[forbid\([^)]*\bunsafe_code\b/m.test(text ?? "");
+
+// `#![forbid(unsafe_code)]` in a file covers only its own target, so each library and program needs it.
+function targetsForbidUnsafe(directory, manifest, projectFiles) {
+  const paths = [
+    manifest.lib?.path ?? "src/lib.rs",
+    "src/main.rs",
+    ...(manifest.bin ?? []).map(({ path }) => path),
+    ...projectFiles.filter((path) =>
+      /^src\/bin\/(?:[^/]+|[^/]+\/main)\.rs$/.test(path),
+    ),
+  ].filter((path) => path && isThere(resolve(directory, path)));
+  return (
+    paths.length > 0 &&
+    paths.every((path) => forbidsUnsafe(readText(resolve(directory, path))))
+  );
+}
+
 function memberDirectories(root, workspace, projectFiles) {
   const matches = (patterns, directory) =>
     (patterns ?? []).some((pattern) =>
@@ -104,6 +123,12 @@ export function readCargoProject(projectRoot, workspaceRoot, projectFiles) {
     : readToml(resolve(root, "Cargo.toml"))?.workspace;
   const lock = readToml(resolve(root, "Cargo.lock"));
 
+  const filesIn = (directory) => {
+    const start = pathIn(projectRoot, directory);
+    return projectFiles
+      .filter((path) => !start || path.startsWith(`${start}/`))
+      .map((path) => (start ? path.slice(start.length + 1) : path));
+  };
   const crates = new Map();
   const visit = (directory) => {
     if (crates.has(directory)) return;
@@ -118,6 +143,7 @@ export function readCargoProject(projectRoot, workspaceRoot, projectFiles) {
       name: source.package.name,
       manifest: withInheritance(source, workspace),
       library: Boolean(source.lib) || isThere(resolve(directory, "src/lib.rs")),
+      forbidsUnsafe: targetsForbidUnsafe(directory, source, filesIn(directory)),
       dependencies: dependencies.map(({ name, version }) => ({
         name,
         // Without a lockfile, the manifest is the only evidence.

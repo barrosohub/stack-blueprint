@@ -39,6 +39,9 @@ satisfied from the root of the monorepo that contains the project. Scripts marke
 `"run": true` are the ones `--run` executes; never mark a script that deploys,
 publishes, or needs a browser or a device.
 
+`other_places` accepts a file in a folder that other files use too, only when the file also has one of its texts. For
+example, `tests/` has unit tests, so a browser test there must import `@playwright/test`.
+
 The profiles of Rust, Go, and Python use three more fields:
 
 - `settings` reads one key of a TOML file. `Cargo.toml` is read for every crate, with
