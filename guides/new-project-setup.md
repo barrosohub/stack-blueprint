@@ -69,7 +69,7 @@ validated versions from `stack.yaml`; do not install the whole catalog.
 
 ```bash
 # Oxlint + Prettier
-pnpm add -D oxlint@^1.99.0 oxlint-tsgolint@^7.1.2000 prettier@^3.10.2 "stack-blueprint@github:barrosohub/stack-blueprint#v4.12.1"
+pnpm add -D oxlint@^1.99.0 oxlint-tsgolint@^7.1.2000 prettier@^3.10.2 "stack-blueprint@github:barrosohub/stack-blueprint#v4.13.0"
 rm .oxlintrc.json # Vite created it, and Oxlint accepts only one configuration
 
 # Husky + lint-staged. Husky needs the `git init` of step 1.

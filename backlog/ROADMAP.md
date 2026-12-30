@@ -1,7 +1,7 @@
 ---
 title: "Roadmap"
-version: "4.12.1"
-updated: "2026-12-29"
+version: "4.13.0"
+updated: "2026-12-30"
 tier: 4
 ---
 
@@ -9,7 +9,14 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.12.1 (2026-12-29)
+## Current: v4.13.0 (2026-12-30)
+
+- [x] **The checker is safe with a project that nobody knows:** it reads only normal files inside the repository
+- [x] **Fewer healthy projects refused:** other places for tests and configurations, tools in the root of a monorepo, and [checks outside GitHub Actions](../guides/agent-consumption.md)
+- [x] **Fewer mistakes accepted:** [what can start to fail](../guides/migration-paths.md#blueprint-412--413)
+- [x] **[A waiver that names its packages](../guides/agent-consumption.md#decisions)**
+
+## Previous: v4.12.1 (2026-12-29)
 
 - [x] **The data of one person away from the next:** [the page loads again](../stack/state-and-data.md#when-the-person-changes) after a sign-in and a sign-out, in every tab
 - [x] **A refused request says why,** in the [login](../stack/forms.md#integration-pattern) and in the [API client](../templates/api-client.md)

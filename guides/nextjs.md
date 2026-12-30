@@ -1,7 +1,7 @@
 ---
 title: "Next.js: Stay or Leave"
-version: "4.12.0"
-updated: "2026-12-29"
+version: "4.13.0"
+updated: "2026-12-30"
 tier: 2
 ---
 
