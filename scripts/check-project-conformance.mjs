@@ -271,7 +271,6 @@ function readRecipes(projectRoot) {
           .flat(2)
           .flatMap((step) => step.tasks ?? step.task ?? step)
           .filter((command) => typeof command === "string")
-          .filter((command) => !isPlaceholderLine(command))
           .join("; "),
       ]),
     ),
@@ -293,7 +292,7 @@ function readRecipeFile(projectRoot) {
       recipes[current] = header[2].trim();
     } else if (/^\s+\S/.test(line) && current) {
       const command = line.trim().replace(/^[@-]+/, "");
-      if (command.startsWith("#") || isPlaceholderLine(command)) continue;
+      if (command.startsWith("#")) continue;
       recipes[current] = [recipes[current], command].filter(Boolean).join("; ");
     } else if (/^\S/.test(line)) {
       current = null;

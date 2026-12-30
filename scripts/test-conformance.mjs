@@ -4048,7 +4048,9 @@ react@^19.0.0, react@^19.0.1:
     ["set-e", "set -e; vitest run; echo done", may],
     ["set-e-without-work", "set -e; echo done", never],
     ["background", "echo Building & vite build", may],
-    ["redirection", "vitest run &> log", may],
+    ["redirection", "echo ok 2>&1", never],
+    ["redirection-of-both", "echo ok &> log", never],
+    ["redirection-of-work", "vitest run 2>&1", may],
     ["background-and-message", "vitest run & echo started", never],
   ]) {
     check(
@@ -4087,7 +4089,7 @@ react@^19.0.0, react@^19.0.1:
       write("main.go", startsLint)(resolve(project, "../go-run-outside-lint")),
     ),
     1,
-    finding("go.lint", "fail"),
+    new RegExp(`^(?![^]*"not_read")[^]*${finding("go.lint", "fail").source}`),
   );
   checkGo(
     "go-work-with-a-neighbour",
@@ -4219,7 +4221,7 @@ react@^19.0.0, react@^19.0.1:
       withConfig({ profiles: ["pwa"] }),
       write(
         "vite.config.ts",
-        'export default { a: ["src/**/*.ts"], plugins: [VitePWA()], b: ["e2e/*/x"] };\n',
+        'export default { a: ["src/*.ts"], plugins: [VitePWA()], b: ["e2e/*/x"] };\n',
       ),
     ),
     1,

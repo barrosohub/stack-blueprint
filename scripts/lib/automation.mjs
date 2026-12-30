@@ -59,7 +59,7 @@ const isCode = (path) => /(?:\.(?:go|rs)|Jenkinsfile)$/.test(path);
 const isComment = /^\s*#/;
 // The name of a step, or the description of a task.
 const isName =
-  /^\s*(?:-\s+)?(?:name|displayName|label|title|desc|description|summary)\s*:(?!.*\brun:)/;
+  /^\s*(?:-\s+)?(?:name|displayName|label|title|desc|description|summary)\s*:/;
 const prints =
   /\be?print(?:ln)?!|\b(?:panic|bail|anyhow|trace|debug|info|warn|error)!|\b(?:fmt|log|slog|errors)\.\w+\(/;
 
