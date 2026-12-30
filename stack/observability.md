@@ -1,7 +1,7 @@
 ---
 title: "Observability"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -36,10 +36,18 @@ import { env } from "@/config/env";
 Sentry.init({
   dsn: env.VITE_SENTRY_DSN,
   integrations: [Sentry.browserTracingIntegration()],
+  // By default, version 11 sends the IP address of the person and the query string of each address.
+  dataCollection: { userInfo: false, urlQueryParams: false },
   tracesSampleRate: 0.1,
   release: env.VITE_APP_RELEASE,
 });
 ```
+
+**What still leaves the browser:** the path of each address, such as `/orders/1234`, the text of the errors, what the code
+writes with `console`, the browser and its version, and what you pass to `Sentry.setUser()`. Keep personal data out of
+them, or remove it in [`beforeSend`](https://docs.sentry.io/platforms/javascript/guides/react/data-management/sensitive-data/).
+The [list of Sentry](https://docs.sentry.io/platforms/javascript/guides/react/data-management/data-collected/) was read on
+2026-12-30. In Chromium, we looked at what `11.27.0` sends with and without this line.
 
 ---
 
@@ -86,6 +94,10 @@ Sentry.init({
 | Role      | Feature flags and experimentation  |
 | Status    | ⭐ Capability-gated                |
 | Install   | `pnpm add @statsig/react-bindings` |
+
+> **New owner:** Statsig is
+> [part of Amplitude](https://www.statsig.com/blog/statsig-amplitude-phase-1) since May 2026. The packages on this page still get
+> releases. Read on 2026-12-30: look again by 2027-06-30, or before you start a project with it.
 
 ### When to Use
 

@@ -28,6 +28,8 @@ rules in `agents/` describe consuming projects, not this one.
 | The license or a credit                   | `LICENSE`, `NOTICE`; a new decision for a new license                                           | `pnpm generate:agents`          |
 | The agent in TypeScript                   | `templates/typescript-agent.md`                                                                 | `pnpm test:agent-template`      |
 | The template with React and Rust          | `templates/react-rust.md`                                                                       | `pnpm test:full-stack-template` |
+| Your own server                           | `targets/own-server.md`                                                                         | `pnpm test:own-server`          |
+| The Worker for Cloudflare Containers      | `worker/index.ts` in `templates/rust-api.md`                                                    | `pnpm test:container-worker`    |
 | A queue template in TypeScript            | `templates/cloudflare-queues.md`, `templates/postgres-jobs.md`                                  | `pnpm test:queue-templates`     |
 
 `agents/*.md`, `llms.txt`, `llms-full.txt`, the tables of `guides/package-versions.md`, and the `references/`, `LICENSE`, and
@@ -50,6 +52,8 @@ Never edit them by hand.
   the image and `DATABASE_URL` for a Postgres where it can create databases.
 - `pnpm test:python-templates` does the same for Python, with its agent. It needs uv, plus Docker for the image and
   `DATABASE_URL` for a Postgres where it can create databases and users.
+- `pnpm test:own-server` runs the scripts of `targets/own-server.md`: a deploy, a version that does not start, a backup, and a
+  restore. It needs Docker, and the network for the first run.
 - `pnpm test:queue-templates` tests the two TypeScript templates for jobs. It needs the network,
   and `DATABASE_URL` for the Postgres one.
 - `pnpm test:agent-template` tests the agent in TypeScript, without a real model. It needs the network, and `DATABASE_URL`

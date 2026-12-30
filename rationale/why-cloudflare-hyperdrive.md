@@ -1,7 +1,7 @@
 ---
 title: "Why Cloudflare Hyperdrive"
 version: "3.1.0"
-updated: "2026-12-06"
+updated: "2026-12-30"
 tier: 3
 ---
 
@@ -23,8 +23,9 @@ driver-adapter setups).
    merely because the API layer runs on Workers.
 3. **Recommended by both providers:** Officially documented and recommended by
    both Neon and Cloudflare for Workers workloads, and included across Workers plans.
-4. **Optional edge query cache:** Accelerates read-heavy parameterized queries when
-   caching semantics are appropriate.
+4. **A cache for reads, which is on by default:** It accelerates read-heavy queries, and it
+   can also answer with a session that you already ended. Turn it off for sessions and
+   permissions: see [Hyperdrive Cache](../stack/managed-services.md#hyperdrive-cache).
 
 ## Boundaries
 

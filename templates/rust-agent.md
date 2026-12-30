@@ -1,7 +1,7 @@
 ---
 title: "Template: An AI Agent in Rust"
 version: "4.8.1"
-updated: "2026-12-28"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -104,7 +104,9 @@ It needs `use anthropic::ClientBuilder;`, and `agent::{Agent, Limits}`, `assista
 
 - **Do not read the key in `src/config.rs`.** The command `migrate` reads the configuration too, and must not have the key.
 - **Do not put the route inside `app`.** Every request ends there after 10 seconds, also with a longer limit on the route.
-- **Raise `stop_grace_period`** in `compose.yaml` to `80s`, because an answer can take 70. Without it, a deploy cuts the
+  Outside of it, a `GET` route must set `Cache-Control: no-store` itself. No cache keeps this `POST`.
+- **Raise `stop_grace_period`** in `compose.yaml` to `80s`, because an answer can take 70. On Cloudflare Containers, raise
+  `STOP_TIMEOUT_MS` in `worker/index.ts` to `80 * 1000`. Without it, a deploy cuts the
   answer, and the person can ask again when the reservation ends. An answer whose person already closed the page is cut by
   every deploy, because the API waits only for open connections.
 

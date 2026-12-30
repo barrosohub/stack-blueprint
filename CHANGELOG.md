@@ -7,8 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **[Your own server](targets/own-server.md):** scripts to [deploy](targets/own-server.md#deploysh) and to
+  [back up Postgres](targets/own-server.md#backupsh), the commands to [restore a copy](targets/own-server.md#restore-a-copy), and
+  [alerts](targets/own-server.md#alerts). A version that does not start gives its place back to the previous one, and a backup that fails
+  tells a person. CI runs the scripts and the commands.
+- How to [check a project that you do not trust](guides/agent-consumption.md): start `npx` outside of its folder, because one line in
+  its `.npmrc` runs a program of the project.
+
+### Security
+
+- **A private file of the API could reach another person.** Cloudflare keeps an answer without `Cache-Control` for 120 minutes when its
+  address ends in `.csv`, `.pdf`, `.xlsx`, or another extension of [its list](stack/security.md#private-files-and-the-cache-of-cloudflare). The
+  APIs in Rust, Go, and Python now send `Cache-Control: no-store`, and a public route can set another value.
+- **A session that ended could work for 75 more seconds** behind Hyperdrive, whose cache is on by default.
+  [Turn it off](stack/managed-services.md#hyperdrive-cache) for sessions and permissions.
+- **The example of Sentry sent the IP address of the person and the parameters of each address.** The
+  [new one](stack/observability.md#setup) does not, and the page says what still leaves the browser.
+- The `.gitignore` and the `.dockerignore` of the backend templates did not have `.env.local`, `.env.production`, and `.dev.vars`.
+
 ### Fixed
 
+- **Cloudflare Containers went on with the old version after a deploy,** until each container stopped by itself. The
+  [Worker of the template](templates/rust-api.md#cloudflare-containers) now replaces it, and gives the open requests up to 15 seconds to end. It also asked for `/health`
+  before every request, and now it asks only at the start.
+- [Costs](guides/cost.md#complete-stacks-at-zero): a login with a password does not fit the 10 ms of CPU of the free plan of Workers, Oracle can take back a
+  free server that it calls idle, and the protection of a branch in a private repository needs a paid plan of GitHub.
+- The [Python page](stack/python.md) said that asyncpg connects without TLS when the address does not ask for it. It tries TLS first.
+- The README and the guides install the skill and read the agent files from a release, and not from `main`.
+- [Statsig](stack/observability.md#statsig) belongs to Amplitude since May 2026.
 - **[Package Versions](guides/package-versions.md) accepted versions with a published vulnerability.** The page had its own minimums, older than
   the ones of the checker. Now `pnpm generate:agents` writes its tables from `stack.yaml`:
   - Wrangler: 4.59.1, and not 4.0 (GHSA-36p8-mvp6-cv38)

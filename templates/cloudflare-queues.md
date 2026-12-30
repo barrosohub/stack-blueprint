@@ -1,7 +1,7 @@
 ---
 title: "Template: Cloudflare Queues and Workflows"
 version: "4.5.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -86,6 +86,17 @@ We did not prove that a Workflow recovers when its machine stops in the middle o
 your own deploy before the process depends on it.
 
 ## Code
+
+### `.gitignore`
+
+```text
+node_modules
+.wrangler
+*.env
+.env.*
+!.env.example
+.dev.vars*
+```
 
 ### `wrangler.jsonc`
 

@@ -1,7 +1,7 @@
 ---
 title: "Cloudflare Containers (Rust APIs)"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -50,6 +50,11 @@ too, for a small API, but without tokio and sqlx, and with 10 ms of CPU for each
   in R2.
 - **An instance can stop at any time.** Cloudflare can send `SIGTERM` first, and the time to
   finish is not fixed. The template finishes open requests and then exits.
+- **A deploy does not replace a container that is running.** With this policy,
+  [your code does it](https://developers.cloudflare.com/containers/guides/image-management/#roll-out-a-named-image-update).
+  The Worker of the template compares the images on the first request after a deploy, asks the old container to stop,
+  gives it 15 seconds, and starts the new one. Until then, that request waits. When a request of your API can take longer,
+  raise `STOP_TIMEOUT_MS`. Read on 2026-12-30.
 - **No preview URLs** for a Worker that has a container. Test a change in a second Worker
   with another name.
 
@@ -84,8 +89,8 @@ that sleeps costs nothing, but the next request waits for a cold start.
 
 The [Rust API template](../templates/rust-api.md#cloudflare-containers) has the image, the
 Worker, and `wrangler.jsonc`. CI builds the image, starts it, stops it with `SIGTERM`, and
-validates the Worker with `wrangler deploy --dry-run`. The blueprint has not measured a
-real deployment.
+validates the Worker with `wrangler deploy --dry-run`. A test with a simulated container proves that a deploy replaces
+the version that is running. The blueprint has not measured a real deployment.
 
 To serve a React app from the same Worker, add its files as static assets, as in
 [React and Rust in one repository](../templates/react-rust.md#deploy).

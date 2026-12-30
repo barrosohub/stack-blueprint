@@ -1,7 +1,7 @@
 ---
 title: "Authentication in TypeScript (optional)"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -40,6 +40,10 @@ Earlier releases have a critical flaw
 - TanStack Query remains the standard for non-auth server state
 - Zustand remains the standard for local UI state
 - Never mirror auth session or tokens into Zustand
+- On the free plan of Workers, a login with a password [does not fit](../guides/cost.md#complete-stacks-at-zero) in the CPU of a
+  request
+- Behind Hyperdrive, give Better Auth a connection [without the cache](managed-services.md#hyperdrive-cache). Otherwise a
+  session can work for up to 75 seconds after the logout
 
 ### Official CLI-First + Impact Preflight
 

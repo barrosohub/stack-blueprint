@@ -363,7 +363,7 @@ managed_services:
     status: "recommended-optional"
     evaluated: "2026-12-06"
     tooling: "wrangler"
-    note: "Recommended bridge for connecting Cloudflare Workers (with Prisma driver adapters or Postgres clients) to Neon Postgres or external PostgreSQL databases using global connection pooling and query caching."
+    note: "Recommended bridge for connecting Cloudflare Workers (with Prisma driver adapters or Postgres clients) to Neon Postgres or external PostgreSQL databases using global connection pooling. Its query cache is on by default: turn it off for sessions and permissions."
   cloudflare_turnstile:
     provider: "Cloudflare Turnstile"
     role: "bot-protection-captcha-alternative"

@@ -333,6 +333,10 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
+      # In this job because it is short and has Docker.
+      - name: Deploy, back up, and restore as on a server
+        run: pnpm test:own-server
+
   python-templates:
     runs-on: ubuntu-latest
     timeout-minutes: 15

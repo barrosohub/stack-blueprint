@@ -304,7 +304,7 @@
       "id": "frontend.services",
       "stack": "frontend",
       "level": "default",
-      "rule": "Managed services, only when needed: Neon Postgres, Cloudflare (D1, R2, KV, Hyperdrive, Turnstile, Images, Stream, AI Gateway), and Resend for email. Brevo, SMTP2GO, and Cloudflare Email Sending (beta) are supported options.",
+      "rule": "Managed services, only when needed: Neon Postgres, Cloudflare (D1, R2, KV, Hyperdrive without its cache for sessions and permissions, Turnstile, Images, Stream, AI Gateway), and Resend for email. Brevo, SMTP2GO, and Cloudflare Email Sending (beta) are supported options.",
       "verified_by": ["review"]
     },
     {
@@ -465,7 +465,7 @@
       "id": "rust.hosting",
       "stack": "rust",
       "level": "default",
-      "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. Workers is for a small API whose crates compile to WebAssembly.",
+      "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. Workers is for a small API whose crates compile to WebAssembly. Send `Cache-Control: no-store` in each answer that is not public, because Cloudflare can keep a private file and give it to another person.",
       "verified_by": ["review"]
     },
     {
@@ -591,7 +591,7 @@
       "id": "go.hosting",
       "stack": "go",
       "level": "default",
-      "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. Do not propose Workers for Go.",
+      "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. Do not propose Workers for Go. Send `Cache-Control: no-store` in each answer that is not public, because Cloudflare can keep a private file and give it to another person.",
       "verified_by": ["review"]
     },
     {
@@ -731,7 +731,7 @@
       "id": "python.hosting",
       "stack": "python",
       "level": "default",
-      "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. We have not tested Python on Workers.",
+      "rule": "Hosting: your own server, with Docker Compose and Cloudflare Tunnel. When nobody can update it and make the backups, use Cloudflare Containers, which needs a paid plan. We have not tested Python on Workers. Send `Cache-Control: no-store` in each answer that is not public, because Cloudflare can keep a private file and give it to another person.",
       "verified_by": ["review"]
     },
     {
