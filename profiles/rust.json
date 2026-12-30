@@ -103,7 +103,7 @@
         "description": "CI or a task runner runs the documentation tests, which cargo-nextest skips. `cargo test` runs them too, unless it has a filter or a target such as `--lib`.",
         "name": "rust:doctest",
         "command": "cargo test --workspace --doc --locked",
-        "pattern": "\\bcargo( \\+\\S+)? test\\b.*--doc\\b|(?<!name:.*)\\bcargo( \\+\\S+)? test(?![\\w-]| +\\w)(?![^&|;\\n]*\\s--(all-targets|bins?|bench(es)?|examples?|help|ignored|lib|list|no-run|tests?)(?![\\w-]))",
+        "pattern": "\\bcargo( \\+\\S+)? test\\b.*--doc\\b|\\bcargo( \\+\\S+)? test(?: +(?:(?:-[pFjZ]|--(?:package|exclude|features|target|target-dir|manifest-path|profile|color|config|jobs|message-format))(?:=| +)[^\\s-]\\S*|-(?!(?:[pFjZ]|-(?:package|exclude|features|target|target-dir|manifest-path|profile|color|config|jobs|message-format|all-targets|bins?|bench(?:es)?|examples?|help|ignored|lib|list|no-run|tests?))(?![\\w-]))-?[A-Za-z][\\w-]*(?:=\\S+)?))*(?: +--(?: +(?:--(?:test-threads|skip)(?:=| +)[^\\s-]\\S*|-(?!-(?:ignored|list|help|exact|test-threads|skip)(?![\\w-]))-?[A-Za-z][\\w-]*(?:=\\S+)?))*)?(?= *(?:$|[\\n&|;\\\"'`)\\]}>\\\\]|\\d>))",
         "when": "library",
         "severity": "error"
       },

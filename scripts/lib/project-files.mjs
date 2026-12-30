@@ -2,9 +2,11 @@
 // memory of the computer, and a link can lead to a file of another project. So only a normal file is read, and a link
 // must stay inside the repository.
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative } from "node:path";
+import { isAbsolute, relative, sep } from "node:path";
 
 const MAX_BYTES = 50_000_000;
+// A workflow or a program is never that long, and a project can have many.
+const MAX_EVIDENCE = 5_000_000;
 const NO_PERMISSION = "gives no permission to read it";
 const isLocked = ({ code }) => code === "EACCES" || code === "EPERM";
 
@@ -28,24 +30,29 @@ export function isThere(path) {
   }
 }
 
-function reasonToRefuse(path) {
+/** Whether the file, or the target of the link, is in the project. */
+export function isInside(path) {
+  const target = realpathSync(path);
+  return (
+    places.length === 0 ||
+    places.some((place) => {
+      const way = relative(place, target);
+      return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+    })
+  );
+}
+
+function reasonToRefuse(path, limit) {
   const file = statSync(path);
   if (!file.isFile()) return "is not a normal file";
-  if (file.size > MAX_BYTES) return "has more than 50 MB";
-  const target = realpathSync(path);
-  const isInside = (place) => {
-    const way = relative(place, target);
-    return !way.startsWith("..") && !isAbsolute(way);
-  };
-  return places.length === 0 || places.some(isInside)
-    ? null
-    : "is a link to a place outside the project";
+  if (file.size > limit) return `has more than ${limit / 1_000_000} MB`;
+  return isInside(path) ? null : "is outside the project";
 }
 
 /** The text, or null without the file. It stops at a file that it must not read, because nobody can say what it has. */
-export function readText(path) {
+export function readText(path, limit = MAX_BYTES) {
   if (!isThere(path)) return null;
-  const reason = reasonToRefuse(path);
+  const reason = reasonToRefuse(path, limit);
   if (reason) throw Object.assign(new Error(`${path} ${reason}`), { reason });
   // Some editors on Windows write this mark at the start.
   return readFileSync(path, "utf8").replace(/^\uFEFF/, "");
@@ -63,7 +70,7 @@ export function readJson(path) {
 /** The same for a file that only proves something: the report names it, and it counts as missing. */
 export function readEvidence(path) {
   try {
-    return readText(path);
+    return readText(path, MAX_EVIDENCE);
   } catch (error) {
     const reason = isLocked(error) ? NO_PERMISSION : error.reason;
     if (!reason) throw error;

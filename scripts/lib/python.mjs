@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { readToml } from "./cargo.mjs";
-import { globToRegExp } from "./glob.mjs";
+import { globMatcher } from "./glob.mjs";
 import { readText } from "./project-files.mjs";
 
 const lockfiles = ["uv.lock", "pylock.toml", "poetry.lock", "pdm.lock"];
@@ -89,7 +89,7 @@ function pythonVersion(manifest, directories) {
 function members(directory, workspace, projectFiles) {
   const matches = (patterns, name) =>
     (patterns ?? []).some((pattern) =>
-      globToRegExp(pattern.replace(/\/$/, "")).test(name),
+      globMatcher(pattern.replace(/\/$/, "")).test(name),
     );
   return projectFiles
     .filter((file) => file.endsWith("/pyproject.toml"))

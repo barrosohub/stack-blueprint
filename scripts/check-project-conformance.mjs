@@ -14,11 +14,13 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
-import { globToRegExp, pathIn, reaches } from "./lib/glob.mjs";
+import { readAutomation, withoutCodeComments } from "./lib/automation.mjs";
+import { globMatcher, pathIn, reaches } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
 import { installedVersionReader } from "./lib/package-lock.mjs";
 import {
   entriesOf,
+  isThere,
   lockedFolders,
   notRead,
   readEvidence,
@@ -29,6 +31,7 @@ import {
   catalogReader,
   declaredPackages,
   memberFolders,
+  readMember,
 } from "./lib/npm-packages.mjs";
 import { isPlaceholderLine, isPlaceholderScript } from "./lib/shell-result.mjs";
 import { runsUnitTests } from "./lib/unit-tests.mjs";
@@ -257,101 +260,6 @@ const packageManagerByLockfile = {
   "bun.lockb": "bun",
 };
 
-// Files where a project keeps the commands that its checks run.
-const automationFiles = [
-  "justfile",
-  "Justfile",
-  ".justfile",
-  "Makefile",
-  "Taskfile.yml",
-  "Taskfile.yaml",
-  "mise.toml",
-  "noxfile.py",
-  "tox.ini",
-  "package.json",
-  ".gitlab-ci.yml",
-  ".woodpecker.yml",
-  ".woodpecker.yaml",
-  ".circleci/config.yml",
-  ".buildkite/pipeline.yml",
-  ".cirrus.yml",
-  ".drone.yml",
-  ".travis.yml",
-  "azure-pipelines.yml",
-  "bitbucket-pipelines.yml",
-  "Earthfile",
-  "Jenkinsfile",
-];
-const automationDirectories = [
-  [".github/workflows", /\.ya?ml$/],
-  [".forgejo/workflows", /\.ya?ml$/],
-  [".gitea/workflows", /\.ya?ml$/],
-  [".woodpecker", /\.ya?ml$/],
-  ["scripts", /\.sh$/],
-];
-
-// Comments and printed text do not run anything, and `|| true` hides the result.
-function executableText(content) {
-  return content
-    .replace(/\\\r?\n\s*/g, " ")
-    .split("\n")
-    .filter(
-      (line) =>
-        // `//` starts a comment in a Jenkinsfile, and in the programs that start other programs.
-        !/^\s*(?:#|\/\/)/.test(line) &&
-        // The description of a task in a Taskfile.
-        !/^\s*(?:desc|summary):/.test(line) &&
-        !isPlaceholderLine(line.replace(/^\s*(?:-\s+)?(?:run:\s*)?[@-]?/, "")),
-    )
-    .join("\n");
-}
-
-function readAutomation(roots) {
-  return roots.flatMap((root) => {
-    const paths = [
-      ...automationFiles,
-      ...automationDirectories.flatMap(([directory, pattern]) =>
-        existsSync(resolve(root, directory))
-          ? entriesOf(resolve(root, directory))
-              .filter(({ name }) => pattern.test(name))
-              .map(({ name }) => `${directory}/${name}`)
-          : [],
-      ),
-    ];
-    return paths
-      .map((path) => ({ path, content: readEvidence(resolve(root, path)) }))
-      .filter(({ content }) => content !== null)
-      .map(({ path, content }) => ({ path, text: executableText(content) }))
-      .flatMap((file) => [file, ...programsStartedBy(file, root)]);
-  });
-}
-
-// A project can have its checks in a program of its own, which the CI starts: `go run ./tools/lint` or `cargo xtask`.
-function programsStartedBy({ text }, root) {
-  const folders = [
-    ...[...text.matchAll(/\bgo run (\.\/[\w./-]+)/g)].map(([, path]) => path),
-    ...(/\bcargo (?:xtask|run\b[^&|;\n]* (?:-p|--package)[ =]xtask)(?![\w-])/.test(
-      text,
-    )
-      ? ["xtask/src"]
-      : []),
-  ];
-  return [...new Set(folders)].flatMap((folder) =>
-    (existsSync(resolve(root, folder)) ? entriesOf(resolve(root, folder)) : [])
-      .filter(({ name }) => /(?<!_test)\.(?:go|rs)$/.test(name))
-      .map(({ name }) => {
-        const path = `${folder.replace(/^\.\/|\/$/g, "")}/${name}`;
-        const content = readEvidence(resolve(root, path)) ?? "";
-        return { path, text: wordsOf(executableText(content)) };
-      }),
-  );
-}
-
-// exec.Command("golangci-lint", "run") => exec.Command golangci-lint run
-// Command::new("cargo").args(["fmt", "--check"]) => Command::new cargo fmt --check
-const wordsOf = (code) =>
-  code.replace(/\.args?\b|["'`,()[\]&]+/g, " ").replace(/[ \t]+/g, " ");
-
 // A project without package.json keeps its commands in a task runner file.
 function readRecipes(projectRoot) {
   const tasks = readToml(resolve(projectRoot, "mise.toml"))?.tasks ?? {};
@@ -529,21 +437,16 @@ function walkProjectFiles(projectRoot) {
 }
 
 function fileMatchesRequirement(absolutePath, contentAnyOf) {
-  if (!existsSync(absolutePath) || !lstatSync(absolutePath).isFile()) {
-    return false;
-  }
-
   const content = readEvidence(absolutePath)?.trim();
   if (!content) return false;
   if (!contentAnyOf) return true;
 
   // A comment says what to do, and does nothing.
-  const comment = absolutePath.endsWith(".py")
-    ? /(^|\s)#.*$/gm
+  const code = absolutePath.endsWith(".py")
+    ? content.replace(/(^|\s)#.*$/gm, "$1")
     : /\.(?:go|[cm]?[jt]sx?)$/.test(absolutePath)
-      ? /(^|\s)\/\/.*$/gm
-      : null;
-  const code = comment ? content.replace(comment, "") : content;
+      ? withoutCodeComments(content)
+      : content;
   const normalized = code.toLowerCase();
   return contentAnyOf.some((expected) =>
     normalized.includes(expected.toLowerCase()),
@@ -569,8 +472,8 @@ function matchingPaths(projectRoot, projectFiles, requirement) {
       continue;
     }
 
-    const matcher = globToRegExp(pattern);
-    const excluded = (requirement.none_of ?? []).map(globToRegExp);
+    const matcher = globMatcher(pattern);
+    const excluded = (requirement.none_of ?? []).map(globMatcher);
     for (const filePath of projectFiles) {
       if (seen.has(filePath) || !matcher.test(filePath)) continue;
       if (excluded.some((other) => other.test(filePath))) continue;
@@ -639,6 +542,10 @@ function isIndirectSpecifier(specifier) {
   return /^[a-z][a-z0-9+.-]*:|\//i.test(specifier.trim());
 }
 
+// The version of a folder next to the project, which a lockfile writes as `0.0.0-use.local`.
+const isInWorkspace = (specifier) =>
+  /^(?:workspace|link|file|portal):/.test(specifier);
+
 // `^19.0.0 || ^20.0.0`, and not a tag that has a number, such as `next-19`, or a range with `*`, which has no limit.
 function isVersionRange(specifier) {
   return specifier
@@ -663,7 +570,13 @@ function lowestVersion(range) {
 function specifierSatisfiesRange(specifier, range) {
   // A catalog without this package installs nothing.
   if (/^catalog:/.test(specifier)) return false;
-  if (isIndirectSpecifier(specifier)) return true;
+  if (isIndirectSpecifier(specifier)) {
+    // `github:facebook/react#v18.0.0` names its version, and a branch or a commit does not.
+    const tag = specifier.match(
+      /#(?:semver:)?(?:[\^~]|>=)?v?(\d+\.\d+\.\d+\S*)$/,
+    );
+    return !tag || satisfiesRange(parseSemver(tag[1]), range);
+  }
   // Dist-tags and wildcards (`latest`, `next`, `*`) are unbounded: never compatible.
   return specifier.split("||").every((alternative) => {
     const lowest = lowestVersion(alternative);
@@ -791,7 +704,7 @@ function inspectProject({
   excepted,
 }) {
   const [projectRoot, ...workspaceRoots] = roots;
-  const fromCatalog = catalogReader(packageRoot ?? projectRoot);
+  const fromCatalog = catalogReader([projectRoot, packageRoot].filter(Boolean));
   const ownPackages = declaredPackages(
     packageJson,
     fromCatalog,
@@ -810,7 +723,7 @@ function inspectProject({
     (folder) => ({
       folder,
       packages: declaredPackages(
-        readJson(resolve(projectRoot, folder, "package.json")),
+        readMember(resolve(projectRoot, folder, "package.json")),
         fromCatalog,
         () => null,
       ),
@@ -971,14 +884,14 @@ function inspectProject({
           declared &&
           known.some(
             (version) =>
-              isIndirectSpecifier(version) ||
+              (isIndirectSpecifier(version) && !isInWorkspace(version)) ||
               (!specifierSatisfiesRange(version, range) &&
                 isVersionRange(version)),
           )
             ? declared.installed()
             : null;
         const rejected = known.filter((version) =>
-          installed && isIndirectSpecifier(version)
+          installed && isIndirectSpecifier(version) && !isInWorkspace(version)
             ? !specifierSatisfiesRange(installed, range)
             : !specifierSatisfiesRange(version, range),
         );
@@ -1026,7 +939,10 @@ function inspectProject({
           ...requirement,
           expected: [requirement.name, ...(requirement.alternatives ?? [])],
         },
-        Boolean(command) && !isPlaceholderScript(command),
+        Boolean(command) &&
+          !(packageScripts[name] ? isPlaceholderScript : isPlaceholderLine)(
+            command,
+          ),
         command
           ? `${name}: ${command}`
           : refused && !excepted.has(requirement.id)
@@ -1075,6 +991,7 @@ function inspectProject({
   };
   const isKept = isNamedIn(decisionById.get(BANNED));
   const waiver = waiverById.get(BANNED);
+  const isActive = Boolean(waiver && waiver.expires >= today);
   const isWaived = waiver?.packages ? isNamedIn(waiver) : () => true;
   const described = (entries) => entries.map((entry) => entry.join("@"));
   const kept = described(installedBanned.filter(isKept));
@@ -1102,7 +1019,8 @@ function inspectProject({
       .filter((name) => packages.has(name))
       .map((name) => [name, `${packages.get(name).version} in ${folder}`])
       .filter(
-        (entry) => !isKept(entry) && !(waiver?.packages && isWaived(entry)),
+        (entry) =>
+          !isKept(entry) && !(isActive && waiver.packages && isWaived(entry)),
       ),
   );
   if (inMembers.length > 0) {
@@ -1227,14 +1145,19 @@ function reportFor(
   };
 }
 
-// The text of one cell. A project must not add a cell, a line, or a command of GitHub Actions, which is `::error::` at
-// the start of a line and `##[error]` anywhere.
-function cell(text) {
-  return text
-    .replace(/[\s\p{Cc}]+/gu, " ")
-    .replaceAll("##[", "## [")
-    .replace(/(\\*)\|/g, "$1$1\\|");
-}
+// A project must not write a command for its CI, which is `::error::` at the start of a line in GitHub Actions, and
+// `##[error]` or `##vso[…]` anywhere in GitHub and in Azure Pipelines.
+const harmless = (text) =>
+  text
+    .replace(/##(?=[\w.]*\[)/g, "## ")
+    .replace(/^(\s*)::/gm, "$1: :")
+    .replace(/[^\P{Cc}\n]+/gu, " ");
+
+// The text of one cell of a table, which adds no cell and no line.
+const cell = (text) =>
+  harmless(text.replace(/[\s\p{Cc}]+/gu, " ")).replace(/\\+\|?|\|/g, (found) =>
+    found.endsWith("|") ? `${found.slice(0, -1).repeat(2)}\\|` : found,
+  );
 
 function missingConfig(path) {
   const stacks = [...loadProfiles().values()]
@@ -1349,11 +1272,14 @@ try {
     : resolve(projectRoot, "blueprint.config.json");
   const repositoryRoot = repositoryRootOf(projectRoot);
   // A person can name a configuration in another place, but a project cannot.
-  if (!options.config && existsSync(projectRoot)) {
+  if (!isThere(projectRoot)) throw new Error(`No such folder: ${projectRoot}`);
+  if (!options.config) {
     stayInside([projectRoot, repositoryRoot].filter(Boolean));
   }
   const config = readJson(configPath);
   if (config === null) throw new Error(missingConfig(configPath));
+  // Without a repository, the manifests above the project say where its workspace starts.
+  stayInside(repositoryRoot ? [projectRoot, repositoryRoot] : []);
   if (!validateConsumerConfig(config)) {
     const details = (validateConsumerConfig.errors ?? [])
       .map(
@@ -1494,6 +1420,6 @@ try {
   );
   if (report.status === "fail") process.exitCode = 1;
 } catch (error) {
-  console.error(`Conformance check could not run: ${error.message}`);
+  console.error(`Conformance check could not run: ${harmless(error.message)}`);
   process.exitCode = 2;
 }

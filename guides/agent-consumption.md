@@ -57,7 +57,7 @@ The report keeps two things apart:
 
 - **Evidence score:** the expected files, versions, and scripts exist. It does not
   prove that they work. A script whose result is known before it runs (`echo ok`, `vitest run || true`, or the `exit 1` of
-  `npm init`) counts as missing, and so does a text that is only in a comment.
+  `npm init`) counts as missing. In Go, TypeScript, JavaScript, and Python, so does a text that is only in a comment.
 - **Executed checks:** with `--run`, the checker also runs the project's own
   `typecheck`, `lint`, `test:unit`, and `build` scripts, and fails if one fails. It
   never runs `deploy` or `preview`.
@@ -78,9 +78,9 @@ check passed; `1` means conformance failed; `2`
 means the checker could not run, for example because the configuration targets
 another major version or resolves to no stack profile.
 
-The checker reads only normal files, and a link must stay inside the project. Something else, such as a pipe, or a folder that it has no
-permission to read, counts as missing, and the report lists it (`not_read`). When it can be a manifest, or hold a member of the workspace,
-the check stops with `2`, because nobody can say that this part conforms.
+The checker reads only normal files. A link must stay inside the repository or, without one, inside the workspace. Something else, such as a
+pipe, or a folder that it has no permission to read, counts as missing, and the report lists it (`not_read`). When it is a manifest or a
+lockfile of Cargo, or can hold a member of the workspace, the check stops with `2`, because nobody can say that this part conforms.
 
 The checker validates the consuming `blueprint.config.json` against its JSON
 Schema before honoring profiles or waivers, supports same-major backward-compatible
@@ -115,7 +115,8 @@ takes each version from the lockfile.
 Cargo has no `scripts` field, so a check counts as evidence when a CI workflow, a
 `justfile`, a `Makefile`, `mise.toml`, or a script in `scripts/` runs it. The checker knows the files of GitHub Actions, GitLab,
 Forgejo, Gitea, Woodpecker, CircleCI, Buildkite, Cirrus, Drone, Travis, Azure Pipelines, Bitbucket, Jenkins, and Earthly.
-When one of them starts a program of the repository, as in `go run ./tools/lint` or `cargo xtask`, the checker reads that program too. The `ci` command of
+When one of them starts a program of the repository, as in `go run ./tools/lint` or `cargo xtask`, the checker reads the files of that folder
+too. The `ci` command of
 `production-service` may be a recipe or a task too. Commented or
 printed commands do not count.
 

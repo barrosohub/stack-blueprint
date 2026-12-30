@@ -1,7 +1,8 @@
 // Reads Cargo projects without running cargo, so a check needs only Node.js.
 import { dirname, relative, resolve } from "node:path";
 import { parse } from "smol-toml";
-import { globToRegExp, pathIn } from "./glob.mjs";
+import { withoutCodeComments } from "./automation.mjs";
+import { globMatcher, pathIn } from "./glob.mjs";
 import { isThere, readText } from "./project-files.mjs";
 
 export function readToml(path) {
@@ -72,19 +73,24 @@ function lockedVersions(lock, crateName) {
   );
 }
 
+// It comes before the code, with only comments and other attributes around it.
 const forbidsUnsafe = (text) =>
-  /^#!\[forbid\([^)]*\bunsafe_code\b/m.test(text ?? "");
+  /^\s*(?:#!\[[^\]]*\]\s*)*?#!\[\s*forbid\s*\([^)]*\bunsafe_code\b/.test(
+    withoutCodeComments(text ?? ""),
+  );
 
 // `#![forbid(unsafe_code)]` in a file covers only its own target, so each library and program needs it.
 function targetsForbidUnsafe(directory, manifest, projectFiles) {
   const paths = [
     manifest.lib?.path ?? "src/lib.rs",
     "src/main.rs",
-    ...(manifest.bin ?? []).map(({ path }) => path),
+    ...[manifest.bin ?? []].flat().map(({ path }) => path),
     ...projectFiles.filter((path) =>
       /^src\/bin\/(?:[^/]+|[^/]+\/main)\.rs$/.test(path),
     ),
-  ].filter((path) => path && isThere(resolve(directory, path)));
+  ].filter(
+    (path) => typeof path === "string" && isThere(resolve(directory, path)),
+  );
   return (
     paths.length > 0 &&
     paths.every((path) => forbidsUnsafe(readText(resolve(directory, path))))
@@ -94,7 +100,7 @@ function targetsForbidUnsafe(directory, manifest, projectFiles) {
 function memberDirectories(root, workspace, projectFiles) {
   const matches = (patterns, directory) =>
     (patterns ?? []).some((pattern) =>
-      globToRegExp(pattern.replace(/^\.\/|\/$/g, "")).test(directory),
+      globMatcher(pattern.replace(/^\.\/|\/$/g, "")).test(directory),
     );
   return projectFiles
     .filter((path) => path.endsWith("/Cargo.toml"))

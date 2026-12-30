@@ -20,7 +20,7 @@ const matches = (text, pattern) =>
 
 // session.run("ruff", "check") => ruff check
 const noxCommands = (text) =>
-  matches(text, /\.run(?:_always)?\(([^)]*)\)/g).map((words) =>
+  matches(text, /\.run(?:_always)?\(([^)]{0,2000})\)/g).map((words) =>
     words.replace(/["'\s]*,\s*["']?|["']/g, " "),
   );
 

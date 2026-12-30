@@ -1,6 +1,6 @@
 // Reads Go modules without running go, so a check needs only Node.js.
 import { dirname, resolve } from "node:path";
-import { isThere, readText } from "./project-files.mjs";
+import { isInside, isThere, notRead, readText } from "./project-files.mjs";
 
 // The arguments of each directive, both `require a v1` and the lines of `require ( … )`.
 function directives(text) {
@@ -101,6 +101,13 @@ export function readGoProject(projectRoot) {
     : ["."];
   const paths = [
     ...new Set(directories.map((name) => resolve(projectRoot, name, "go.mod"))),
-  ].filter(isThere);
+  ]
+    .filter(isThere)
+    // On one computer, a workspace can use the repository next to it, which has its own check.
+    .filter((path) => {
+      if (isInside(path)) return true;
+      notRead.set(path, "is outside the project");
+      return false;
+    });
   return paths.length > 0 ? { modules: paths.map(readModule) } : null;
 }

@@ -1,8 +1,8 @@
 // The npm packages that a project, its workspace, and the members of this workspace ask for.
 import { dirname, resolve } from "node:path";
 import YAML from "yaml";
-import { globToRegExp } from "./glob.mjs";
-import { readJson, readText } from "./project-files.mjs";
+import { globMatcher } from "./glob.mjs";
+import { readEvidence, readJson, readText } from "./project-files.mjs";
 
 function readYaml(path) {
   const text = readText(path);
@@ -20,16 +20,19 @@ const sections = [
   "dependencies",
 ];
 
-/** `catalog:` and `catalog:name` point to a list in the root: of pnpm, of Yarn, or of Bun. */
-export function catalogReader(root) {
+/** `catalog:` and `catalog:name` point to a list in the root: of pnpm, of Yarn, or of Bun. The first root wins. */
+export function catalogReader(roots) {
   let places;
   return (name, specifier) => {
-    places ??= [
-      readYaml(resolve(root, "pnpm-workspace.yaml")),
-      readYaml(resolve(root, ".yarnrc.yml")),
-      readJson(resolve(root, "package.json")),
-      readJson(resolve(root, "package.json"))?.workspaces,
-    ];
+    places ??= roots.flatMap((root) => {
+      const manifest = readJson(resolve(root, "package.json"));
+      return [
+        readYaml(resolve(root, "pnpm-workspace.yaml")),
+        readYaml(resolve(root, ".yarnrc.yml")),
+        manifest,
+        manifest?.workspaces,
+      ];
+    });
     const catalog = specifier.slice("catalog:".length).trim() || "default";
     for (const place of places) {
       const version =
@@ -48,7 +51,7 @@ function targetOf(name, specifier) {
   const file = specifier.match(
     /^https?:\/\/[^/]+\/(?:.*?\/)??((?:@[^/]+\/)?[^/]+)\/-\/[^/]+?-(\d+\.\d+\.\d+[^/]*?)\.tgz(?:[?#].*)?$/,
   );
-  return file ? [decodeURIComponent(file[1]), file[2]] : [name, specifier];
+  return file ? [file[1].replace(/%2f/i, "/"), file[2]] : [name, specifier];
 }
 
 /** "react" => its version or range, and a question to the lockfile. */
@@ -57,8 +60,10 @@ export function declaredPackages(manifest, fromCatalog, readInstalled) {
   for (const section of sections) {
     const packages = manifest?.[section];
     if (!packages || typeof packages !== "object") continue;
-    for (const [name, specifier] of Object.entries(packages)) {
-      if (typeof specifier !== "string") continue;
+    for (const [name, value] of Object.entries(packages)) {
+      if (typeof value !== "string") continue;
+      // Longer than any address, and an expression can take minutes on it.
+      const specifier = value.slice(0, 1_000);
       const [target, version] = targetOf(
         name,
         specifier.startsWith("catalog:")
@@ -72,6 +77,15 @@ export function declaredPackages(manifest, fromCatalog, readInstalled) {
     }
   }
   return found;
+}
+
+/** Another member only adds a warning, so one that is broken, as in a test of the project, does not stop the check. */
+export function readMember(path) {
+  try {
+    return JSON.parse(readEvidence(path) ?? "{}");
+  } catch {
+    return {};
+  }
 }
 
 /** The folders of the other packages, when the project is the root of a workspace. */
@@ -88,10 +102,14 @@ export function memberFolders(projectRoot, manifest, projectFiles) {
     names.some(
       (name) =>
         name.startsWith("!") === excluded &&
-        globToRegExp(name.replace(/^!/, "")).test(folder),
+        globMatcher(name.replace(/^!/, "")).test(folder),
     );
-  return projectFiles
-    .filter((path) => path.endsWith("/package.json"))
-    .map((path) => dirname(path))
-    .filter((folder) => matches(folder, false) && !matches(folder, true));
+  return (
+    projectFiles
+      .filter((path) => path.endsWith("/package.json"))
+      .map((path) => dirname(path))
+      // pnpm leaves these out too.
+      .filter((folder) => !/(?:^|\/)tests?(?:\/|$)/.test(folder))
+      .filter((folder) => matches(folder, false) && !matches(folder, true))
+  );
 }
