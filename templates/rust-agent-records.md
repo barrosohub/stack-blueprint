@@ -1,7 +1,7 @@
 ---
 title: "Template: Records of an Agent in Postgres"
 version: "4.8.0"
-updated: "2026-12-28"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -66,7 +66,9 @@ cargo build && (set -a && . ./app.env && exec ./target/debug/api)
 1. Create `owner.env` with the address of the owner, as the [guide](../targets/own-server.md) creates `tunnel.env`.
 2. Run `docker compose run --rm --build migrate`. It creates `app`. The old API keeps running.
 3. Give `app` its password, with the command above.
-4. Change the address in `api.env` to the one of `app`, and run `docker compose up --detach --build`.
+4. Change the address in `api.env` to the one of `app`, and publish this version with
+   [`./deploy.sh <version>`](../targets/own-server.md#deploysh). When it fails, the previous version needs the address of the owner
+   again: see "Rollback" below.
 
 **For Cloudflare Containers,** apply the migrations from your computer before the deploy, with the owner of that
 database in `owner.env`:

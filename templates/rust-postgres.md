@@ -1,7 +1,7 @@
 ---
 title: "Template: Rust with Postgres"
 version: "4.11.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -303,8 +303,8 @@ Remove the lines with `-`, and add the lines with `+`. CI applies these blocks t
  pub mod error;
 +pub mod notes;
 @@
- use axum::{Router, http::StatusCode, routing::get};
 +use sqlx::PgPool;
+ use tower_http::{set_header::SetResponseHeaderLayer, timeout::TimeoutLayer, trace::TraceLayer};
 @@
 -fn routes() -> OpenApiRouter {
 -    OpenApiRouter::with_openapi(Document::openapi()).nest("/api", clock::router())

@@ -1,7 +1,7 @@
 ---
 title: "Security & Supply Chain"
 version: "4.12.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 scope: "mandatory"
 ---
@@ -246,6 +246,20 @@ Desktop targets add their own process, IPC, navigation, permission, and update r
 - Gate private staging and preview environments (such as Worker Previews) with **Cloudflare Access** or equivalent perimeter authentication.
 - Keep authorization on the trusted server; hiding UI is not authorization.
 
+### Private Files and the Cache of Cloudflare
+
+An answer without `Cache-Control` can reach another person. Cloudflare
+[keeps it for 120 minutes](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/) when the address
+ends in an extension of its list, such as `.csv`, `.pdf`, `.xlsx`, `.zip`, or `.jpg`. A cookie in the request is not one
+of its exceptions, so `/api/me/export.csv` of one customer can go to the next one. Read on 2026-12-30.
+
+- Send `Cache-Control: no-store` in every answer of an API, and let a public route set another value. The templates for
+  [Rust](../templates/rust-api.md), [Go](../templates/go-api.md), and [Python](../templates/python-api.md) do it, with a
+  test. In Python, the 500 of an unexpected error does not have it, and Cloudflare does not keep a 500.
+- A Worker that forwards the request does not change this: its `fetch` reads the same cache.
+- JSON and HTML are not on the list, but a Cache Rule such as "cache everything" adds them.
+- A session or a permission that comes from a database through Hyperdrive has [another cache](managed-services.md#hyperdrive-cache).
+
 ## Access to Each Object
 
 A login says who the person is. It does not say which rows they can read or change, and the ID in an address is easy to
@@ -331,7 +345,8 @@ keep tokens short-lived and choose their key by identifier (`kid`), so that the 
 ## Telemetry and Privacy
 
 - Define allowed event fields and prohibited PII before enabling telemetry.
-- Scrub URLs, headers, request bodies, user text, and identifiers before export.
+- Scrub URLs, headers, request bodies, user text, and identifiers before export. Sentry sends some of them by default:
+  the [example](observability.md#setup) turns that off, and says what remains.
 - Session replay is opt-in, sampled, masked, and subject to product/legal approval.
 - Honor consent and regional requirements before analytics or experimentation initialization.
 - Document retention, access, sampling, data region, and deletion ownership.

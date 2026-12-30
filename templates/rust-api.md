@@ -1,7 +1,7 @@
 ---
 title: "Template: Rust API"
 version: "4.10.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -44,7 +44,7 @@ jiff = { version = "1.1.1", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.24"
 tokio = { version = "1.55.0", features = ["macros", "net", "rt-multi-thread", "signal"] }
-tower-http = { version = "0.7.1", features = ["timeout", "trace"] }
+tower-http = { version = "0.7.1", features = ["set-header", "timeout", "trace"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
 utoipa = "6.0.0"
@@ -149,6 +149,9 @@ openapi:
 ```text
 /target
 *.env
+.env.*
+!.env.example
+.dev.vars*
 .wrangler/
 ```
 
@@ -207,8 +210,12 @@ pub mod error;
 
 use std::time::Duration;
 
-use axum::{Router, http::StatusCode, routing::get};
-use tower_http::{timeout::TimeoutLayer, trace::TraceLayer};
+use axum::{
+    Router,
+    http::{HeaderValue, StatusCode, header::CACHE_CONTROL},
+    routing::get,
+};
+use tower_http::{set_header::SetResponseHeaderLayer, timeout::TimeoutLayer, trace::TraceLayer};
 use utoipa::{OpenApi as _, openapi::OpenApi};
 use utoipa_axum::router::OpenApiRouter;
 
@@ -240,6 +247,12 @@ pub fn app() -> Router {
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             REQUEST_TIMEOUT,
+        ))
+        // Cloudflare would keep /api/me/export.csv for two hours, and give it to another person.
+        // A route with public data sets another value.
+        .layer(SetResponseHeaderLayer::if_not_present(
+            CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
         ))
         .layer(TraceLayer::new_for_http())
 }
@@ -398,6 +411,8 @@ async fn get(path: &str) -> (StatusCode, Vec<u8>) {
     let request = Request::get(path).body(Body::empty()).unwrap();
     let response = api::app().oneshot(request).await.unwrap();
     let status = response.status();
+    // Without it, Cloudflare can keep the answer and give it to another person.
+    assert_eq!(response.headers()["cache-control"], "no-store", "{path}");
     let body = response.into_body().collect().await.unwrap().to_bytes();
     (status, body.to_vec())
 }
@@ -421,6 +436,12 @@ async fn unknown_zone_is_a_json_404() {
     let body: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["code"], "not_found");
+}
+
+#[tokio::test]
+async fn unknown_address_is_a_404() {
+    let (status, _) = get("/api/missing.csv").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 ```
 
@@ -542,6 +563,8 @@ ENTRYPOINT ["/api"]
 
 ```text
 *.env
+.env.*
+.dev.vars*
 .git
 .wrangler
 target
@@ -634,16 +657,23 @@ const PORT = 8080;
 // Containers do not scale on their own. Each name is one instance.
 const INSTANCES = 2;
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+// Longer than the longest request, or a deploy cuts it.
+const STOP_TIMEOUT_MS = 15 * 1000;
+const SIGTERM = 15;
 
 export class Api extends DurableObject<Env> {
-  private ready: Promise<void> | undefined;
+  private isReady = false;
+  private starting: Promise<void> | undefined;
 
   async fetch(request: Request): Promise<Response> {
-    // Concurrent requests share one startup. A failed one can be tried again.
-    this.ready ??= this.start().finally(() => {
-      this.ready = undefined;
-    });
-    await this.ready;
+    // A deploy creates this object again, so its first request looks at the image too.
+    if (!this.isReady || !this.ctx.container!.running) {
+      // Concurrent requests share one startup. A failed one can be tried again.
+      this.starting ??= this.start().finally(() => {
+        this.starting = undefined;
+      });
+      await this.starting;
+    }
 
     const url = new URL(request.url);
     url.protocol = "http:";
@@ -654,6 +684,8 @@ export class Api extends DurableObject<Env> {
 
   private async start(): Promise<void> {
     const container = this.ctx.container!;
+    this.isReady = false;
+    await this.stopPreviousVersion();
     if (!container.running) {
       container.start({
         image: container.images.base,
@@ -673,13 +705,37 @@ export class Api extends DurableObject<Env> {
             signal: AbortSignal.timeout(1000),
           });
         await response.body?.cancel();
-        if (response.ok) return;
+        if (response.ok) {
+          this.isReady = true;
+          return;
+        }
       } catch {
         // The process is not listening yet.
       }
       await scheduler.wait(200);
     }
     throw new Error("The API did not become ready");
+  }
+
+  /** Cloudflare does not replace a container that is running, so a deploy needs this. */
+  private async stopPreviousVersion(): Promise<void> {
+    const container = this.ctx.container!;
+    let info = await container.inspect();
+    // The image is empty while a container starts.
+    for (let attempt = 0; info?.image === "" && attempt < 50; attempt++) {
+      await scheduler.wait(200);
+      info = await container.inspect();
+    }
+    if (!info || info.image === container.images.base) return;
+    // It can be the right version, so nothing stops it. The next request looks again.
+    if (info.image === "") throw new Error("The container is still starting");
+
+    container.signal(SIGTERM);
+    await Promise.race([
+      container.monitor().catch(() => {}),
+      scheduler.wait(STOP_TIMEOUT_MS),
+    ]);
+    if (container.running) await container.destroy();
   }
 }
 

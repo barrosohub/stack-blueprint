@@ -1,7 +1,7 @@
 ---
 title: "Template: An AI Agent in TypeScript"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -187,7 +187,7 @@ beginning changed. The person starts another conversation, and the records say w
 `dev/` is a page with customer 7 on one side and an employee on the other. It has no login, so never publish it.
 
 Write `DATABASE_URL`, with the user `app`, and `ANTHROPIC_API_KEY` in `app.env` with your editor, and not in the command,
-which the shell keeps in its history. Git must ignore this file.
+which the shell keeps in its history. Put `*.env` in `.gitignore`.
 
 ```sh
 (set -a && . ./app.env && exec pnpm exec vite --config dev/vite.config.ts)

@@ -1,6 +1,6 @@
 ---
 title: "Choose by Cost"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -49,7 +49,14 @@ this one, with the total. Read on 2026-12-26; the sources are in [the next secti
 | App with a Rust API       | React on Workers, Rust with SQLite on [your own server](../targets/own-server.md), and Tunnel | $0 \* | 100,000 API requests a day through the Worker. Then errors until 00:00 UTC                                                                                    | Workers Paid, $5 a month                                           |
 | App with managed Postgres | React, a Worker, and Neon Free                                                                | $0    | 1 GB, and then writes fail. Or 100 CU-hours, which are 400 hours a month at the smallest size, or 5 GB sent, and then the database stops until the next month | Neon Launch: $0.106 for each CU-hour and $0.35 for each GB a month |
 
-\* Only with a machine that you already have, or a free one. The tunnel also needs a domain.
+\* Only with a machine that you already have, or a free one. The tunnel also needs a domain, and Oracle can
+[take back a free machine](../targets/own-server.md#what-it-costs) that it calls idle.
+
+**A login with a password does not fit the free plan of Workers.** It allows 10 ms of CPU for each request, and Better Auth
+`1.7.32` uses about 50 ms to check one password: 5 rounds of 20 checks gave 52 to 57 ms on 2026-12-30, with `wrangler dev` 4.173.1 on an
+Intel Core i7-1355U ([script](../docs/research/scripts/measure-password-cpu.mjs)). Use a login with
+Google or GitHub, or a [passkey](https://better-auth.com/docs/plugins/passkey), or count Workers Paid in the total. Do not
+make the check cheaper: its cost protects the passwords after a leak.
 
 **Almost always outside the total:** the domain, the use of AI models, and e-mail in volume.
 

@@ -1,7 +1,7 @@
 ---
 title: "Template: An AI Agent in Python"
 version: "4.8.1"
-updated: "2026-12-28"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -131,7 +131,8 @@ ANTHROPIC_API_KEY="<key>"
 [change to `compose.yaml`](rust-agent-records.md#change-composeyaml), and follow the four steps of that page. Then:
 
 - Add `ANTHROPIC_API_KEY` to `api.env`, and not to `owner.env`.
-- Change `stop_grace_period` of the service `api` to `80s`, because an answer can take 70 seconds. Without it, a deploy
+- Change `stop_grace_period` of the service `api` to `80s`, because an answer can take 70 seconds. On Cloudflare Containers,
+  change `STOP_TIMEOUT_MS` in `worker/index.ts` to `80 * 1000`. Without it, a deploy
   cuts the answer, and the person can ask again when the reservation ends.
 
 **To go back to a version from before this page,** put the address of the owner in `api.env` again, because that version

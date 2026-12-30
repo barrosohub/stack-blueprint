@@ -387,9 +387,16 @@ function titlesByStack(directory) {
     .join("\n\n");
 }
 
+// The guide of a release leads to the pages of that release. On main, they can already say something else.
+const pinned = (text) =>
+  text.replaceAll(
+    new RegExp(`${repository}/(blob|tree)/main/`, "g"),
+    `${repository}/$1/v${stack.blueprint_version}/`,
+  );
+
 const generated = [
-  ...Object.keys(guides).map((id) => [id, guide(id)]),
-  ["any-stack", anyStackGuide()],
+  ...Object.keys(guides).map((id) => [id, pinned(guide(id))]),
+  ["any-stack", pinned(anyStackGuide())],
 ];
 
 const outputs = new Map([

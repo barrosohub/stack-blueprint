@@ -153,7 +153,9 @@ checks, and ends without an error.
 
 Repository configuration outside the workflow:
 
-1. Protect `main` and require the applicable jobs above.
+1. Protect `main` and require the applicable jobs above. In a private repository, GitHub
+   [asks for a paid plan](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+   for this. Without it, agree that nobody merges with a red job. Read on 2026-12-30.
 2. Enable Dependabot alerts, security updates, and
    [weekly version updates](dependabot.yml.md).
 3. Enable CodeQL default setup and secret scanning/push protection where available. Without
