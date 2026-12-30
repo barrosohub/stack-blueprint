@@ -53,11 +53,13 @@ npm 12 blocks packages from Git unless you allow them; older versions accept the
 `github:barrosohub/stack-blueprint#<tag>`, so a blueprint update cannot change your
 result without a review.
 
-The report keeps two things apart:
+The report keeps three things apart:
 
 - **Evidence score:** the expected files, versions, and scripts exist. It does not
   prove that they work. A script whose result is known before it runs (`echo ok`, `vitest run || true`, or the `exit 1` of
   `npm init`) counts as missing. In Go, TypeScript, JavaScript, and Python, so does a text that is only in a comment.
+- **What a person must read:** the checker sees that a document has a text, such as the plan for a rollback, and cannot say if it is
+  true. So it lists the document, and in JSON the finding has `needs_reading`.
 - **Executed checks:** with `--run`, the checker also runs the project's own
   `typecheck`, `lint`, `test:unit`, and `build` scripts, and fails if one fails. It
   never runs `deploy` or `preview`.
@@ -95,12 +97,12 @@ The checker validates the consuming `blueprint.config.json` against its JSON
 Schema before honoring profiles or waivers, supports same-major backward-compatible
 `blueprint_version` checks (`version_notice` on minor/patch drift), enforces
 `core.no-banned-packages` directly from `stack.yaml`, verifies declared `min_version`
-semver floors across dependencies, and supports `*`/`**` globs, non-empty regular
-file checks, content sentinels, and exact match counts when presence alone would
-be ambiguous.
+semver ranges across dependencies, and supports `*`/`**` globs, regular files with
+content, content sentinels, and exact match counts when presence alone would
+be ambiguous. A document needs a title with a text below it, or a text of 20 letters without a title. A comment does not count.
 
-For an npm package, a range such as `^19.0.0` can be older than the minimum while the installed version is not. Then
-the version in the lockfile of npm, pnpm, Yarn, or Bun decides, if the range in the lockfile is still the one in
+For an npm package, a range such as `^19.0.0` can be older than the minimum while the installed version is not, and `>=19.2.9` can bring
+a version above the limit. So the version in the lockfile of npm, pnpm, Yarn, or Bun decides, if the range in the lockfile is still the one in
 `package.json`. `latest` and `*` never pass, because the next install can bring any version.
 
 The lockfile proves nothing when there are two, such as one in the project and one in its workspace, or when it has a
@@ -128,6 +130,10 @@ When one of them starts a program of the repository, as in `go run ./tools/lint`
 too. The `ci` command of
 `production-service` may be a recipe or a task too. Commented or
 printed commands do not count.
+
+GitHub, Forgejo, and Gitea run only the workflows in the root of the repository, so a workflow inside a package does not count. For
+`production.ci`, one of them must also run for a pull request: with `pull_request`, or with `push` to other branches than the main one. The checker does not say what
+the workflow checks.
 
 `cargo test` counts as the documentation tests, because it runs them. With a filter, or with a target such as `--lib` or
 `--all-targets`, Cargo skips them, so it does not count. The other tests need cargo-nextest.
@@ -161,11 +167,11 @@ same rules. Rules marked
 
 ## Monorepos
 
-Point `--project` at the package, such as `apps/web`. The lockfile, CI workflow, and
+Point `--project` at the package, such as `apps/web`. The lockfile and the
 runbooks may live in the workspace root, which is the nearest parent directory with a
 `pnpm-workspace.yaml` or a `workspaces` field in `package.json`. For a crate, it is also
-the nearest parent `Cargo.toml` with a `[workspace]` table. CI workflows and runbooks also count in the
-root of the Git repository, because GitHub runs only the workflows there.
+the nearest parent `Cargo.toml` with a `[workspace]` table. Runbooks also count in the
+root of the Git repository, and workflows count only there. Without Git, that is the outermost workspace root.
 
 With React and a backend in one repository, each app has its own `blueprint.config.json` and is checked on
 its own: `apps/web` with the frontend profiles, `apps/api` with `rust-api`, `go-api`, or `python-api`. The

@@ -1619,7 +1619,10 @@ react@^19.0.0, react@^19.0.1:
     "threat-model",
     all(
       production,
-      write("THREAT-MODEL.md", "## Principals\n\n- P1 Visitor\n"),
+      write(
+        "THREAT-MODEL.md",
+        "## Principals\n\n- P1 A visitor without an account\n",
+      ),
     ),
     1,
     /"id": "production\.threat-model",\s*"severity": "warning",\s*"status": "pass"/,
@@ -1691,9 +1694,12 @@ react@^19.0.0, react@^19.0.1:
     renameSync(resolve(project, "justfile"), resolve(repository, "justfile"));
     write(
       ".github/workflows/ci.yml",
-      "- run: just format clippy test deny\n",
+      "on: pull_request\njobs:\n  check:\n    steps:\n      - run: just format clippy test deny\n",
     )(repository);
-    write("RELEASE.md", "# Release\n")(repository);
+    write(
+      "RELEASE.md",
+      "# Release\n\nAna starts the release, and reads the log.\n",
+    )(repository);
   };
   checkRust("root-ci/apps/api", rootWorkflow, 0, /"status": "pass"/);
   for (const id of ["ci", "release-runbook"]) {
@@ -3031,7 +3037,7 @@ react@^19.0.0, react@^19.0.1:
   );
   const workers = targets.cloudflare_workers_static_assets;
   const storybook = test.component_platform.storybook.current;
-  const page = "# Title\n\nWhat this project does.\n";
+  const page = "# Title\n\nWhat this project does, and who decides.\n";
   const additions = {
     "networked-app": {
       packages: {
@@ -3111,12 +3117,13 @@ react@^19.0.0, react@^19.0.1:
     "production-service": {
       scripts: { ci: "pnpm lint && pnpm build" },
       files: {
-        ".github/workflows/ci.yml": "- run: pnpm run ci\n",
+        ".github/workflows/ci.yml":
+          "on: pull_request\njobs:\n  check:\n    steps:\n      - run: pnpm run ci\n",
         "docs/performance-budgets.md": page,
         "docs/release-runbook.md": page,
         "docs/rollback-runbook.md": page,
         "docs/observability.md": page,
-        "THREAT-MODEL.md": "## Principals\n\n- P1 Visitor\n",
+        "THREAT-MODEL.md": `## Principals\n\n- P1 A visitor without an account\n`,
       },
     },
   };
@@ -3239,7 +3246,7 @@ react@^19.0.0, react@^19.0.1:
           pkg.scripts["design:lint"] = "designmd lint DESIGN.md";
           pkg.scripts["design:check"] = "pnpm design:lint";
         }),
-        write("DESIGN.md", "# Design\n"),
+        write("DESIGN.md", "# Design\n\nCalm, with one accent color.\n"),
         write("src/app/design-tokens.css", "@theme {}\n"),
       ),
       status === "pass" ? 0 : 1,
@@ -4795,6 +4802,333 @@ react@^19.0.0, react@^19.0.1:
     ],
   ]) {
     checkReport(`command-in-${name}`, mutate, status, noCommand);
+  }
+  // The project of production-service in <name>/apps/web, inside a Git repository.
+  const pipeline = (text) => `name: Checks\n${text}\njobs: {}\n`;
+  const onPullRequests = pipeline("on: pull_request");
+  const inRepository = (path, content) => (project) => {
+    const repository = resolve(project, "../..");
+    mkdirSync(resolve(repository, ".git"));
+    withConfig({ profiles: ["browser-app", "production-service"] })(project);
+    write(path, content)(repository);
+  };
+  check(
+    "pipeline-in-a-package/apps/web",
+    inRepository("apps/web/.github/workflows/ci.yml", onPullRequests),
+    1,
+    finding("production.ci", "fail"),
+  );
+  check(
+    "pipeline-with-another-name/apps/web",
+    inRepository(".github/workflows/tests.yaml", onPullRequests),
+    1,
+    finding("production.ci", "pass"),
+  );
+
+  for (const [name, events, status] of [
+    ["for-each-push", "on: push", "pass"],
+    ["for-a-push-to-any-branch", "on: { push: { branches: ['**'] } }", "pass"],
+    [
+      "for-a-push-to-some-branches",
+      "on: { push: { branches: [main, 'feature/**'] } }",
+      "pass",
+    ],
+    [
+      "for-a-push-to-other-branches",
+      "on: { push: { branches-ignore: [main], tags: ['v*'] } }",
+      "pass",
+    ],
+    [
+      "with-a-cleanup",
+      "on: { push: null, pull_request: { types: [closed] } }",
+      "pass",
+    ],
+    ["only-after-the-merge", "on: { push: { branches: [main] } }", "fail"],
+    ["without-some-tags", "on: { push: { tags-ignore: ['v*'] } }", "fail"],
+    ["with-a-wrong-event", "on: true", "fail"],
+    ["only-for-a-release", "on: { push: { tags: ['v*'] } }", "fail"],
+    ["only-by-hand", "on: workflow_dispatch", "fail"],
+    [
+      "when-somebody-closes-it",
+      "on: { pull_request: { types: [closed] } }",
+      "fail",
+    ],
+  ]) {
+    check(
+      `pipeline-${name}/apps/web`,
+      inRepository(".github/workflows/ci.yml", pipeline(events)),
+      1,
+      finding("production.ci", status),
+    );
+  }
+  for (const [name, path, content] of [
+    ["gitlab", ".gitlab-ci.yml", "check:\n  script: pnpm run ci\n"],
+    ["woodpecker", ".woodpecker/check.yaml", "steps: []\n"],
+    ["forgejo", ".forgejo/workflows/check.yml", onPullRequests],
+    [
+      "list",
+      ".github/workflows/check.yml",
+      pipeline("on: [push, pull_request]"),
+    ],
+    [
+      "map",
+      ".github/workflows/check.yml",
+      pipeline("on:\n  pull_request:\n    branches: [main]"),
+    ],
+  ]) {
+    check(
+      `pipeline-of-${name}/apps/web`,
+      inRepository(path, content),
+      1,
+      finding("production.ci", "pass"),
+    );
+  }
+  const checksOfRust = (path) => (project) => {
+    mkdirSync(resolve(project, "../../.git"));
+    remove("justfile")(project);
+    write(
+      path,
+      pipeline("on: pull_request").replace(
+        "{}",
+        '{ check: { steps: [{ run: "cargo fmt --all --check" }] } }',
+      ),
+    )(project);
+  };
+  for (const [name, path, status] of [
+    ["a-package", ".github/workflows/ci.yml", "fail"],
+    ["the-root", "../../.github/workflows/ci.yml", "pass"],
+    // The file of the root can include it, or the settings of the service name it.
+    ["a-package-in-another-service", ".gitlab-ci.yml", "pass"],
+  ]) {
+    checkRust(
+      `format-in-the-pipeline-of-${name}/apps/api`,
+      checksOfRust(path),
+      1,
+      finding("rust.format", status),
+    );
+  }
+  // What npm wrote for a range without the limit of the profile, which is React 19.
+  const withReact = (range, installed) => (project) => {
+    withConfig({}, (pkg) => {
+      pkg.dependencies.react = range;
+    })(project);
+    remove("pnpm-lock.yaml")(project);
+    const pkg = JSON.parse(
+      readFileSync(resolve(project, "package.json"), "utf8"),
+    );
+    const packages = Object.entries({
+      ...pkg.devDependencies,
+      react: installed,
+    }).map(([name, version]) => [
+      `node_modules/${name}`,
+      { version: version.replace(/^\D+/, "") },
+    ]);
+    write(
+      "package-lock.json",
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: Object.fromEntries([["", pkg], ...packages]),
+      }),
+    )(project);
+  };
+  for (const [name, range, installed, status, result] of [
+    ["above", ">=19.2.9", "20.0.0", 1, "fail"],
+    ["above-another-limit", ">=19.2.9 <21", "20.0.0", 1, "fail"],
+    ["inside", ">=19.2.9", "19.3.1", 0, "pass"],
+  ]) {
+    check(
+      `open-range-${name}`,
+      withReact(range, installed),
+      status,
+      finding("frontend.react", result),
+    );
+  }
+  const withTool = (profile, name, version, section) => (project) => {
+    withConfig({ profiles: ["browser-app", profile] })(project);
+    withConfig({}, (pkg) => {
+      delete pkg.devDependencies[name];
+      pkg[section] = { ...pkg[section], [name]: version };
+    })(project);
+  };
+  for (const [name, version, status] of [
+    ["exact", design_system.design_md.current, "pass"],
+    ["range", `^${design_system.design_md.current}`, "fail"],
+  ]) {
+    check(
+      `design-tool-with-an-${name}-version`,
+      withTool(
+        "design-system",
+        "@google/design.md",
+        version,
+        "devDependencies",
+      ),
+      1,
+      finding("design.cli", status),
+    );
+  }
+  check(
+    "wrangler-also-for-who-installs-it",
+    all(
+      withTool(
+        "cloudflare-worker-app",
+        "wrangler",
+        "^4.173.1",
+        "devDependencies",
+      ),
+      withConfig({}, (pkg) => {
+        pkg.peerDependencies = { wrangler: "^4.173.1" };
+      }),
+    ),
+    1,
+    finding("cf.wrangler", "pass"),
+  );
+  // The package only says that it works with the tool, and the workspace installs it.
+  check(
+    "wrangler-of-the-workspace/apps/web",
+    all(
+      withTool(
+        "cloudflare-worker-app",
+        "wrangler",
+        "^4.173.1",
+        "peerDependencies",
+      ),
+      (project) => {
+        const workspace = resolve(project, "../..");
+        write("pnpm-workspace.yaml", "packages: [apps/*]\n")(workspace);
+        write(
+          "package.json",
+          JSON.stringify({ devDependencies: { wrangler: "^4.173.1" } }),
+        )(workspace);
+      },
+    ),
+    1,
+    finding("cf.wrangler", "pass"),
+  );
+  for (const [section, status] of [
+    ["devDependencies", "pass"],
+    ["dependencies", "fail"],
+  ]) {
+    check(
+      `wrangler-in-${section}`,
+      withTool("cloudflare-worker-app", "wrangler", "^4.173.1", section),
+      1,
+      finding("cf.wrangler", status),
+    );
+  }
+  const plan = "Ana starts the version before this one.\n";
+  for (const [name, content, status] of [
+    ["with-one-letter", "x\n", "fail"],
+    [
+      "with-only-titles",
+      "# Rollback of this version\n\n## The owner\n",
+      "fail",
+    ],
+    ["with-a-comment", `# Rollback\n\n<!-- ${plan} -->\n`, "fail"],
+    ["with-only-metadata", `---\ntitle: ${plan}---\n`, "fail"],
+    [
+      "with-windows-metadata",
+      "---\r\ntier: 3 of these levels\r\n---\r\nx",
+      "fail",
+    ],
+    ["with-a-short-text", "# Rollback\n\nAna starts it.\n", "pass"],
+    ["with-numbers", "# Browsers\n\n> 0.5%, last 2 versions\n", "pass"],
+    ["in-chinese", "# 回滚计划\n\n由安娜执行回滚。\n", "pass"],
+    [
+      "with-limits",
+      "Wait while p95 < 200 ms, and go back when errors > 1%.\n",
+      "pass",
+    ],
+    ["with-a-line-below", `${plan}---\n`, "pass"],
+    ["that-starts-with-a-line", `---\n\n${plan}\n---\n`, "pass"],
+    [
+      "with-tokens",
+      "---\ntitle: Design\ncolors:\n  accent: red\n---\n",
+      "pass",
+    ],
+    ["with-a-title-and-text", `# Rollback\n\n${plan}`, "pass"],
+    ["without-a-title", plan, "pass"],
+    ["with-html", `<h1 align="center">Rollback</h1>\n\n${plan}`, "pass"],
+    [
+      "with-metadata-and-text",
+      `+++\ntitle = "Rollback"\n+++\n\n${plan}`,
+      "pass",
+    ],
+  ]) {
+    check(
+      `document-${name}`,
+      all(
+        withConfig({ profiles: ["browser-app", "production-service"] }),
+        write("docs/rollback-runbook.md", content),
+      ),
+      1,
+      finding("production.rollback-runbook", status),
+    );
+  }
+  check(
+    "document-of-threats-with-only-titles",
+    all(
+      withConfig({ profiles: ["browser-app", "production-service"] }),
+      write("THREAT-MODEL.md", "# Threat model\n\n## Principals\n"),
+    ),
+    1,
+    /"id": "production\.threat-model",\s*"severity": "warning",\s*"status": "fail"/,
+  );
+  // What a person has to correct, and not "nothing".
+  for (const [name, path, content, text] of [
+    [
+      "document",
+      "docs/rollback-runbook.md",
+      "x\n",
+      "docs/rollback-runbook.md, which has no text yet",
+    ],
+    [
+      "pipeline",
+      ".github/workflows/ci.yml",
+      pipeline("on: workflow_dispatch"),
+      ".github/workflows/ci.yml, which does not run for pull requests",
+    ],
+    [
+      "model",
+      "THREAT-MODEL.md",
+      `# Threats\n\n${plan}`,
+      "THREAT-MODEL.md, which has no ## Principals",
+    ],
+  ]) {
+    checkFixture(
+      fixture,
+      `reason-of-a-${name}`,
+      all(
+        withConfig({ profiles: ["browser-app", "production-service"] }),
+        write(path, content),
+      ),
+      1,
+      new RegExp(`Found: ${text.replaceAll(".", "\\.")}`),
+      { format: "markdown" },
+    );
+  }
+  checkFixture(
+    fixture,
+    "reason-of-a-document-in-the-root/apps/web",
+    all(inRepository("ROLLBACK.md", "x\n")),
+    1,
+    /Found: ROLLBACK\.md, which has no text yet/,
+    { format: "markdown" },
+  );
+
+  // The files exist, and the checker cannot say if they are true.
+  for (const [format, text] of [
+    [
+      "json",
+      /"id": "browser\.support-policy"[^}]*"status": "pass"[^}]*"needs_reading": true/,
+    ],
+    [
+      "markdown",
+      /## What a person must read\n\n[^#]*docs\/browser-support\.md/,
+    ],
+  ]) {
+    checkFixture(fixture, `document-to-read-in-${format}`, () => {}, 0, text, {
+      format,
+    });
   }
   // Values that are not what a manifest should have.
   check(

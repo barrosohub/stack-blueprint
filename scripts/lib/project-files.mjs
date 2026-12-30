@@ -8,7 +8,7 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { isAbsolute, relative, sep } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 export const MAX_BYTES = 50_000_000;
 // A workflow or a program is never that long, and a project can have many.
@@ -106,3 +106,11 @@ export function entriesOf(directory) {
     return [];
   }
 }
+
+/** The files of a folder whose names match, such as `.github/workflows/ci.yml`. */
+export const filesIn = (root, directory, pattern) =>
+  isThere(resolve(root, directory))
+    ? entriesOf(resolve(root, directory))
+        .filter(({ name }) => pattern.test(name))
+        .map(({ name }) => `${directory}/${name}`)
+    : [];

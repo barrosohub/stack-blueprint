@@ -15,6 +15,8 @@ import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
 import { MAX_LINE, readAutomation } from "./lib/automation.mjs";
+import { hasText, isDocument } from "./lib/documents.mjs";
+import { pipelinesIn, runsForPullRequests } from "./lib/pipelines.mjs";
 import { withoutCodeComments } from "./lib/code-comments.mjs";
 import { globMatcher, pathIn, reaches } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
@@ -441,6 +443,7 @@ function walkProjectFiles(projectRoot) {
 function fileMatchesRequirement(absolutePath, contentAnyOf) {
   const content = readEvidence(absolutePath, MAX_BYTES)?.trim();
   if (!content) return false;
+  if (isDocument(absolutePath) && !hasText(content)) return false;
   if (!contentAnyOf) return true;
 
   // A comment says what to do, and does nothing.
@@ -559,6 +562,9 @@ function isVersionRange(specifier) {
       ),
     );
 }
+
+const isExactVersion = (specifier) =>
+  /^=?v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(specifier.trim());
 
 // The lowest version that a range allows: `>=8.1 <9` => 8.1, and `<9` allows any old version.
 function lowestVersion(range) {
@@ -739,7 +745,11 @@ function inspectProject({
   const evidenceRoots = [...new Set([...roots, repositoryRoot])].filter(
     Boolean,
   );
-  const automation = readAutomation(evidenceRoots);
+  // Without Git, the outermost folder that declares a workspace.
+  const repository =
+    repositoryRoot ??
+    roots.reduce((outer, root) => (root.length < outer.length ? root : outer));
+  const automation = readAutomation(evidenceRoots, repository);
   const automationOf = {
     python: pythonProject ? pythonCommands(evidenceRoots, automation) : [],
   };
@@ -778,6 +788,11 @@ function inspectProject({
       expected: requirement.expected ??
         requirement.any_of ?? [requirement.name],
       observed,
+      needs_reading:
+        (satisfied &&
+          ["files", "evidence"].includes(category) &&
+          [observed].flat().some(isDocument)) ||
+        undefined,
       kept: kept.length > 0 ? kept : undefined,
       waiver: activeWaiver ? waiver : undefined,
       decision,
@@ -785,23 +800,64 @@ function inspectProject({
     });
   }
 
+  const pipelinesFor = (requirement) =>
+    matchingPaths(repository, pipelinesIn(repository), requirement);
+
+  const otherPlaces = {
+    workspace: workspaceRoots,
+    repository: evidenceRoots.slice(1),
+  };
+
+  // Where a requirement lets its files be: the project, and for some of them also the workspace or the repository.
+  function evidenceFor(requirement) {
+    if (requirement.scope === "pipeline") {
+      return pipelinesFor(requirement).filter((path) =>
+        runsForPullRequests(repository, path),
+      );
+    }
+    const lookups = [
+      () => matchingPaths(projectRoot, projectFiles, requirement),
+      () =>
+        requirement.other_places
+          ? matchingElsewhere(projectRoot, projectFiles, requirement)
+          : [],
+      ...(otherPlaces[requirement.scope] ?? []).map(
+        (root) => () => matchingPaths(root, [], requirement),
+      ),
+    ];
+    for (const lookup of lookups) {
+      const matches = lookup();
+      if (matches.length > 0) return matches;
+    }
+    return [];
+  }
+
+  // What is there and does not count yet, so that a person knows what to correct.
+  function incomplete(requirement) {
+    if (requirement.scope === "pipeline") {
+      return pipelinesFor(requirement).map(
+        (path) => `${path}, which does not run for pull requests`,
+      );
+    }
+    return requirement.any_of
+      .filter((path) => isDocument(path) && !path.includes("*"))
+      .flatMap((path) => {
+        const content = [projectRoot, ...(otherPlaces[requirement.scope] ?? [])]
+          .map((root) => readEvidence(resolve(root, path)))
+          .find(Boolean);
+        if (!content) return [];
+        return hasText(content)
+          ? [
+              `${path}, which has no ${requirement.content_any_of?.join(" or ")}`,
+            ]
+          : [`${path}, which has no text yet`];
+      });
+  }
+
   for (const profile of profiles) {
     for (const category of ["files", "evidence"]) {
       for (const requirement of profile.requirements[category]) {
-        let matches = matchingPaths(projectRoot, projectFiles, requirement);
-        if (matches.length === 0 && requirement.other_places) {
-          matches = matchingElsewhere(projectRoot, projectFiles, requirement);
-        }
-        if (requirement.scope) {
-          const parents =
-            requirement.scope === "repository"
-              ? evidenceRoots.slice(1)
-              : workspaceRoots;
-          for (const root of parents) {
-            if (matches.length > 0) break;
-            matches = matchingPaths(root, [], requirement);
-          }
-        }
+        const matches = evidenceFor(requirement);
         add(
           profile.id,
           category,
@@ -813,7 +869,9 @@ function inspectProject({
             ],
           },
           requirementSatisfied(requirement, matches),
-          observedMatches(matches),
+          observedMatches(
+            matches.length > 0 ? matches : incomplete(requirement),
+          ),
         );
       }
     }
@@ -873,39 +931,50 @@ function inspectProject({
       }
 
       const valid = [];
-      const outdated = [];
+      const wrong = [];
       for (const name of present) {
         const range = rangeOf(name);
         const declared = isCrate
           ? null
           : (ownPackages.get(name) ?? rootPackages.get(name));
         const known = versionsOf(name);
-        // `^19.0.0` allows an old version, but the lockfile can already have a new one, and only the lockfile knows
-        // the version of an address. `latest` has no limit, so the next install could bring anything.
+        // A range says what the next install may bring, and only the lockfile says what the project has: `^19.0.0` can
+        // already have a new version, `>=19` one above the limit, and an address does not name any. `latest` has no
+        // limit, so the lockfile does not help it.
+        const needsLockfile = (version) =>
+          isIndirectSpecifier(version)
+            ? !isInWorkspace(version)
+            : isVersionRange(version) && !isExactVersion(version);
         const installed =
-          declared &&
-          known.some(
-            (version) =>
-              (isIndirectSpecifier(version) && !isInWorkspace(version)) ||
-              (!specifierSatisfiesRange(version, range) &&
-                isVersionRange(version)),
-          )
-            ? declared.installed()
-            : null;
-        const rejected = known.filter((version) =>
-          installed && isIndirectSpecifier(version) && !isInWorkspace(version)
-            ? !specifierSatisfiesRange(installed, range)
-            : !specifierSatisfiesRange(version, range),
+          declared && known.some(needsLockfile) ? declared.installed() : null;
+        const rejected = known.filter(
+          (version) =>
+            !specifierSatisfiesRange(
+              installed && needsLockfile(version) ? installed : version,
+              range,
+            ),
         );
-        if (
-          rejected.length === 0 ||
-          (installed && specifierSatisfiesRange(installed, range))
-        ) {
+        if (requirement.exact && !known.every(isExactVersion)) {
+          wrong.push(
+            `${name}@${known.join(", ")} (expected an exact version, without ^ or ~)`,
+          );
+          continue;
+        }
+        const places = [ownPackages, rootPackages].flatMap(
+          (packages) => packages.get(name)?.sections ?? [],
+        );
+        if (requirement.development && !places.includes("devDependencies")) {
+          wrong.push(
+            `${name} in ${places.join(" and ")} (expected in devDependencies)`,
+          );
+          continue;
+        }
+        if (rejected.length === 0) {
           valid.push(name);
           continue;
         }
         for (const version of rejected) {
-          outdated.push(
+          wrong.push(
             `${name}@${version}${installed ? `, installed ${installed}` : ""} (expected ${range})`,
           );
         }
@@ -914,7 +983,7 @@ function inspectProject({
       const satisfied = requirementSatisfied(requirement, valid);
       const observed = satisfied
         ? observedMatches(valid)
-        : observedMatches(outdated);
+        : observedMatches(wrong);
       add(
         profile.id,
         "packages",
@@ -1222,6 +1291,19 @@ function markdown(report) {
     lines.push(
       "",
       `For a difference that the project wants, see [decisions and waivers](${blueprintPage("guides/agent-consumption.md#decisions")}).`,
+    );
+  }
+  const documents = report.findings.filter((finding) => finding.needs_reading);
+  if (documents.length > 0) {
+    lines.push(
+      "",
+      "## What a person must read",
+      "",
+      "These documents exist and have a text. The checker cannot say if the text is true.",
+      "",
+      ...documents.map(
+        ({ id, observed }) => `- \`${id}\`: ${cell(listOf(observed))}`,
+      ),
     );
   }
   lines.push(

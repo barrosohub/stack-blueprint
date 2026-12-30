@@ -184,7 +184,7 @@ See [the Python stack](stack/python.md), which also says what it does not cover 
 | **3. Plan**    | It lists the files it will change and the risks, and asks you first when the impact is not trivial.                                                                                           |
 | **4. Check**   | It runs your project's checks and the blueprint's checker, and reports what passed and what did not.                                                                                          |
 
-The guides are generated from the same data that the checker reads, so they cannot disagree. We also [test the blueprint in real agents](evals/README.md#results) and publish the answers, including the ones that went wrong.
+The guides and the checker take the versions and the names of packages from the same data. The checker proves that a file exists, that a version is inside its limits, and that a command is written in the project. With `--run`, it also runs the checks of the project. It [lists the documents](guides/agent-consumption.md) that a person must read, because it cannot say if they are true. We also [test the blueprint in real agents](evals/README.md#results) and publish the answers, including the ones that went wrong.
 
 For code rules that a linter can prove, the [Oxlint configuration](templates/oxlint.config.md) rejects banned packages, deep relative imports, class components, and environment variables that nobody validated.
 

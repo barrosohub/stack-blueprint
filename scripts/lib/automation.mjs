@@ -3,7 +3,8 @@ import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathIn } from "./glob.mjs";
 import { withoutCodeComments } from "./code-comments.mjs";
-import { entriesOf, readEvidence } from "./project-files.mjs";
+import { entriesOf, filesIn, readEvidence } from "./project-files.mjs";
+import { workflowsIn } from "./pipelines.mjs";
 import { isPlaceholderLine } from "./shell-result.mjs";
 
 const files = [
@@ -17,6 +18,7 @@ const files = [
   "noxfile.py",
   "tox.ini",
   "package.json",
+  // The file of the root can include one of a package, or the settings of the service name it.
   ".gitlab-ci.yml",
   ".woodpecker.yml",
   ".woodpecker.yaml",
@@ -29,13 +31,6 @@ const files = [
   "bitbucket-pipelines.yml",
   "Earthfile",
   "Jenkinsfile",
-];
-const directories = [
-  [".github/workflows", /\.ya?ml$/],
-  [".forgejo/workflows", /\.ya?ml$/],
-  [".gitea/workflows", /\.ya?ml$/],
-  [".woodpecker", /\.ya?ml$/],
-  ["scripts", /\.sh$/],
 ];
 
 // Nobody writes such a line, and an expression can take minutes on it.
@@ -234,17 +229,14 @@ function programsStartedBy(text, root) {
   });
 }
 
-export function readAutomation(roots) {
+/** `repository` is the root where the workflows count. */
+export function readAutomation(roots, repository) {
   return roots.flatMap((root) => {
     const paths = [
       ...files,
-      ...directories.flatMap(([directory, pattern]) =>
-        existsSync(resolve(root, directory))
-          ? entriesOf(resolve(root, directory))
-              .filter(({ name }) => pattern.test(name))
-              .map(({ name }) => `${directory}/${name}`)
-          : [],
-      ),
+      ...(root === repository ? workflowsIn(root) : []),
+      ...filesIn(root, ".woodpecker", /\.ya?ml$/),
+      ...filesIn(root, "scripts", /\.sh$/),
     ];
     return paths
       .map((path) => ({ path, content: readEvidence(resolve(root, path)) }))

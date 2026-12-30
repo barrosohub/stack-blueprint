@@ -34,8 +34,10 @@ it is language-neutral, so it cannot be selected alone.
 | `tauri-app`             | Desktop/mobile Tauri capabilities with a Rust backend are required         |
 | `pwa`                   | Installability, offline behavior, or service workers are required          |
 
-Requirements marked `"scope": "workspace"` (lockfile, CI, runbooks) may also be
-satisfied from the root of the monorepo that contains the project. Scripts marked
+Requirements marked `"scope": "workspace"` (lockfile) or `"repository"` (runbooks) may also be
+satisfied from the root of the monorepo or of the repository that contains the project. With `"pipeline"`, only a file in the
+root of the repository counts, and a workflow must run for a pull request. A package marked `"exact": true` needs one version, and not a
+range, and one marked `"development": true` must be in `devDependencies`. Scripts marked
 `"run": true` are the ones `--run` executes; never mark a script that deploys,
 publishes, or needs a browser or a device.
 

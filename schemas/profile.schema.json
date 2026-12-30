@@ -197,7 +197,8 @@
             "minimum": 1
           },
           "scope": {
-            "enum": ["workspace", "repository"]
+            "description": "Where else the file can be. A pipeline is only in the root of the repository, where its service reads it, and runs for a pull request.",
+            "enum": ["workspace", "repository", "pipeline"]
           }
         }
       }
@@ -208,6 +209,13 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "description", "severity", "any_of"],
+        "if": {
+          "properties": { "ecosystem": true },
+          "required": ["ecosystem"]
+        },
+        "then": {
+          "properties": { "exact": false, "development": false }
+        },
         "properties": {
           "id": {
             "type": "string",
@@ -239,6 +247,14 @@
           "match_count": {
             "type": "integer",
             "minimum": 1
+          },
+          "exact": {
+            "description": "The project must name one version, and not a range.",
+            "const": true
+          },
+          "development": {
+            "description": "The package must be in devDependencies.",
+            "const": true
           },
           "ecosystem": {
             "description": "cargo reads Cargo.toml and Cargo.lock, and takes each range from stack.yaml. The default is npm.",

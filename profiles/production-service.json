@@ -21,10 +21,30 @@
     "files": [
       {
         "id": "production.ci",
-        "description": "A CI workflow gates pull requests.",
-        "any_of": [".github/workflows/ci.yml", ".github/workflows/ci.yaml"],
+        "description": "A CI pipeline in the root of the repository runs for each pull request.",
+        "any_of": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".forgejo/workflows/*.yml",
+          ".forgejo/workflows/*.yaml",
+          ".gitea/workflows/*.yml",
+          ".gitea/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".woodpecker.yml",
+          ".woodpecker.yaml",
+          ".woodpecker/*.yml",
+          ".woodpecker/*.yaml",
+          ".circleci/config.yml",
+          ".buildkite/pipeline.yml",
+          ".cirrus.yml",
+          ".drone.yml",
+          ".travis.yml",
+          "azure-pipelines.yml",
+          "bitbucket-pipelines.yml",
+          "Jenkinsfile"
+        ],
         "severity": "error",
-        "scope": "repository"
+        "scope": "pipeline"
       },
       {
         "id": "production.performance-budget",
