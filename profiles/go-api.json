@@ -24,6 +24,7 @@
         "id": "go-api.server-limits",
         "description": "The server limits how long a client may take, because http.Server has no limit by default.",
         "any_of": ["**/*.go"],
+        "none_of": ["**/*_test.go"],
         "content_any_of": ["ReadHeaderTimeout", "ReadTimeout"],
         "severity": "error"
       },
@@ -31,6 +32,7 @@
         "id": "go-api.logs",
         "description": "Logs go through log/slog.",
         "any_of": ["**/*.go"],
+        "none_of": ["**/*_test.go"],
         "content_any_of": ["\"log/slog\""],
         "severity": "error"
       },

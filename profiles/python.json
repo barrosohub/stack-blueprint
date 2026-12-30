@@ -82,7 +82,7 @@
         "description": "CI or a task runner looks for known vulnerabilities in the installed packages.",
         "name": "python:vulnerabilities",
         "command": "uv run --locked pip-audit --skip-editable",
-        "pattern": "\\bpip-audit\\b|\\buv\\s+(?:--?[\\w-]+(?:[= ][^\\s-]\\S*)?\\s+)*audit\\b",
+        "pattern": "\\bpip-audit\\b|\\buv\\s+(?:-[\\w-]+(?:[= ][^\\s-]\\S*)?\\s+)*audit\\b",
         "severity": "error"
       }
     ]

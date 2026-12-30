@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -12,8 +13,9 @@ import {
 } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import YAML from "yaml";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = resolve(
@@ -36,19 +38,61 @@ const checker = resolve(root, "scripts/check-project-conformance.mjs");
 const temporaryRoot = mkdtempSync(resolve(tmpdir(), "blueprint-conformance-"));
 const cases = [];
 const folders = new Set();
+// Folders without permission, which must open again before they can be deleted.
+const locked = [];
 
-function run(project, flags, env) {
+// "frontend.react" => the results that the cases saw: "pass", "fail".
+const seen = new Map();
+
+function requirementsOf(file) {
+  const profile = readFileSync(resolve(root, "profiles", file), "utf8");
+  return Object.values(JSON.parse(profile).requirements).flat();
+}
+
+// Each requirement of a profile needs a case where it passes and a case where it fails. One that cannot pass refuses
+// every project, and one that cannot fail checks nothing.
+function unproven() {
+  return readdirSync(resolve(root, "profiles"))
+    .filter((name) => name.endsWith(".json"))
+    .flatMap(requirementsOf)
+    .flatMap(({ id }) =>
+      ["pass", "fail"]
+        .filter((status) => !seen.get(id)?.has(status))
+        .map((status) => `${id}: ${status}`),
+    );
+}
+
+// After a wrong case, another checker can still wait for a pipe, and nothing else ends it.
+const running = new Set();
+process.on("exit", () => {
+  for (const child of running) child.kill("SIGKILL");
+});
+
+function run(project, flags, env, format) {
   return new Promise((done, fail) => {
     const child = spawn(
       process.execPath,
-      [checker, "check", "--project", project, "--format", "json", ...flags],
-      { env: { ...process.env, ...env } },
+      [
+        ...[checker, "check", "--project", project],
+        ...(format ? ["--format", format] : []),
+        ...flags,
+      ],
+      // A checker that waits for a file never ends.
+      { env: { ...process.env, ...env }, timeout: 60_000 },
     );
+    running.add(child);
     let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
+    let report = "";
+    child.stdout.on("data", (chunk) => {
+      output += chunk;
+      report += chunk;
+    });
     child.stderr.on("data", (chunk) => (output += chunk));
     child.on("error", fail);
-    child.on("close", (status) => done({ status, output }));
+    child.on("close", (status) => {
+      running.delete(child);
+      done({ status, output, report });
+    });
   });
 }
 
@@ -58,7 +102,7 @@ function checkFixture(
   mutate,
   expectedStatus,
   expectedText,
-  { flags = [], env = {}, project: directory = "." } = {},
+  { flags = [], env = {}, project: directory = ".", format = "json" } = {},
 ) {
   // A name such as `case/apps/web` puts the project inside `case`, and two cases can run at the same time.
   const [folder] = name.split("/");
@@ -68,10 +112,11 @@ function checkFixture(
     const project = resolve(temporaryRoot, name);
     cpSync(source, project, { recursive: true });
     mutate(project);
-    const { status, output } = await run(
+    const { status, output, report } = await run(
       resolve(project, directory),
       flags,
       env,
+      format,
     );
     assert.equal(
       status,
@@ -79,6 +124,10 @@ function checkFixture(
       `${name}: expected exit ${expectedStatus}\n${output}`,
     );
     assert.match(output, expectedText, name);
+    if (!report.startsWith("{")) return;
+    for (const { id, status } of JSON.parse(report).findings) {
+      seen.set(id, (seen.get(id) ?? new Set()).add(status));
+    }
   });
 }
 
@@ -358,7 +407,6 @@ try {
   }
 
   for (const [name, specifier] of [
-    ["catalog", "catalog:"],
     ["workspace", "workspace:*"],
     ["git", "github:facebook/react"],
   ]) {
@@ -2530,8 +2578,2277 @@ react@^19.0.0, react@^19.0.1:
     withFakeUv("run-fail"),
   );
 
+  // A rule of the checker for each of these cases. Before them, all could break together, and every test passed.
+  const [major, minor] = version.split(".").map(Number);
+  const react = (specifier) =>
+    withConfig({}, (pkg) => (pkg.dependencies.react = specifier));
+  const expiredWaiver = { ...waiver("frontend.react"), expires: "2020-01-01" };
+  check(
+    "expired-waiver-fail",
+    withConfig({ waivers: [expiredWaiver] }, withoutReact),
+    1,
+    new RegExp(
+      `${finding("frontend.react", "fail").source}[^}]*"expired_waiver": true`,
+    ),
+  );
+  for (const [name, specifier, status] of [
+    ["first-version", "19.2.9", "pass"],
+    ["prerelease-of-the-first-version", "19.2.9-rc.1", "fail"],
+    ["next-major", "20.0.0", "fail"],
+  ]) {
+    check(
+      `react-${name}`,
+      react(specifier),
+      status === "pass" ? 0 : 1,
+      finding("frontend.react", status),
+    );
+  }
+  check(
+    "config-of-a-newer-minor",
+    withConfig({ blueprint_version: `${major}.${minor + 1}.0` }),
+    2,
+    /Consumer config targets blueprint/,
+  );
+  // A library asks the application for React.
+  check(
+    "peer-dependency-pass",
+    withConfig({}, (pkg) => {
+      pkg.peerDependencies = { react: pkg.dependencies.react };
+      delete pkg.dependencies.react;
+    }),
+    0,
+    finding("frontend.react", "pass"),
+  );
+  check(
+    "score-counts-failures",
+    withConfig({}, withoutReact),
+    1,
+    /"score": \d\d,/,
+  );
+  check(
+    "other-config",
+    (project) => {
+      withConfig(
+        { waivers: [waiver("frontend.react")] },
+        withoutReact,
+      )(project);
+      renameSync(
+        resolve(project, "blueprint.config.json"),
+        resolve(project, "other.json"),
+      );
+      write("blueprint.config.json", "{}\n")(project);
+    },
+    0,
+    finding("frontend.react", "waived"),
+    ["--config", "other.json"],
+  );
+  // npm, Yarn, and Bun name their workspaces in package.json.
+  check(
+    "package-json-workspace/apps/web",
+    all(inMonorepo(false), (project) =>
+      write(
+        "package.json",
+        '{ "workspaces": ["apps/*"] }\n',
+      )(resolve(project, "../..")),
+    ),
+    0,
+    finding("frontend.lockfile", "pass"),
+  );
+  for (const [manager, lockfile] of [
+    ["yarn", "yarn.lock"],
+    ["bun", "bun.lock"],
+    ["bun", "bun.lockb"],
+  ]) {
+    checkFixture(
+      fixture,
+      `run-with-${lockfile}`,
+      all(remove("pnpm-lock.yaml"), write(lockfile, "# lockfile\n")),
+      1,
+      new RegExp(`Running ${manager} run typecheck`),
+      { flags: ["--run"], env: { PATH: temporaryRoot } },
+    );
+  }
+
+  const append = (path, text) => (project) =>
+    write(
+      path,
+      `${readFileSync(resolve(project, path), "utf8")}\n${text}\n`,
+    )(project);
+  checkRust(
+    "without-toolchain-file",
+    remove("rust-toolchain.toml"),
+    1,
+    finding("rust.toolchain", "fail"),
+  );
+  for (const table of ["target.'cfg(unix)'.dependencies", "build-dependencies"])
+    checkRust(
+      `banned-in-${table.replaceAll(/\W+/g, "-")}`,
+      append("Cargo.toml", `[${table}]\nchrono = "0.4"`),
+      1,
+      /"observed": "chrono@0\.4"/,
+    );
+  const oldCrate = '[package]\nname = "old"\nedition = "2018"\n';
+  checkRust(
+    "workspace-exclude",
+    all(
+      append(
+        "Cargo.toml",
+        '[workspace]\nmembers = ["crates/*"]\nexclude = ["crates/old"]',
+      ),
+      write("crates/old/Cargo.toml", oldCrate),
+    ),
+    0,
+    finding("rust.edition", "pass"),
+  );
+  // Cargo makes this crate a member, although `members` does not name it.
+  const withPathCrate = all(
+    edit(
+      "Cargo.toml",
+      "[dependencies]\n",
+      '[dependencies]\nold = { path = "old" }\n',
+    ),
+    append("Cargo.toml", "[workspace]"),
+    write("old/Cargo.toml", oldCrate),
+  );
+  checkRust(
+    "workspace-path-crate",
+    withPathCrate,
+    1,
+    /package\.edition = 2018 \(old\)/,
+  );
+  checkRust(
+    "checks-in-makefile",
+    (project) =>
+      renameSync(resolve(project, "justfile"), resolve(project, "Makefile")),
+    0,
+    /"status": "pass"/,
+  );
+  checkRust(
+    "checks-in-shell-script",
+    (project) => {
+      const recipes = readFileSync(resolve(project, "justfile"), "utf8");
+      write("scripts/ci.sh", recipes.replace(/^\s+/gm, ""))(project);
+      remove("justfile")(project);
+    },
+    0,
+    /"status": "pass"/,
+  );
+  checkPython(
+    "installed-package-is-not-evidence",
+    all(
+      edit("src/api/app.py", "max_body_size=1024 * 1024", ""),
+      write("node_modules/node-gyp/app.py", "max_body_size = 1\n"),
+    ),
+    1,
+    finding("python-api.body-limit", "fail"),
+  );
+  checkPython(
+    "banned-in-uv",
+    all(
+      append("pyproject.toml", '[tool.uv]\ndev-dependencies = ["python-jose"]'),
+      lockJose,
+    ),
+    1,
+    bannedJose,
+  );
+
+  // The report that people read, which is the default.
+  const checkReport = (name, mutate, expectedStatus, expectedText, flags) =>
+    checkFixture(
+      fixture,
+      `report-${name}`,
+      mutate,
+      expectedStatus,
+      expectedText,
+      { flags, format: null },
+    );
+  checkReport(
+    "pass",
+    () => {},
+    0,
+    /^- Status: \*\*PASS\*\*\n- Evidence score: \*\*100%\*\*[^]*^\| pass \| error \| `frontend\.react` \| `frontend` \| react \|$/m,
+  );
+  checkReport(
+    "fail",
+    react("18.3.1"),
+    1,
+    /^- Status: \*\*FAIL\*\*\n- Evidence score: \*\*\d\d%\*\*[^]* 1 failed, [^]*^\| fail \| error \| `frontend\.react` \| `frontend` \| react@18\.3\.1 \(expected >=19\.2\.9 <20\.0\.0\) \|$/m,
+  );
+  // What failed comes before the table, with the reason.
+  checkReport(
+    "problems-first",
+    withConfig({}, (pkg) => {
+      pkg.dependencies.react = "18.3.1";
+      delete pkg.devDependencies.vitest;
+    }),
+    1,
+    /^## What to correct\n\n- `frontend\.react`: React is installed\. Found: react@18\.3\.1 \(expected [^\n)]*\)\.\n- `frontend\.vitest`: Vitest is installed\. Found: nothing\. Expected: vitest \([^\n)]*\)\.\n[^]*^## All requirements$/m,
+  );
+  checkReport("no-problem", () => {}, 0, /^(?![^]*What to correct)/);
+  checkReport(
+    "missing",
+    withConfig({}, withoutReact),
+    1,
+    /^\| fail \| error \| `frontend\.react` \| `frontend` \| react \(>=19\.2\.9 <20\.0\.0\) \|$/m,
+  );
+  checkReport(
+    "waived",
+    withConfig({ waivers: [waiver("frontend.react")] }, withoutReact),
+    0,
+    /^- Status: \*\*PASS\*\*[^]* 1 waived, [^]*^\| waived \| error \| `frontend\.react`(?![^\n]*expired)/m,
+  );
+  checkReport(
+    "expired-waiver",
+    withConfig({ waivers: [expiredWaiver] }, withoutReact),
+    1,
+    /^- Status: \*\*FAIL\*\*[^]* 0 waived, [^]*^\| fail \| error \| `frontend\.react` [^\n]* \(its waiver expired\) \|$/m,
+  );
+  checkReport(
+    "run-fail",
+    useNpm({ ...passingScripts, build: 'node -e "process.exit(3)" || exit 3' }),
+    1,
+    /^- Status: \*\*FAIL\*\*[^]*^- Executed checks: \*\*3 of 4 passed\*\*$[^]*^\| `build` \| fail \| `node -e "process\.exit\(3\)" \\\|\\\| exit 3` \|$/m,
+    ["--run"],
+  );
+  // The text of a project adds no cell, no line, and no command of GitHub Actions.
+  const hostile =
+    "vitest a\\| b || true\n::error::forged\r\u001b[2K##[error]no";
+  const harmless =
+    "vitest a\\\\\\| b \\|\\| true ::error::forged [2K## [error]no";
+  checkReport(
+    "hostile-script",
+    withConfig({}, (pkg) => (pkg.scripts["test:unit"] = hostile)),
+    0,
+    new RegExp(
+      `^\\| pass \\| error \\| \`frontend\\.script-unit\` \\| \`frontend\` \\| test:unit: ${harmless.replaceAll(/[\\|[]/g, "\\$&")} \\|$`,
+      "m",
+    ),
+  );
+
+  check(
+    "missing-config",
+    remove("blueprint.config.json"),
+    2,
+    new RegExp(
+      `Missing consumer config: [^]*"blueprint_version": "${version.replaceAll(".", "\\.")}",\\s*"profiles": \\[\\s*"frontend"\\s*\\][^]* one of these: frontend, go, python, rust\\.`,
+    ),
+  );
+  check(
+    "broken-package-json",
+    write("package.json", "{ nope"),
+    2,
+    /Invalid JSON in \S+package\.json: /,
+  );
+  check(
+    "byte-order-mark",
+    (project) => {
+      for (const path of ["package.json", "blueprint.config.json"]) {
+        const text = readFileSync(resolve(project, path), "utf8");
+        write(path, `\uFEFF${text}`)(project);
+      }
+    },
+    0,
+    /"status": "pass"/,
+  );
+
+  // A file that never ends, or that a link brings from outside the project. The case is never /dev/zero, because a
+  // checker that reads it takes all the memory of the computer.
+  if (process.platform !== "win32") {
+    const pipe = (path) => (project) => {
+      mkdirSync(dirname(resolve(project, path)), { recursive: true });
+      rmSync(resolve(project, path), { force: true });
+      execFileSync("mkfifo", [resolve(project, path)]);
+    };
+    const link = (path, target) => (project) => {
+      mkdirSync(dirname(resolve(project, path)), { recursive: true });
+      rmSync(resolve(project, path), { force: true });
+      symlinkSync(target, resolve(project, path));
+    };
+    const listed = (path, reason) =>
+      new RegExp(`"path": "${path}",\\s*"reason": "${reason}"`);
+    const secret = resolve(temporaryRoot, "secret-of-another-project");
+    writeFileSync(secret, "ci:\n    deploy --token hunter2\n");
+    for (const path of ["justfile", ".github/workflows/ci.yml"]) {
+      const name = path.replaceAll("/", "-");
+      check(
+        `pipe-${name}`,
+        pipe(path),
+        0,
+        listed(path, "is not a normal file"),
+      );
+      check(
+        `device-${name}`,
+        link(path, "/dev/null"),
+        0,
+        listed(path, "is not a normal file"),
+      );
+      check(
+        `link-outside-${name}`,
+        all(
+          withConfig({ profiles: ["browser-app", "production-service"] }),
+          link(path, secret),
+        ),
+        1,
+        new RegExp(
+          `^(?![^]*hunter2)[^]*${listed(path, "is outside the project").source}`,
+        ),
+      );
+    }
+    check(
+      "link-inside",
+      all(
+        withConfig({ profiles: ["browser-app", "production-service"] }),
+        write("tools/just", "ci:\n    pnpm lint\n"),
+        link("justfile", "tools/just"),
+      ),
+      1,
+      finding("production.script-ci", "pass"),
+    );
+    // Without these files nobody can say what the project has, so the check stops.
+    for (const path of ["package.json", "blueprint.config.json"]) {
+      check(`pipe-${path}`, pipe(path), 2, /is not a normal file/);
+      check(
+        `link-outside-${path}`,
+        link(path, secret),
+        2,
+        /^(?![^]*deploy)[^]*is outside the project/,
+      );
+    }
+    checkRust(
+      "pipe-Cargo.lock",
+      pipe("Cargo.lock"),
+      2,
+      /Cargo\.lock is not a normal file/,
+    );
+    checkGo("pipe-go.mod", pipe("go.mod"), 2, /go\.mod is not a normal file/);
+    checkPython(
+      "pipe-python-version",
+      pipe(".python-version"),
+      2,
+      /\.python-version is not a normal file/,
+    );
+  }
+
+  // Windows has no such permissions, and an administrator can read everything.
+  if (process.platform !== "win32" && process.getuid() !== 0) {
+    const lock = (path) => (project) => {
+      const folder = resolve(project, path);
+      mkdirSync(folder, { recursive: true });
+      chmodSync(folder, 0o000);
+      locked.push(folder);
+    };
+    const skipped = (folder, id, status) =>
+      new RegExp(
+        `"path": "${folder}",\\s*"reason": "gives no permission to read it"[^]*${finding(id, status).source}`,
+      );
+    check(
+      "locked-folder-pass",
+      lock("data/postgres"),
+      0,
+      skipped("data/postgres", "frontend.react", "pass"),
+    );
+    checkReport(
+      "locked-folder",
+      lock("data/postgres"),
+      0,
+      /^- Status: \*\*PASS\*\*[^]*^- Not read, so what it has does not count: `data\/postgres` gives no permission to read it$/m,
+    );
+    for (const [folder, id] of [
+      ["e2e", "browser.e2e-suite"],
+      ["docs", "browser.support-policy"],
+    ]) {
+      check(
+        `locked-evidence-${folder}`,
+        lock(folder),
+        1,
+        skipped(folder, id, "fail"),
+      );
+    }
+    checkRust(
+      "locked-scripts",
+      all(remove("justfile"), lock("scripts")),
+      1,
+      skipped("scripts", "rust.test", "fail"),
+    );
+    checkRust(
+      "locked-folder-in-workspace",
+      all(toWorkspace, lock("data")),
+      0,
+      skipped("data", "rust.unsafe-code", "pass"),
+    );
+    // Without these, a crate or a module that nobody can read would count as correct.
+    for (const [name, mutate] of [
+      ["crate", all(toWorkspace, lock("crates/worker"))],
+      [
+        "crates",
+        all(
+          append("Cargo.toml", '[workspace]\nmembers = ["crates/*"]'),
+          lock("crates"),
+        ),
+      ],
+      ["path-crate", all(withPathCrate, lock("old"))],
+      ["library", lock("src")],
+    ]) {
+      checkRust(`locked-${name}`, mutate, 2, /(?:No permission|EACCES)/);
+    }
+    checkGo(
+      "locked-module",
+      all(
+        write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t./worker\n)\n"),
+        lock("worker"),
+      ),
+      2,
+      /EACCES/,
+    );
+    checkGo(
+      "locked-code-of-a-module",
+      all(
+        write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t./worker\n)\n"),
+        write("worker/go.mod", "module example.com/worker\n\ngo 1.27.5\n"),
+        lock("worker/cmd"),
+      ),
+      1,
+      /"command": "go test -race \.\/\.\.\. \(in worker\)"/,
+      { flags: ["--run"], env: { PATH: temporaryRoot } },
+    );
+    checkPython(
+      "locked-project",
+      all(
+        append(
+          "pyproject.toml",
+          '[tool.uv.workspace]\nmembers = ["packages/**"]',
+        ),
+        lock("packages/team/worker"),
+      ),
+      2,
+      /No permission to read packages\/team\/worker/,
+    );
+  }
+
+  // The files that our pages name, and the versions of stack.yaml, for each profile on top of the frontend.
+  const { design_system, forms, state, targets, test } = YAML.parse(
+    readFileSync(resolve(root, "stack.yaml"), "utf8"),
+  );
+  const workers = targets.cloudflare_workers_static_assets;
+  const storybook = test.component_platform.storybook.current;
+  const page = "# Title\n\nWhat this project does.\n";
+  const additions = {
+    "networked-app": {
+      packages: {
+        zod: forms.zod.current,
+        "@tanstack/react-query": state.tanstack_query.current,
+        msw: test.network_mocking.msw.current,
+      },
+      files: {
+        "src/shared/api/client.ts": "export const get = fetch;\n",
+        "src/config/env.ts": "export const env = {};\n",
+        "src/test/mocks/handlers.ts": "export const handlers = [];\n",
+      },
+    },
+    "cloudflare-worker-app": {
+      packages: {
+        wrangler: workers.tooling_current,
+        "@cloudflare/vite-plugin": workers.vite_plugin_current,
+      },
+      scripts: { deploy: "wrangler deploy", preview: "wrangler preview" },
+      files: {
+        "wrangler.jsonc":
+          '{ "compatibility_date": "2026-12-06", "assets": { "directory": "./dist" } }\n',
+      },
+    },
+    "component-platform": {
+      packages: {
+        "@storybook/react-vite": storybook,
+        "@storybook/addon-a11y": storybook,
+      },
+      scripts: { storybook: "storybook dev" },
+      files: {
+        ".storybook/main.ts": "export default {};\n",
+        "src/button.stories.tsx": "export const Primary = {};\n",
+        "docs/visual-testing.md": page,
+      },
+    },
+    "design-system": {
+      packages: { "@google/design.md": design_system.design_md.current },
+      scripts: {
+        "design:lint": "designmd lint DESIGN.md",
+        "design:check": "pnpm design:lint && git diff --exit-code",
+      },
+      files: { "DESIGN.md": page, "src/app/design-tokens.css": "@theme {}\n" },
+    },
+    "electron-app": {
+      packages: {
+        electron: targets.electron.current,
+        "@electron-forge/cli": targets.electron.forge_current,
+      },
+      scripts: { package: "electron-forge package" },
+      files: {
+        "forge.config.ts": "export default {};\n",
+        "src/preload/index.ts": "export {};\n",
+        "docs/electron-security.md": page,
+      },
+    },
+    "tauri-app": {
+      packages: {
+        "@tauri-apps/cli": targets.tauri.current,
+        "@tauri-apps/api": targets.tauri.current,
+      },
+      scripts: { tauri: "tauri" },
+      files: {
+        "src-tauri/tauri.conf.json": "{}\n",
+        "src-tauri/Cargo.toml": '[package]\nname = "desktop"\n',
+        "src-tauri/capabilities/default.json": "{}\n",
+      },
+    },
+    pwa: {
+      packages: { "vite-plugin-pwa": targets.pwa.current },
+      files: {
+        "vite.config.ts": "export default { plugins: [VitePWA()] };\n",
+        "e2e/pwa.spec.ts": 'test("works offline", async () => {});\n',
+        "docs/pwa-cache-policy.md": page,
+      },
+    },
+    "production-service": {
+      scripts: { ci: "pnpm lint && pnpm build" },
+      files: {
+        ".github/workflows/ci.yml": "- run: pnpm run ci\n",
+        "docs/performance-budgets.md": page,
+        "docs/release-runbook.md": page,
+        "docs/rollback-runbook.md": page,
+        "docs/observability.md": page,
+        "THREAT-MODEL.md": "## Principals\n\n- P1 Visitor\n",
+      },
+    },
+  };
+  // The files, packages, and scripts of a project, with nothing behind their names.
+  const hollow = ({ packages = {}, scripts = {}, files }) => ({
+    packages: Object.fromEntries(
+      Object.keys(packages).map((name) => [name, "0.0.1"]),
+    ),
+    scripts: Object.fromEntries(
+      Object.keys(scripts).map((name) => [name, "echo ok"]),
+    ),
+    files: Object.fromEntries(Object.keys(files).map((path) => [path, "\n"])),
+  });
+  const everyRequirement = (profile, status) => {
+    const results = requirementsOf(`${profile}.json`).map(
+      ({ id, severity }) =>
+        `(?=[^]*"id": "${id.replaceAll(".", "\\.")}",\\s*"severity": "${severity}",\\s*"status": "${status}")`,
+    );
+    return new RegExp(`^${results.join("")}`);
+  };
+  for (const [id, addition] of Object.entries(additions)) {
+    for (const [name, status, { packages, scripts, files }] of [
+      ["complete", "pass", addition],
+      ["hollow", "fail", hollow(addition)],
+    ]) {
+      check(
+        `${name}-${id}`,
+        all(
+          withConfig({ profiles: ["browser-app", id] }, (pkg) => {
+            Object.assign(pkg.devDependencies, packages);
+            Object.assign(pkg.scripts, scripts);
+          }),
+          ...Object.entries(files).map(([path, text]) => write(path, text)),
+        ),
+        status === "pass" ? 0 : 1,
+        everyRequirement(id, status),
+      );
+    }
+  }
+  check(
+    "hollow-browser-app",
+    (project) => {
+      withConfig({}, (pkg) => {
+        // This package needs no version, so it counts when it is there.
+        delete pkg.devDependencies["@axe-core/playwright"];
+        const { packages, scripts } = hollow({
+          packages: { ...pkg.dependencies, ...pkg.devDependencies },
+          scripts: pkg.scripts,
+          files: {},
+        });
+        Object.assign(pkg, {
+          dependencies: packages,
+          devDependencies: {},
+          scripts,
+        });
+      })(project);
+      for (const { name, parentPath } of readdirSync(project, {
+        recursive: true,
+        withFileTypes: true,
+      }).filter((entry) => entry.isFile())) {
+        if (!/^(?:package|blueprint\.config)\.json$/.test(name))
+          writeFileSync(resolve(parentPath, name), "\n");
+      }
+    },
+    1,
+    everyRequirement("browser-app", "fail"),
+  );
+  check(
+    "without-package-json",
+    remove("package.json"),
+    1,
+    finding("frontend.package-json", "fail"),
+  );
+  checkRust(
+    "without-manifest",
+    remove("Cargo.toml"),
+    1,
+    finding("rust.cargo-manifest", "fail"),
+  );
+  for (const [checkStack, path, id] of [
+    [checkRust, "deny.toml", "rust.deny-config"],
+    [checkGo, ".golangci.yml", "go.lint-config"],
+    [checkGo, "internal/app/app_test.go", "go-api.integration-tests"],
+    [checkPython, "src/api/app.py", "python-api.logs"],
+    [checkPython, "tests/test_app.py", "python-api.integration-tests"],
+  ]) {
+    checkStack(`empty-${id}`, write(path, "\n"), 1, finding(id, "fail"));
+  }
+  for (const [crate, id] of [
+    ["tokio", "rust-api.runtime"],
+    ["tracing", "rust-api.tracing"],
+  ]) {
+    checkRust(
+      `old-${crate}`,
+      edit(
+        "Cargo.lock",
+        `name = "${crate}"\nversion = "`,
+        `name = "${crate}"\nversion = "0.0.`,
+      ),
+      1,
+      finding(id, "fail"),
+    );
+  }
+  // Healthy projects that 4.8.1 refused, each with one that must still fail.
+  const rename = (from, to) => (project) => {
+    mkdirSync(dirname(resolve(project, to)), { recursive: true });
+    renameSync(resolve(project, from), resolve(project, to));
+  };
+  for (const [designVersion, status] of [
+    ["0.3.0", "fail"],
+    ["0.4.0", "pass"],
+    ["0.5.0", "pass"],
+    ["0.6.0", "fail"],
+  ]) {
+    check(
+      `healthy-design-${designVersion}`,
+      all(
+        withConfig({ profiles: ["design-system"] }, (pkg) => {
+          pkg.devDependencies["@google/design.md"] = designVersion;
+          pkg.scripts["design:lint"] = "designmd lint DESIGN.md";
+          pkg.scripts["design:check"] = "pnpm design:lint";
+        }),
+        write("DESIGN.md", "# Design\n"),
+        write("src/app/design-tokens.css", "@theme {}\n"),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("design.cli", status),
+    );
+  }
+
+  for (const path of [
+    "tests/example.spec.ts",
+    "e2e/tests/smoke.spec.ts",
+    "e2e/auth/login.spec.ts",
+    "tests/e2e/login.test.ts",
+  ]) {
+    check(
+      `healthy-e2e-${path.replaceAll("/", "-")}`,
+      rename("e2e/smoke.spec.ts", path),
+      0,
+      finding("browser.e2e-suite", "pass"),
+    );
+  }
+  for (const [name, text] of [
+    ["unit", 'import { test } from "vitest";\ntest("adds", () => {});\n'],
+    [
+      "unit-with-comment",
+      '// Not for @playwright/test.\nimport { test } from "vitest";\ntest("adds", () => {});\n',
+    ],
+    ["empty", 'import { expect } from "@playwright/test";\n'],
+  ]) {
+    check(
+      `healthy-e2e-${name}-fail`,
+      all(remove("e2e"), write("tests/sum.spec.ts", text)),
+      1,
+      finding("browser.e2e-suite", "fail"),
+    );
+  }
+  // `finding` looks for an error, and both requirements of the PWA are errors.
+  const pwa = withConfig({ profiles: ["pwa"] });
+  check(
+    "healthy-pwa-suite",
+    all(pwa, rename("e2e/smoke.spec.ts", "tests/pwa.spec.ts")),
+    1,
+    finding("pwa.offline-suite", "pass"),
+  );
+  check(
+    "healthy-pwa-suite-unit-fail",
+    all(pwa, write("tests/pwa.spec.ts", 'import { test } from "vitest";\n')),
+    1,
+    finding("pwa.offline-suite", "fail"),
+  );
+
+  const configFiles = (extension) =>
+    all(
+      ...["vite", "vitest", "playwright"].map((tool) =>
+        rename(`${tool}.config.ts`, `${tool}.config.${extension}`),
+      ),
+    );
+  for (const extension of ["mts", "cts", "js", "mjs", "cjs"]) {
+    // Either file is enough for Vitest, so each case has only one of the two.
+    check(
+      `healthy-config-${extension}`,
+      all(configFiles(extension), remove(`vitest.config.${extension}`)),
+      0,
+      /"status": "pass"/,
+    );
+    check(
+      `healthy-config-vitest-${extension}`,
+      all(configFiles(extension), remove(`vite.config.${extension}`)),
+      1,
+      finding("frontend.vitest-config", "pass"),
+    );
+  }
+  for (const id of [
+    "frontend.vite-config",
+    "frontend.vitest-config",
+    "browser.playwright-config",
+  ]) {
+    check(
+      `healthy-config-json-${id}-fail`,
+      configFiles("json"),
+      1,
+      finding(id, "fail"),
+    );
+  }
+  for (const [name, text, status] of [
+    ["pass", "VitePWA()", "pass"],
+    ["without-plugin-fail", "react()", "fail"],
+  ]) {
+    check(
+      `healthy-pwa-manifest-${name}`,
+      all(pwa, configFiles("mjs"), write("vite.config.mjs", text)),
+      1,
+      finding("pwa.manifest", status),
+    );
+  }
+
+  const docTests = "cargo test --workspace --doc --locked";
+  for (const [name, command, status] of [
+    ["all", "cargo test --workspace --locked", "pass"],
+    ["bare", "cargo test", "pass"],
+    ["toolchain", "cargo +1.94.0 test --all-features", "pass"],
+    ["harness", "cargo test --locked -- --test-threads=1", "pass"],
+    ["next-command", "cargo test && cargo build --lib", "pass"],
+    ["all-targets-fail", "cargo test --all-targets --locked", "fail"],
+    ["one-target-fail", "cargo test --locked --test=health", "fail"],
+    ["filter-fail", "cargo test health", "fail"],
+    ["ignored-fail", "cargo test -- --ignored", "fail"],
+    ["no-run-fail", "cargo test --locked --no-run", "fail"],
+  ]) {
+    checkRust(
+      `healthy-doctest-${name}`,
+      edit("justfile", docTests, command),
+      status === "pass" ? 0 : 1,
+      finding("rust.doctest", status),
+    );
+  }
+  checkRust(
+    "healthy-doctest-step-name-fail",
+    all(
+      edit("justfile", docTests, "cargo build"),
+      write(
+        ".github/workflows/ci.yml",
+        "- name: Run cargo test\n  run: cargo test --lib\n",
+      ),
+    ),
+    1,
+    finding("rust.doctest", "fail"),
+  );
+
+  // Checks that run in another place than GitHub Actions or a justfile.
+  const recipes = readFileSync(resolve(rustFixture, "justfile"), "utf8")
+    .split("\n")
+    .filter((line) => /^\s+\S/.test(line))
+    .map((line) => line.trim());
+  const checksIn = (path, before) =>
+    all(
+      remove("justfile"),
+      write(path, recipes.map((line) => `${before}${line}\n`).join("")),
+    );
+  for (const path of [
+    ".woodpecker.yml",
+    ".woodpecker.yaml",
+    ".woodpecker/ci.yaml",
+    ".forgejo/workflows/ci.yml",
+    ".gitea/workflows/ci.yml",
+    ".circleci/config.yml",
+    ".buildkite/pipeline.yml",
+    ".cirrus.yml",
+    ".drone.yml",
+    ".travis.yml",
+    "azure-pipelines.yml",
+    "bitbucket-pipelines.yml",
+    "Earthfile",
+    "Jenkinsfile",
+  ]) {
+    const name = path.replaceAll("/", "-");
+    checkRust(`ci-${name}`, checksIn(path, "  - "), 0, /"status": "pass"/);
+  }
+  checkRust(
+    "ci-comment-in-Jenkinsfile",
+    checksIn("Jenkinsfile", "  // "),
+    1,
+    finding("rust.clippy", "fail"),
+  );
+  checkRust(
+    "ci-unknown-file",
+    checksIn("docs/ci.yml", "  - "),
+    1,
+    finding("rust.clippy", "fail"),
+  );
+
+  // A program of the repository that starts the tools.
+  const xtask = (command) =>
+    all(
+      remove("justfile"),
+      write("ci.sh", "cargo xtask\n"),
+      write(".gitlab-ci.yml", command),
+      write(
+        "xtask/src/main.rs",
+        `fn main() {\n${recipes
+          .map((line) => {
+            const [program, ...words] = line.split(" ");
+            return `    run(Command::new("${program}").args([${words.map((word) => `"${word}"`).join(", ")}]));\n`;
+          })
+          .join("")}}\n`,
+      ),
+    );
+  for (const [name, command, status] of [
+    ["alias", "check:\n  script:\n    - cargo xtask ci\n", "pass"],
+    [
+      "package",
+      "check:\n  script: cargo run --locked -p xtask -- ci\n",
+      "pass",
+    ],
+    ["not-started", "check:\n  script: cargo build\n", "fail"],
+    ["other-program", "check:\n  script: cargo run -p xtask-old\n", "fail"],
+  ]) {
+    for (const id of ["rust.format", "rust.clippy", "rust.test"]) {
+      checkRust(
+        `xtask-${name}-${id}`,
+        xtask(command),
+        status === "pass" ? 0 : 1,
+        finding(id, status),
+      );
+    }
+  }
+  const lintWith = (path, text) =>
+    all(
+      edit("justfile", "golangci-lint run", "go run ./tools/lint"),
+      write(path, text),
+    );
+  const startsLint =
+    'package main\n\nfunc main() {\n\texec.Command("golangci-lint", "run").Run()\n}\n';
+  for (const [name, path, text, status] of [
+    ["pass", "tools/lint/main.go", startsLint, "pass"],
+    ["test-fail", "tools/lint/main_test.go", startsLint, "fail"],
+    ["other-folder-fail", "tools/other/main.go", startsLint, "fail"],
+    [
+      "comment-fail",
+      "tools/lint/main.go",
+      '// exec.Command("golangci-lint", "run")\n',
+      "fail",
+    ],
+  ]) {
+    checkGo(
+      `lint-in-a-program-${name}`,
+      lintWith(path, text),
+      status === "pass" ? 0 : 1,
+      finding("go.lint", status),
+    );
+  }
+
+  // The attribute covers one library or program, and the lints table covers all of them.
+  const inCode = (...paths) =>
+    all(
+      edit("Cargo.toml", 'unsafe_code = "forbid"', ""),
+      ...["src/lib.rs", "src/main.rs", "src/bin/tool.rs"].map((path) =>
+        write(
+          path,
+          `${paths.includes(path) ? "#![forbid(missing_docs, unsafe_code)]" : "// #![forbid(unsafe_code)]"}\nfn x() {}\n`,
+        ),
+      ),
+    );
+  for (const [name, paths, status] of [
+    ["each", ["src/lib.rs", "src/main.rs", "src/bin/tool.rs"], "pass"],
+    ["not-lib", ["src/main.rs", "src/bin/tool.rs"], "fail"],
+    ["not-main", ["src/lib.rs", "src/bin/tool.rs"], "fail"],
+    ["not-bin", ["src/lib.rs", "src/main.rs"], "fail"],
+  ]) {
+    checkRust(
+      `forbid-in-code-${name}`,
+      inCode(...paths),
+      status === "pass" ? 0 : 1,
+      finding("rust.unsafe-code", status),
+    );
+  }
+  checkRust(
+    "forbid-in-code-without-code",
+    all(edit("Cargo.toml", 'unsafe_code = "forbid"', ""), remove("src")),
+    1,
+    finding("rust.unsafe-code", "fail"),
+  );
+
+  // The tools in the root of a monorepo.
+  const toolsInRoot = (tools) => (project) => {
+    inMonorepo(true)(project);
+    withConfig({}, (pkg) => {
+      for (const name of Object.keys(tools)) delete pkg.devDependencies[name];
+    })(project);
+    write(
+      "package.json",
+      JSON.stringify({ private: true, devDependencies: tools }),
+    )(resolve(project, "../.."));
+  };
+  check(
+    "tools-in-root-pass/apps/web",
+    toolsInRoot({ typescript: "7.0.2", vitest: "5.1.2" }),
+    0,
+    finding("frontend.vitest", "pass"),
+  );
+  check(
+    "tools-in-root-old/apps/web",
+    toolsInRoot({ vitest: "4.0.0" }),
+    1,
+    finding("frontend.vitest", "fail"),
+  );
+  check(
+    "banned-in-root-is-not-of-this-project/apps/web",
+    toolsInRoot({ vitest: "5.1.2", redux: "5.0.1" }),
+    0,
+    finding("core.no-banned-packages", "pass"),
+  );
+
+  // What a rule already did not allow, and the checker did not see.
+  const react19 = (specifier) =>
+    withConfig({}, (pkg) => (pkg.dependencies.react = specifier));
+  const inCatalog = (specifier, path, text) =>
+    all(react19(specifier), write(path, text));
+  for (const [name, mutate, status] of [
+    [
+      "pnpm",
+      inCatalog(
+        "catalog:",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: ^19.3.0\n",
+      ),
+      "pass",
+    ],
+    [
+      "pnpm-named",
+      inCatalog(
+        "catalog:ui",
+        "pnpm-workspace.yaml",
+        "catalogs:\n  ui:\n    react: 19.3.1\n",
+      ),
+      "pass",
+    ],
+    [
+      "pnpm-default",
+      inCatalog(
+        "catalog:default",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: 19.3.1\n",
+      ),
+      "pass",
+    ],
+    [
+      "yarn",
+      inCatalog("catalog:", ".yarnrc.yml", "catalog:\n  react: 19.3.1\n"),
+      "pass",
+    ],
+    [
+      "bun",
+      withConfig({}, (pkg) => {
+        pkg.dependencies.react = "catalog:";
+        pkg.workspaces = { packages: [], catalog: { react: "19.3.1" } };
+      }),
+      "pass",
+    ],
+    [
+      "alias",
+      inCatalog(
+        "catalog:",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: npm:react@19.3.1\n",
+      ),
+      "pass",
+    ],
+    [
+      "old-fail",
+      inCatalog(
+        "catalog:",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: ^18.3.1\n",
+      ),
+      "fail",
+    ],
+    [
+      "other-name-fail",
+      inCatalog(
+        "catalog:ui",
+        "pnpm-workspace.yaml",
+        "catalog:\n  react: 19.3.1\n",
+      ),
+      "fail",
+    ],
+    ["without-entry-fail", react19("catalog:"), "fail"],
+  ]) {
+    check(
+      `catalog-${name}`,
+      mutate,
+      status === "pass" ? 0 : 1,
+      finding("frontend.react", status),
+    );
+  }
+  check(
+    "catalog-broken",
+    inCatalog("catalog:", "pnpm-workspace.yaml", "catalog: [\n"),
+    2,
+    /Invalid YAML in \S+pnpm-workspace\.yaml/,
+  );
+  // Without a lockfile that knows the version, only the lowest version of the range counts.
+  for (const [name, specifier, status] of [
+    ["all-new", "^19.2.9 || ~19.3.0", "pass"],
+    ["spaces", ">= 19.2.9 < 20", "pass"],
+    ["limit-first", "<20 >=19.2.9", "pass"],
+    ["one-old", ">=19.2.9 || ^17.0.0", "fail"],
+    ["only-a-limit", "<19.9.0", "fail"],
+    [
+      "registry-file",
+      "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+      "pass",
+    ],
+    [
+      "old-registry-file",
+      "https://registry.npmjs.org/react/-/react-18.3.1.tgz",
+      "fail",
+    ],
+  ]) {
+    check(
+      `range-${name}`,
+      react19(specifier),
+      status === "pass" ? 0 : 1,
+      finding("frontend.react", status),
+    );
+  }
+  check(
+    "git-with-an-old-version-in-the-lockfile",
+    all(
+      react19("github:facebook/react#v18.3.1"),
+      edit(
+        "pnpm-lock.yaml",
+        "specifier: 19.3.1\n        version: 19.3.1",
+        "specifier: github:facebook/react#v18.3.1\n        version: 18.3.1",
+      ),
+    ),
+    1,
+    /"observed": "react@github:facebook\/react#v18\.3\.1, installed 18\.3\.1/,
+  );
+
+  // A banned package under another section, another name, or in another member.
+  check(
+    "banned-optional",
+    withConfig({}, (pkg) => (pkg.optionalDependencies = { redux: "5.0.1" })),
+    1,
+    banned("fail", "redux@5\\.0\\.1"),
+  );
+  for (const [name, specifier, observed] of [
+    [
+      "file",
+      "https://registry.npmjs.org/redux/-/redux-5.0.1.tgz",
+      "redux@5\\.0\\.1",
+    ],
+    [
+      "scoped-file",
+      "https://npm.example.com/a/@reduxjs/toolkit/-/toolkit-2.0.0.tgz",
+      "@reduxjs/toolkit@2\\.0\\.0",
+    ],
+    ["alias", "npm:@reduxjs/toolkit@2.0.0", "@reduxjs/toolkit@2\\.0\\.0"],
+  ]) {
+    check(
+      `banned-other-name-${name}`,
+      withConfig({}, (pkg) => (pkg.dependencies.store = specifier)),
+      1,
+      banned("fail", observed),
+    );
+  }
+  const packageIn = (path, name) =>
+    write(`${path}/package.json`, `{ "dependencies": { "${name}": "5.0.1" } }`);
+  const inWorkspace = (...others) =>
+    all(
+      write(
+        "pnpm-workspace.yaml",
+        "packages:\n  - ./packages/*/\n  - '!packages/old'\n",
+      ),
+      ...others,
+    );
+  for (const [name, mutate, folder] of [
+    ["pnpm", inWorkspace(packageIn("packages/ui", "redux")), "packages/ui"],
+    [
+      "npm",
+      all(
+        withConfig({}, (pkg) => (pkg.workspaces = ["packages/**"])),
+        packageIn("packages/a/ui", "redux"),
+      ),
+      "packages/a/ui",
+    ],
+    [
+      "yarn",
+      all(
+        withConfig({}, (pkg) => (pkg.workspaces = { packages: ["ui"] })),
+        packageIn("ui", "redux"),
+      ),
+      "ui",
+    ],
+    ["excluded", inWorkspace(packageIn("packages/old", "redux")), null],
+    ["not-a-member", inWorkspace(packageIn("examples/ui", "redux")), null],
+    ["without-workspace", packageIn("packages/ui", "redux"), null],
+    [
+      "kept",
+      inWorkspace(
+        withConfig({ decisions: [keep("redux")] }),
+        packageIn("packages/ui", "redux"),
+      ),
+      null,
+    ],
+    [
+      "leaving",
+      inWorkspace(
+        withConfig({ waivers: [{ ...waiver(BANNED), packages: ["redux"] }] }),
+        packageIn("packages/ui", "redux"),
+      ),
+      null,
+    ],
+  ]) {
+    check(
+      `banned-in-member-${name}`,
+      mutate,
+      0,
+      folder
+        ? new RegExp(
+            `"warnings": 1,[^]*"id": "core\\.banned-in-members",\\s*"severity": "warning",\\s*"status": "fail",[^]*"observed": "redux@5\\.0\\.1 in ${folder}"`,
+          )
+        : /^(?![^]*banned-in-members)[^]*"status": "pass"/,
+    );
+  }
+
+  // A waiver can name what leaves.
+  const leaves = (...packages) => ({ ...waiver(BANNED), packages });
+  for (const [name, config, packages, status, observed] of [
+    [
+      "named",
+      { waivers: [leaves("redux")] },
+      ["redux"],
+      "waived",
+      "redux@1\\.0\\.0",
+    ],
+    [
+      "unsafe",
+      { waivers: [leaves("react-scripts")] },
+      ["react-scripts"],
+      "waived",
+      "react-scripts@1\\.0\\.0",
+    ],
+    [
+      "added-later",
+      { waivers: [leaves("redux")] },
+      ["redux", "react-scripts"],
+      "fail",
+      "react-scripts@1\\.0\\.0",
+    ],
+    [
+      "expired",
+      { waivers: [{ ...leaves("redux"), expires: "2020-01-01" }] },
+      ["redux"],
+      "fail",
+      "redux@1\\.0\\.0",
+    ],
+    [
+      "with-decision",
+      { waivers: [leaves("react-scripts")], decisions: [keep("redux")] },
+      ["redux", "react-scripts"],
+      "waived",
+      "react-scripts@1\\.0\\.0",
+    ],
+    [
+      "with-decision-and-another",
+      { waivers: [leaves("react-scripts")], decisions: [keep("redux")] },
+      ["redux", "react-scripts", "jest"],
+      "fail",
+      "jest@1\\.0\\.0",
+    ],
+    // As before: without names, it covers all.
+    [
+      "without-names",
+      { waivers: [waiver(BANNED)] },
+      ["redux", "react-scripts"],
+      "waived",
+      "redux@1\\.0\\.0",
+    ],
+  ]) {
+    check(
+      `waiver-${name}`,
+      withConfig(config, withPackages(...packages)),
+      status === "fail" ? 1 : 0,
+      banned(status, observed),
+    );
+  }
+  for (const [name, config, message] of [
+    [
+      "unknown",
+      { waivers: [leaves("lodash")] },
+      /lodash is not a banned package/,
+    ],
+    [
+      "technology",
+      { waivers: [leaves("next.js")] },
+      /next\.js is the name of a technology\. Write its packages: next/,
+    ],
+    [
+      "other-requirement",
+      { waivers: [{ ...waiver("frontend.react"), packages: ["redux"] }] },
+      /only a waiver for core\.no-banned-packages has packages/,
+    ],
+    ["empty", { waivers: [leaves()] }, /Invalid consumer config/],
+  ]) {
+    check(`waiver-names-${name}`, withConfig(config), 2, message);
+  }
+  // The same package with another spelling.
+  const withDecisions = (config) => (project) => {
+    const path = resolve(project, "blueprint.config.json");
+    const before = JSON.parse(readFileSync(path, "utf8"));
+    write(
+      "blueprint.config.json",
+      JSON.stringify({ ...before, ...config }),
+    )(project);
+  };
+  const jwt = "github.com/dgrijalva/jwt-go/v4";
+  checkGo(
+    "major-version-is-unsafe-too",
+    withDecisions({ decisions: [keep(jwt)] }),
+    2,
+    /jwt-go\/v4 has a known defect/,
+  );
+  for (const name of [jwt, "github.com/dgrijalva/jwt-go"]) {
+    checkGo(
+      `waiver-major-version-${name.split("/").at(-1)}`,
+      all(
+        addToModule(`require ${jwt} v4.0.0-preview1`),
+        withDecisions({ waivers: [leaves(name)] }),
+      ),
+      0,
+      banned("waived", "github\\.com/dgrijalva/jwt-go/v4@4\\.0\\.0-preview1"),
+    );
+  }
+  checkPython(
+    "spelling-is-unsafe-too",
+    withDecisions({ decisions: [keep("Python_Jose")] }),
+    2,
+    /Python_Jose has a known defect/,
+  );
+
+  // A script with a result that is known before it runs.
+  const [never, may] = ["fail", "pass"];
+  for (const [index, [command, status]] of [
+    ['echo "Error: no test specified" && exit 1', never],
+    ["exit 1", never],
+    ["vitest run || true", never],
+    ["vitest run || echo failed", never],
+    ["vitest run 2>&1 || :", never],
+    ["vitest run; exit 0", never],
+    ["vitest run && exit 1", never],
+    ["echo one && echo two", never],
+    ["vitest run || exit 1", may],
+    ["vitest run && echo done", may],
+    ["rm -f report || true && vitest run", may],
+    ["echo start; vitest run", may],
+    ["vitest run;", may],
+    ['vitest run -t "a || true || b"', may],
+    ["vitest run | tee report", may],
+  ].entries()) {
+    check(
+      `known-result-${index}`,
+      withConfig({}, (pkg) => (pkg.scripts["test:unit"] = command)),
+      status === "pass" ? 0 : 1,
+      finding("frontend.script-unit", status),
+    );
+  }
+  const clippy =
+    "cargo clippy --workspace --all-targets --locked -- -D warnings";
+  for (const [name, command, status] of [
+    ["hidden", `${clippy} || true`, "fail"],
+    ["message", `${clippy}; echo done`, "pass"],
+    ["exit", `${clippy} || exit 1`, "pass"],
+  ]) {
+    checkRust(
+      `result-${name}-recipe`,
+      edit("justfile", clippy, command),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+    checkRust(
+      `result-${name}-workflow`,
+      all(
+        edit("justfile", clippy, "cargo build"),
+        write(".github/workflows/ci.yml", `      - run: ${command}\n`),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+  }
+
+  // Each line of a recipe has its own result, and the recipe stops at the first error.
+  checkRust(
+    "ci-recipe-with-a-message-at-the-end",
+    all(
+      withDecisions({ profiles: ["rust-api", "production-service"] }),
+      write(
+        "justfile",
+        `ci:\n${recipes.map((line) => `    ${line}\n`).join("")}    echo done\n`,
+      ),
+    ),
+    1,
+    finding("production.script-ci", "pass"),
+  );
+
+  // A test or a comment proves nothing about the program.
+  const limit = "\t\tReadHeaderTimeout: 5 * time.Second,\n";
+  for (const [name, mutate] of [
+    ["test", write("internal/app/limits_test.go", `package app\n${limit}`)],
+    ["comment", write("internal/app/limits.go", `package app\n//${limit}`)],
+  ]) {
+    checkGo(
+      `limits-only-in-a-${name}`,
+      all(edit("cmd/api/main.go", limit, ""), mutate),
+      1,
+      finding("go-api.server-limits", "fail"),
+    );
+  }
+  for (const path of [
+    "tests/helpers.py",
+    "src/api/test_app.py",
+    "conftest.py",
+  ]) {
+    checkPython(
+      `limits-only-in-${path.replaceAll("/", "-")}`,
+      all(
+        edit("src/api/app.py", "max_body_size=1024 * 1024", ""),
+        write(path, "app = FastAPI(max_body_size=1)\n"),
+      ),
+      1,
+      finding("python-api.body-limit", "fail"),
+    );
+  }
+  check(
+    "commented-browser-test",
+    write("e2e/smoke.spec.ts", '// test("opens", async () => {});\n'),
+    1,
+    finding("browser.e2e-suite", "fail"),
+  );
+
+  // What an independent review found: first the healthy projects.
+  const inParent = (path, text) => (project) =>
+    write(path, text)(resolve(project, "../.."));
+  check(
+    "monorepo-without-git/apps/web",
+    inParent("package.json", '{ "workspaces": ["apps/*"] }'),
+    0,
+    /"status": "pass"/,
+  );
+  checkRust(
+    "monorepo-without-git/apps/api",
+    inParent("Cargo.toml", '[workspace]\nmembers = ["apps/*"]\n'),
+    0,
+    /"status": "pass"/,
+  );
+  check("folder-that-does-not-exist", () => {}, 2, /No such folder: /, [
+    "--project",
+    resolve(temporaryRoot, "nowhere"),
+  ]);
+  for (const [name, text, project] of [
+    ["root", "catalog:\n  react: 19.3.1\n", null],
+    ["own", "catalog:\n  vue: ^3\n", "catalog:\n  react: 19.3.1\n"],
+  ]) {
+    check(
+      `catalog-in-${name}/apps/web`,
+      all(
+        inMonorepo(true),
+        inParent("pnpm-workspace.yaml", `packages:\n  - apps/*\n${text}`),
+        react19("catalog:"),
+        project ? write("pnpm-workspace.yaml", project) : () => {},
+      ),
+      0,
+      finding("frontend.react", "pass"),
+    );
+  }
+  check(
+    "tool-in-root-with-a-range/apps/web",
+    all(
+      toolsInRoot({ vitest: ">=5.0.0" }),
+      inParent(
+        "pnpm-lock.yaml",
+        "importers:\n\n  .:\n    devDependencies:\n      vitest:\n        specifier: '>=5.0.0'\n        version: 5.1.2\n",
+      ),
+    ),
+    0,
+    finding("frontend.vitest", "pass"),
+  );
+  check(
+    "workspace-package-in-yarn",
+    all(
+      remove("pnpm-lock.yaml"),
+      withConfig({}, (pkg) => (pkg.devDependencies.vite = "workspace:*")),
+      write(
+        "yarn.lock",
+        '"vite@workspace:*, vite@workspace:packages/vite":\n  version: 0.0.0-use.local\n',
+      ),
+    ),
+    0,
+    finding("frontend.vite", "pass"),
+  );
+  check(
+    "broken-member",
+    inWorkspace(write("packages/ui/package.json", "{ nope")),
+    0,
+    /"status": "pass"/,
+  );
+  check(
+    "member-in-a-test",
+    all(
+      write("pnpm-workspace.yaml", "packages:\n  - packages/**\n"),
+      packageIn("packages/ui/test/old", "redux"),
+    ),
+    0,
+    /^(?![^]*banned-in-members)[^]*"status": "pass"/,
+  );
+  check(
+    "expired-waiver-and-a-member",
+    inWorkspace(
+      withConfig({ waivers: [{ ...leaves("redux"), expires: "2020-01-01" }] }),
+      packageIn("packages/ui", "redux"),
+    ),
+    0,
+    /"id": "core\.banned-in-members"/,
+  );
+  for (const [name, command, status] of [
+    ["set-e", "set -e; vitest run; echo done", may],
+    ["set-e-without-work", "set -e; echo done", never],
+    ["background", "echo Building & vite build", may],
+    ["redirection", "echo ok 2>&1", never],
+    ["redirection-of-both", "echo ok &> log", never],
+    ["redirection-of-work", "vitest run 2>&1", may],
+    ["background-and-message", "vitest run & echo started", never],
+  ]) {
+    check(
+      `known-result-${name}`,
+      withConfig({}, (pkg) => (pkg.scripts["test:unit"] = command)),
+      status === "pass" ? 0 : 1,
+      finding("frontend.script-unit", status),
+    );
+  }
+  checkRust(
+    "mise-task-with-lines",
+    all(
+      withDecisions({ profiles: ["rust-api", "production-service"] }),
+      remove("justfile"),
+      write(
+        "mise.toml",
+        `[tasks.ci]\nrun = """\n${recipes.join("\n")}\necho all good\n"""\n`,
+      ),
+    ),
+    1,
+    finding("production.script-ci", "pass"),
+  );
+  const starts = (command) => edit("justfile", "golangci-lint run", command);
+  checkGo(
+    "go-run-with-a-file",
+    all(
+      starts("go run -race ./tools/lint/main.go"),
+      write("tools/lint/main.go", startsLint),
+    ),
+    0,
+    finding("go.lint", "pass"),
+  );
+  checkGo(
+    "go-run-outside",
+    all(starts("go run ./../go-run-outside-lint"), (project) =>
+      write("main.go", startsLint)(resolve(project, "../go-run-outside-lint")),
+    ),
+    1,
+    new RegExp(`^(?![^]*"not_read")[^]*${finding("go.lint", "fail").source}`),
+  );
+  checkGo(
+    "go-work-with-a-neighbour",
+    all(
+      write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t../neighbour\n)\n"),
+      (project) =>
+        write(
+          "go.mod",
+          "module example.com/neighbour\n\ngo 1.20\n",
+        )(resolve(project, "../neighbour")),
+      (project) => mkdirSync(resolve(project, ".git")),
+    ),
+    0,
+    /"path": "\.\.\/neighbour\/go\.mod",\s*"reason": "is outside the project"/,
+  );
+  if (process.platform !== "win32") {
+    check(
+      "tsconfig-link-inside",
+      all(rename("tsconfig.json", "config/tsconfig.json"), (project) =>
+        symlinkSync("config/tsconfig.json", resolve(project, "tsconfig.json")),
+      ),
+      0,
+      finding("frontend.typescript-config", "pass"),
+    );
+    check(
+      "link-to-a-folder-with-points",
+      all(write("..data/just", "ci:\n    vitest run\n"), (project) =>
+        symlinkSync("..data/just", resolve(project, "justfile")),
+      ),
+      0,
+      /^(?![^]*"not_read")/,
+    );
+    check(
+      "pipe-is-listed",
+      all(remove("vite.config.ts"), (project) =>
+        execFileSync("mkfifo", [resolve(project, "vite.config.ts")]),
+      ),
+      1,
+      /"path": "vite\.config\.ts",\s*"reason": "is not a normal file"/,
+    );
+  }
+
+  // Then what still passed.
+  for (const [name, specifier, status] of [
+    ["old-tag", "github:facebook/react#v18.0.0", "fail"],
+    ["old-tag-without-host", "facebook/react#v18.0.0", "fail"],
+    ["old-semver", "github:facebook/react#semver:^18.0.0", "fail"],
+    ["new-tag", "github:facebook/react#v19.3.1", "pass"],
+    ["branch", "github:facebook/react#main", "pass"],
+  ]) {
+    check(
+      `git-${name}`,
+      react19(specifier),
+      status === "pass" ? 0 : 1,
+      finding("frontend.react", status),
+    );
+  }
+  for (const [name, before, status] of [
+    ["block-comment", "/*\n#![forbid(unsafe_code)]\n*/\n", "fail"],
+    [
+      "raw-string",
+      'const X: &str = r#"\n#![forbid(unsafe_code)]\n"#;\n',
+      "fail",
+    ],
+    [
+      "after-docs",
+      "//! Docs.\n#![cfg_attr(docsrs, feature(doc_cfg))]\n#![forbid(\n    unsafe_code\n)]\n",
+      "pass",
+    ],
+  ]) {
+    checkRust(
+      `forbid-in-a-${name}`,
+      all(
+        edit("Cargo.toml", 'unsafe_code = "forbid"', ""),
+        remove("src"),
+        write("src/main.rs", `${before}fn main() {}\n`),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.unsafe-code", status),
+    );
+  }
+  checkGo(
+    "printed-in-a-program",
+    all(
+      starts("go run ./tools/lint"),
+      write(
+        "tools/lint/main.go",
+        'package main\n\nfunc main() {\n\tfmt.Println("install golangci-lint run it")\n}\n',
+      ),
+    ),
+    1,
+    finding("go.lint", "fail"),
+  );
+  for (const [name, text, status] of [
+    [
+      "name-of-a-step",
+      "- script: cargo build\n  displayName: cargo test\n",
+      "fail",
+    ],
+    ["comment-at-the-end", "- run: cargo nextest run # cargo test\n", "fail"],
+    [
+      "filter-after-a-package",
+      "- run: cargo test --package api health\n",
+      "fail",
+    ],
+    ["package", "- run: cargo test --package api --features a,b\n", "pass"],
+    ["exclude", "- run: cargo test --workspace --exclude api 2>&1\n", "pass"],
+    ["threads", "- run: cargo test -p api -- --test-threads 1\n", "pass"],
+    ["name-and-command", "- { name: tests, run: cargo test }\n", "pass"],
+  ]) {
+    checkRust(
+      `doctest-${name}`,
+      all(
+        edit("justfile", docTests, "cargo build"),
+        write("azure-pipelines.yml", text),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.doctest", status),
+    );
+  }
+  checkGo(
+    "limits-only-in-a-block-comment",
+    edit("cmd/api/main.go", limit, `/*\n${limit}*/\n`),
+    1,
+    finding("go-api.server-limits", "fail"),
+  );
+  check(
+    "globs-are-not-comments",
+    all(
+      withConfig({ profiles: ["pwa"] }),
+      write(
+        "vite.config.ts",
+        'export default { a: ["src/*.ts"], plugins: [VitePWA()], b: ["e2e/*/x"] };\n',
+      ),
+    ),
+    1,
+    finding("pwa.manifest", "pass"),
+  );
+
+  // The second look: a large lockfile, other forms of a comment, and other ways to start a command.
+  const growing = (path) => (project) =>
+    append(path, `#${" ".repeat(6_000_000)}`)(project);
+  check("large-lockfile", growing("pnpm-lock.yaml"), 0, /"status": "pass"/);
+  checkRust("large-lockfile", growing("Cargo.lock"), 0, /"status": "pass"/);
+  checkPython("large-lockfile", growing("uv.lock"), 0, /"status": "pass"/);
+  const workflow = ".github/workflows/ci.yml";
+  const action = (name, fields) =>
+    write(
+      workflow,
+      `steps:\n  - name: Run cargo clippy\n    uses: ${name}\n    with:${fields}\n  - run: cargo build\n`,
+    );
+  for (const [name, from, mutate, id, status] of [
+    [
+      "cargo-clippy",
+      clippy,
+      action(
+        "actions-rs/cargo@v1",
+        "\n      command: clippy\n      args: -- -D warnings",
+      ),
+      "rust.clippy",
+      "pass",
+    ],
+    [
+      "cargo-build",
+      clippy,
+      action("actions-rs/cargo@v1", "\n      command: build"),
+      "rust.clippy",
+      "fail",
+    ],
+    [
+      "cargo-fmt",
+      "cargo fmt --all --check",
+      action(
+        "actions-rs/cargo@v1",
+        " { command: fmt, args: --all -- --check }",
+      ),
+      "rust.format",
+      "pass",
+    ],
+    [
+      "rustfmt",
+      "cargo fmt --all --check",
+      action("actions-rust-lang/rustfmt@v1", " {}"),
+      "rust.format",
+      "pass",
+    ],
+  ]) {
+    checkRust(
+      `action-${name}`,
+      all(edit("justfile", from, "cargo build"), mutate),
+      status === "pass" ? 0 : 1,
+      finding(id, status),
+    );
+  }
+  const goHead = (text) =>
+    all(
+      edit("cmd/api/main.go", "package main\n", `package main\n\n${text}\n`),
+      append("cmd/api/main.go", 'var cron = "*/5 * * * *"\n\n/* The end. */'),
+    );
+  for (const [name, text] of [
+    ["line-comment", "// Serves GET /* from the embedded files."],
+    ["string", 'var route = "GET /*"'],
+    ["escaped-string", 'var route = "\\" /*"'],
+    ["lines-in-a-string", "var route = `a\n /* b`"],
+    ["character", "var quote = '\"'"],
+    ["open-string", "var route = `a \\`"],
+  ]) {
+    checkGo(`comment-in-a-${name}`, goHead(text), 0, /"status": "pass"/);
+  }
+  check(
+    "comment-in-a-browser-test",
+    (project) => {
+      const path = "e2e/smoke.spec.ts";
+      const text = readFileSync(resolve(project, path), "utf8");
+      write(
+        path,
+        `// Blocks /* of the API.\n${text}\nconst accept = 'text/html, */*';\n`,
+      )(project);
+    },
+    0,
+    /"status": "pass"/,
+  );
+  for (const [name, command] of [
+    ["hash-in-quotes", 'echo "Step # 1" && golangci-lint run'],
+    ["hash-in-an-expression", "sed 's/ # .*//' a > b && golangci-lint run"],
+  ]) {
+    checkGo(`comment-${name}`, starts(command), 0, finding("go.lint", "pass"));
+  }
+  checkGo(
+    "comment-after-the-command",
+    starts("go build # golangci-lint run"),
+    1,
+    finding("go.lint", "fail"),
+  );
+  for (const [name, manifest, status] of [
+    [
+      "lint-staged",
+      '{ "lint-staged": { "*.go": ["golangci-lint run"] } }',
+      "pass",
+    ],
+    ["scripts", '{ "scripts": { "lint": "golangci-lint run" } }', "pass"],
+    ["description", '{ "description": "golangci-lint run" }', "fail"],
+  ]) {
+    checkGo(
+      `lint-in-package-json-${name}`,
+      all(starts("go build"), write("package.json", manifest)),
+      status === "pass" ? 0 : 1,
+      finding("go.lint", status),
+    );
+  }
+  checkGo(
+    "recipe-named-title",
+    all(starts("go build"), write("Makefile", "title: ; golangci-lint run\n")),
+    0,
+    finding("go.lint", "pass"),
+  );
+  check(
+    "known-result-errexit",
+    withConfig({}, (pkg) => {
+      pkg.scripts["test:unit"] = "set -o errexit; vitest run; echo done";
+    }),
+    0,
+    finding("frontend.script-unit", "pass"),
+  );
+  const xtaskWith = (body) =>
+    all(
+      edit("justfile", docTests, "cargo xtask"),
+      write("xtask/src/main.rs", `fn main() -> Result<()> {\n${body}\n}\n`),
+    );
+  for (const [name, body, status] of [
+    [
+      "status",
+      '    Command::new("cargo").args(["test", "--workspace"]).status()?;',
+      "pass",
+    ],
+    ["macro", '    cmd!(sh, "cargo test --workspace").run()?;', "pass"],
+    [
+      "lines",
+      '    Command::new("cargo")\n        // Here.\n        .current_dir(root())\n        .env("A", "1")\n        .arg("test")\n        .args([\n            "--workspace",\n        ])\n        .status()?;',
+      "pass",
+    ],
+    [
+      "filter",
+      '    Command::new("cargo").args(["test", "health"]).status()?;',
+      "fail",
+    ],
+    ["error", '    build().expect("run cargo test first");', "fail"],
+  ]) {
+    checkRust(
+      `xtask-doctest-${name}`,
+      xtaskWith(body),
+      status === "pass" ? 0 : 1,
+      finding("rust.doctest", status),
+    );
+  }
+  for (const [name, body, status] of [
+    [
+      "one-line",
+      '\tif err := exec.Command("golangci-lint", "run").Run(); err != nil { log.Fatal(err) }',
+      "pass",
+    ],
+    [
+      "print-over-lines",
+      '\tfmt.Println(\n\t\t"use golangci-lint run",\n\t)',
+      "fail",
+    ],
+  ]) {
+    checkGo(
+      `lint-in-a-program-${name}`,
+      lintWith(
+        "tools/lint/main.go",
+        `package main\n\nfunc main() {\n${body}\n}\n`,
+      ),
+      status === "pass" ? 0 : 1,
+      finding("go.lint", status),
+    );
+  }
+  for (const [command, status] of [
+    ["cargo test --workspace\r", "pass"],
+    ['cargo test --features "a b"', "pass"],
+    ["cargo test --target ${{ matrix.target }}", "pass"],
+    ["cargo test --artifact-dir out", "pass"],
+    ["cargo test -- --format json --color always", "pass"],
+    ["cargo test {{args}}", "pass"],
+    ["cargo test $(ARGS)", "pass"],
+    ["cargo test -h", "fail"],
+    ['cargo test --features "a b" health', "fail"],
+  ]) {
+    checkRust(
+      `doctest-form-${command.replaceAll(/\W+/g, "-")}`,
+      all(
+        edit("justfile", docTests, "cargo build"),
+        write(workflow, `  - run: ${command}\n  - run: cargo build\n`),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.doctest", status),
+    );
+  }
+  // Without a repository, `go.work` says what belongs together.
+  const besides = (name) => (project) => {
+    const folder = `${name}-lib`;
+    write("go.work", `go 1.27.5\n\nuse (\n\t.\n\t../${folder}\n)\n`)(project);
+    write(
+      "go.mod",
+      "module example.com/lib\n\ngo 1.27.5\n\nrequire github.com/dgrijalva/jwt-go v3.2.0\n",
+    )(resolve(project, "..", folder));
+  };
+  checkGo(
+    "neighbour-without-git",
+    besides("without-git"),
+    1,
+    banned("fail", "github\\.com/dgrijalva/jwt-go@3\\.2\\.0"),
+  );
+  if (process.platform !== "win32") {
+    const elsewhere = resolve(temporaryRoot, "folder-of-another-project");
+    mkdirSync(elsewhere);
+    writeFileSync(resolve(elsewhere, "customer.yml"), "- run: x\n");
+    check(
+      "folder-outside-shows-no-names",
+      (project) => {
+        mkdirSync(resolve(project, ".github"));
+        symlinkSync(elsewhere, resolve(project, ".github/workflows"));
+      },
+      0,
+      /^(?![^]*customer)[^]*"path": "\.github\/workflows",\s*"reason": "is outside the project"/,
+    );
+    check(
+      "link-to-itself",
+      (project) => symlinkSync("justfile", resolve(project, "justfile")),
+      0,
+      /"reason": "is a link to itself"/,
+    );
+  }
+
+  // The third look: the forms of an action, comments that are none, and Jenkins.
+  const inWorkflow = (from, text) =>
+    all(edit("justfile", from, "cargo build"), write(workflow, text));
+  for (const [name, text, status] of [
+    [
+      "commented-step",
+      "- run: ./build\n#  - uses: actions-rs/cargo@v1\n#    with:\n#      command: clippy\n",
+      "fail",
+    ],
+    [
+      "commented-field",
+      "- uses: actions-rs/cargo@v1\n  with:\n    # command: clippy\n    command: build\n",
+      "fail",
+    ],
+    [
+      "other-action",
+      "- uses: x/y@v1\n  with:\n    command: clippy\n- uses: actions-rs/cargo@v1\n  with:\n    command: build\n",
+      "fail",
+    ],
+    ["clippy-action", "- uses: giraffate/clippy-action@v1\n", "pass"],
+    ["clippy-check", "- uses: actions-rs-plus/clippy-check@v2\n", "pass"],
+    ["rs-clippy-check", "- uses: clechasseur/rs-clippy-check@v4\n", "pass"],
+  ]) {
+    checkRust(
+      `clippy-in-an-action-${name}`,
+      inWorkflow(clippy, text),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+  }
+  checkRust(
+    "list-over-lines-in-a-program",
+    all(
+      edit("justfile", "cargo fmt --all --check", "cargo xtask"),
+      write(
+        "xtask/src/main.rs",
+        'fn main() {\n    Command::new("cargo")\n        .args([\n            "fmt",\n            "--all",\n            "--check",\n        ])\n        .status();\n}\n',
+      ),
+    ),
+    0,
+    finding("rust.format", "pass"),
+  );
+  for (const [name, before] of [
+    ["folded", " >-\n      --all"],
+    ["indented", " >2-\n      --all"],
+    ["plain", " --all"],
+  ]) {
+    checkRust(
+      `arguments-over-lines-${name}`,
+      inWorkflow(
+        "cargo fmt --all --check",
+        `- uses: actions-rs/cargo@v1\n  with:\n    command: fmt\n    args:${before}\n      -- --check\n- run: x\n`,
+      ),
+      0,
+      finding("rust.format", "pass"),
+    );
+  }
+  checkRust(
+    "arguments-over-lines-with-a-filter",
+    inWorkflow(
+      docTests,
+      "- uses: actions-rs/cargo@v1\n  with:\n    command: test\n    args: >-\n      health\n",
+    ),
+    1,
+    finding("rust.doctest", "fail"),
+  );
+  for (const [name, command, status] of [
+    ["echo", "echo 'skipping cargo clippy'", "fail"],
+    ["comment", "sh '''\n# cargo clippy\n'''", "fail"],
+    ["hidden", "sh 'cargo clippy || true'", "fail"],
+    ["shell", "sh 'cargo clippy --all-targets' // Here.", "pass"],
+    ["lines", "sh '''\n      cargo clippy\n    '''", "pass"],
+    ["fields", "sh(script: 'cargo clippy', returnStatus: false)", "pass"],
+    ["quotes", 'sh "echo \\"x\\" && cargo clippy"', "pass"],
+    ["stage", "stage('cargo clippy') { steps { sh 'x' } }", "fail"],
+    ["one-line", "steps { echo 'no cargo clippy' }", "fail"],
+    ["one-line-command", "stage('x') { steps { sh 'cargo clippy' } }", "pass"],
+  ]) {
+    checkRust(
+      `jenkins-${name}`,
+      all(
+        edit("justfile", clippy, "cargo build"),
+        write(
+          "Jenkinsfile",
+          `stage('x') {\n  steps {\n    ${command}\n  }\n}\n`,
+        ),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.clippy", status),
+    );
+  }
+  for (const [name, text] of [
+    ["unstable", "- run: cargo test -- --format=json -Z unstable-options\n"],
+    ["list", "script: [cargo test, cargo build]\n"],
+  ]) {
+    checkRust(
+      `doctest-in-a-${name}`,
+      inWorkflow(docTests, text),
+      0,
+      finding("rust.doctest", "pass"),
+    );
+  }
+  for (const [name, line] of [
+    ["expression", "const x = /[/*]/g;"],
+    ["page", "const x = <p>Routes: /* and /api</p>;"],
+    ["backtick", "const x = /`/g; const y = `a /* b`;"],
+    ["template", "const x = `a ${`b /* c`} d`;"],
+    ["apostrophe", "const x = <p>Don't /* do</p>;"],
+  ]) {
+    check(
+      `no-comment-in-an-${name}`,
+      (project) => {
+        const path = "e2e/smoke.spec.ts";
+        const text = readFileSync(resolve(project, path), "utf8");
+        write(path, `${line}\n${text}`)(project);
+      },
+      0,
+      finding("browser.e2e-suite", "pass"),
+    );
+  }
+  check(
+    "no-comment-in-a-closed-expression",
+    write(
+      "e2e/smoke.spec.ts",
+      'const x = /[/*]/g;\ntest("opens", async () => {});\nconst accept = "*/*";\n',
+    ),
+    0,
+    finding("browser.e2e-suite", "pass"),
+  );
+  checkRust(
+    "forbid-after-a-raw-string",
+    all(
+      edit("Cargo.toml", 'unsafe_code = "forbid"', ""),
+      remove("src"),
+      write(
+        "src/main.rs",
+        '#![doc = r#"a "\n /* b"#]\n#![forbid(unsafe_code)]\nfn main() {}\n/* The end. */\n',
+      ),
+    ),
+    0,
+    finding("rust.unsafe-code", "pass"),
+  );
+  checkRust(
+    "comment-after-a-lifetime",
+    all(
+      edit("justfile", clippy, "cargo xtask"),
+      write(
+        "xtask/src/main.rs",
+        "fn main() {}\nfn a<'a>() {} // cargo clippy isn't here\n",
+      ),
+    ),
+    1,
+    finding("rust.clippy", "fail"),
+  );
+  checkGo(
+    "no-escape-in-a-raw-string",
+    goHead("var a = `\\`\nvar b = `src /* all`"),
+    0,
+    /"status": "pass"/,
+  );
+  if (process.platform !== "win32") {
+    checkGo(
+      "neighbour-without-git-is-a-link",
+      all(
+        write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t./lib\n)\n"),
+        (project) => {
+          const name = "module-of-another-project";
+          write(
+            name,
+            "module example.com/customer\n\ngo 1.20\n",
+          )(resolve(project, ".."));
+          mkdirSync(resolve(project, "lib"));
+          symlinkSync(`../../${name}`, resolve(project, "lib/go.mod"));
+        },
+      ),
+      2,
+      /^(?![^]*customer)[^]*lib\/go\.mod is outside the project/,
+    );
+    checkGo(
+      "neighbour-without-git-opens-no-link",
+      all(
+        withDecisions({ profiles: ["go-api", "production-service"] }),
+        write("go.work", "go 1.27.5\n\nuse (\n\t.\n\t../private\n)\n"),
+        (project) => {
+          const folder = resolve(project, "../private");
+          write("go.mod", "module example.com/p\n\ngo 1.27.5\n")(folder);
+          write("justfile", "ci:\n    deploy --token hunter2\n")(folder);
+          remove("justfile")(project);
+          symlinkSync("../private/justfile", resolve(project, "justfile"));
+        },
+      ),
+      1,
+      /^(?![^]*hunter2)[^]*"path": "justfile",\s*"reason": "is outside the project"/,
+    );
+  }
+
+  // And the hostile ones. Each of them took minutes, or never ended. A case has 60 seconds.
+  const first = (line) => (project) => {
+    const path = resolve(project, "justfile");
+    writeFileSync(path, `x:\n    ${line}\n\n${readFileSync(path, "utf8")}`);
+  };
+  check(
+    "slow-folders-of-a-workspace",
+    all(
+      withConfig({}, (pkg) => {
+        pkg.workspaces = [`${"**/".repeat(12)}zz`, `${"*a".repeat(40)}b`];
+      }),
+      write(`${"a/".repeat(40)}package.json`, "{}"),
+      write(`${"a".repeat(200)}/package.json`, "{}"),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  checkReport(
+    "slow-text",
+    withConfig(
+      {},
+      (pkg) => (pkg.scripts["test:unit"] = `vitest ${"\\".repeat(500_000)}`),
+    ),
+    0,
+    /^- Status: \*\*PASS\*\*/m,
+  );
+  for (const [name, checkStack, line] of [
+    ["cargo-run", checkRust, "cargo run ".repeat(100_000)],
+    ["cargo-test", checkRust, "cargo test  --lib ".repeat(100_000)],
+    ["quotes", checkRust, '"\\'.repeat(500_000)],
+    ["lint-options", checkGo, `golangci-lint${" --a".repeat(60)} x`],
+    ["uv-options", checkPython, `uv${" --a".repeat(60)} x`],
+  ]) {
+    checkStack(`slow-${name}`, first(line), 0, /"status": "pass"/);
+  }
+  for (const [name, text] of [
+    ["comments", " /*"],
+    ["escapes", "`\\`"],
+    ["quotes", '"\\'],
+  ]) {
+    checkGo(
+      `slow-${name}`,
+      write("internal/app/slow.go", `package app\n${text.repeat(500_000)}`),
+      0,
+      /"status": "pass"/,
+    );
+  }
+  checkGo(
+    "slow-program",
+    all(
+      first("go run ./tools/slow"),
+      write(
+        "tools/slow/main.go",
+        `package main\n${"\n".repeat(500_000)}${"fmt.Println(".repeat(200_000)}`,
+      ),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  for (const [name, text] of [
+    ["lines", "\n"],
+    ["returns", "\r"],
+  ]) {
+    check(
+      `slow-${name}-in-a-name`,
+      withConfig({ decisions: [keep(`a${text.repeat(400_000)}b`)] }),
+      2,
+      /is not a banned package/,
+    );
+  }
+  check(
+    "slow-workflow",
+    write(".github/workflows/ci.yml", "\n".repeat(400_000)),
+    0,
+    /"status": "pass"/,
+  );
+  check(
+    "slow-script",
+    withConfig({}, (pkg) => {
+      pkg.scripts["test:unit"] = `vitest run${"\n".repeat(400_000)}x`;
+    }),
+    0,
+    /"status": "pass"/,
+  );
+  checkRust(
+    "slow-jenkins",
+    write("Jenkinsfile", `${`sh ${"'".repeat(4_900)}\ry\n`.repeat(200)}`),
+    0,
+    /"status": "pass"/,
+  );
+  checkRust(
+    "slow-names",
+    write(".github/workflows/ci.yml", `${"a-".repeat(2_400)}\n`.repeat(1_000)),
+    0,
+    /"status": "pass"/,
+  );
+  checkRust(
+    "slow-recipe",
+    append("justfile", "a".repeat(400_000)),
+    0,
+    /"status": "pass"/,
+  );
+  checkPython(
+    "slow-version",
+    write(".python-version", `${"1".repeat(400_000)}\n`),
+    0,
+    finding("python.toolchain", "pass"),
+  );
+  checkPython(
+    "slow-hooks",
+    all(
+      append("justfile", "hooks:\n    pre-commit run"),
+      write(".pre-commit-config.yaml", "\n".repeat(400_000)),
+    ),
+    0,
+    /"status": "pass"/,
+  );
+  // No line of its own, and no command in a line.
+  const noCommand = /^(?![^]*^\s*::)(?![^]*##\w*(?:\.\w+)?\[)[^]/m;
+  for (const [name, mutate, status] of [
+    ["package-json", write("package.json", "\n::error file=x::owned"), 2],
+    [
+      "name-in-a-decision",
+      withConfig({ decisions: [keep("a\n::error::owned")] }),
+      2,
+    ],
+    [
+      "azure",
+      withConfig({}, (pkg) => {
+        pkg.dependencies.redux = "##vso[task.setvariable variable=x]y";
+      }),
+      1,
+    ],
+  ]) {
+    checkReport(`command-in-${name}`, mutate, status, noCommand);
+  }
+  // Values that are not what a manifest should have.
+  check(
+    "address-with-a-wrong-escape",
+    withConfig({}, (pkg) => {
+      pkg.dependencies.x = "https://r.example/%zz/-/foo-1.2.3.tgz";
+    }),
+    0,
+    /"status": "pass"/,
+  );
+  for (const [name, table] of [
+    ["bin", '[bin]\nname = "x"'],
+    ["lib", "[lib]\npath = 5"],
+  ]) {
+    checkRust(
+      `manifest-with-a-wrong-${name}`,
+      append("Cargo.toml", table),
+      0,
+      /"status": "pass"/,
+    );
+  }
+
+  // Exceptions for everything do not make an empty folder conform.
+  const everything = ["frontend.json", "browser-app.json"]
+    .flatMap(requirementsOf)
+    .map(({ id }) => decision(id));
+  check(
+    "empty-folder",
+    (project) => {
+      withDecisions({ decisions: everything })(project);
+      for (const name of readdirSync(project)) {
+        if (name !== "blueprint.config.json") remove(name)(project);
+      }
+    },
+    2,
+    /Nothing in \S+ proves any requirement/,
+  );
+  check(
+    "exception-for-each-other-requirement",
+    withDecisions({
+      decisions: everything.filter(({ id }) => id !== "frontend.package-json"),
+    }),
+    0,
+    /"status": "pass"/,
+  );
+
   await runCases();
+  assert.deepEqual(
+    unproven(),
+    [],
+    "Add a case for each requirement that has none",
+  );
 } finally {
+  for (const folder of locked) chmodSync(folder, 0o755);
   rmSync(temporaryRoot, { recursive: true, force: true });
 }
 

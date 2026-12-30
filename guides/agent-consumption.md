@@ -56,8 +56,8 @@ result without a review.
 The report keeps two things apart:
 
 - **Evidence score:** the expected files, versions, and scripts exist. It does not
-  prove that they work. A script that only prints or returns success (`echo ok`,
-  `true`) counts as missing.
+  prove that they work. A script whose result is known before it runs (`echo ok`, `vitest run || true`, or the `exit 1` of
+  `npm init`) counts as missing. In Go, TypeScript, JavaScript, and Python, so does a text that is only in a comment.
 - **Executed checks:** with `--run`, the checker also runs the project's own
   `typecheck`, `lint`, `test:unit`, and `build` scripts, and fails if one fails. It
   never runs `deploy` or `preview`.
@@ -78,6 +78,11 @@ check passed; `1` means conformance failed; `2`
 means the checker could not run, for example because the configuration targets
 another major version or resolves to no stack profile.
 
+The checker reads only normal files. A link must stay inside the repository or, without one, inside the workspace. Something else, such as a
+pipe, or a folder that it has no permission to read, counts as missing, and the report lists it (`not_read`). When it is a manifest, a
+lockfile of Cargo, or `mise.toml`, or can hold a member of the workspace, the check stops with `2`, because nobody can say that this part conforms. A module of
+Go in another repository, which a `go.work` uses on one computer, is only listed: check that repository on its own.
+
 The checker validates the consuming `blueprint.config.json` against its JSON
 Schema before honoring profiles or waivers, supports same-major backward-compatible
 `blueprint_version` checks (`version_notice` on minor/patch drift), enforces
@@ -96,6 +101,9 @@ without a workspace. Then only the range counts.
 
 For a project that uses none of the four stacks, do not run the checker: use [the practices for any stack](../agents/any-stack.md).
 
+**In a monorepo of npm packages,** run the checker in each application. A tool that is installed in the root of the workspace counts for all of them,
+and so does the version in a `catalog:`. In the root, a banned package in another member is only a warning, because an example can have another stack.
+
 The checker reads files and uses no network by itself. With `--run`, the tools of the project can use it. Another command,
 [`package`](../stack/security.md#packages-that-nobody-published), asks a public registry if a package exists.
 
@@ -106,10 +114,17 @@ Rust installed unless you add `--run`. It checks every member of a Cargo workspa
 takes each version from the lockfile.
 
 Cargo has no `scripts` field, so a check counts as evidence when a CI workflow, a
-`justfile`, a `Makefile`, `mise.toml`, or a script in `scripts/` runs it. A CI workflow is a file of
-GitHub Actions, or `.gitlab-ci.yml`. The `ci` command of
+`justfile`, a `Makefile`, `mise.toml`, or a script in `scripts/` runs it. The checker knows the files of GitHub Actions, GitLab,
+Forgejo, Gitea, Woodpecker, CircleCI, Buildkite, Cirrus, Drone, Travis, Azure Pipelines, Bitbucket, Jenkins, and Earthly.
+When one of them starts a program of the repository, as in `go run ./tools/lint` or `cargo xtask`, the checker reads the files of that folder
+too. The `ci` command of
 `production-service` may be a recipe or a task too. Commented or
 printed commands do not count.
+
+`cargo test` counts as the documentation tests, because it runs them. With a filter, or with a target such as `--lib` or
+`--all-targets`, Cargo skips them, so it does not count. The other tests need cargo-nextest.
+
+`#![forbid(unsafe_code)]` counts like the lints table when each library and program of the crate has it.
 
 ## Go Projects
 
@@ -182,8 +197,9 @@ Reports count decisions separately, so they stay visible. A requirement cannot h
 ```
 
 A package marked `unsafe` in [`stack.yaml`](../stack.yaml) has a known defect or no maintainer, so it accepts only a waiver with
-a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. Until its date, the waiver covers every
-other banned package, also one that somebody adds later. An
+a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. Name the packages in the waiver too,
+with the same field `packages`. Without names, the waiver covers every other banned package until its date, also one that somebody adds
+later. Versions of the checker before 4.13 refuse `packages` in a waiver. An
 [agent](project-stage.md) never writes this decision alone. Versions of the checker before 4.11 refuse `packages`.
 
 A decision keeps the library, and not an old version of it: the checker does not look for vulnerabilities, so keep a supported version

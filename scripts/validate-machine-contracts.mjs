@@ -10,6 +10,8 @@ import {
 } from "./lib/profile-graph.mjs";
 import {
   goContractFailures,
+  npmContractFailures,
+  npmPackages,
   pythonContractFailures,
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
@@ -102,6 +104,7 @@ for (const scenario of scenarios.scenarios) {
 failures.push(
   ...profileGraphFailures(profileDocuments),
   ...requirementIdFailures(profileDocuments),
+  ...npmContractFailures(npmPackages(stack), profileDocuments),
   ...rustContractFailures(stack, profileDocuments),
   ...goContractFailures(stack, profileDocuments),
   ...pythonContractFailures(stack, profileDocuments),

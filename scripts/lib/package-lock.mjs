@@ -3,9 +3,10 @@
 // `package.json` has a range, such as `^19.0.0`, and the lockfile has the version that everyone gets. The lockfile
 // counts only when it still agrees with the range in `package.json`: after a change without an install, it describes
 // another project. A lockfile that this module cannot read is never an error, only no evidence.
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import YAML from "yaml";
+import { readText } from "./project-files.mjs";
 
 const sections = [
   "dependencies",
@@ -110,13 +111,6 @@ const readers = {
   "bun.lockb": () => null,
 };
 
-// A link can point outside the project, or to a device that never ends.
-const MAX_BYTES = 50_000_000;
-const isReadable = (path) => {
-  const file = lstatSync(path);
-  return file.isFile() && file.size <= MAX_BYTES;
-};
-
 function readLockfile(roots) {
   const found = roots.flatMap((root) =>
     Object.keys(readers)
@@ -126,9 +120,7 @@ function readLockfile(roots) {
   // With two lockfiles, nothing says which one the install reads. npm ignores one that is left in a workspace member.
   if (found.length !== 1) return null;
   const [{ root, name }] = found;
-  const path = resolve(root, name);
-  if (!isReadable(path)) return null;
-  const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+  const text = readText(resolve(root, name)).replaceAll("\r\n", "\n");
   // A merge that nobody finished has the versions of both sides.
   if (/^<{7} /m.test(text)) return null;
   const place = relative(root, roots[0]).split(sep).join("/");

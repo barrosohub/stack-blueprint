@@ -55,7 +55,7 @@
         "description": "CI or a task runner runs golangci-lint, which also checks the formatting.",
         "name": "go:lint",
         "command": "golangci-lint run",
-        "pattern": "(?:\\bgolangci-lint|\\$[({]GOLANGCI_LINT[)}]\"?)(?:\\s+--?[\\w-]+(?:[= ][^\\s-]\\S*)?)*\\s+run\\b|\\bgolangci-lint-action\\b",
+        "pattern": "(?:\\bgolangci-lint|\\$[({]GOLANGCI_LINT[)}]\"?)(?:\\s+-[\\w-]+(?:[= ][^\\s-]\\S*)?)*\\s+run\\b|\\bgolangci-lint-action\\b",
         "severity": "error"
       },
       {

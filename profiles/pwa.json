@@ -25,8 +25,11 @@
           "public/manifest.json",
           "src/manifest.webmanifest",
           "vite.config.ts",
+          "vite.config.mts",
+          "vite.config.cts",
           "vite.config.js",
-          "vite.config.mts"
+          "vite.config.mjs",
+          "vite.config.cjs"
         ],
         "content_any_of": ["short_name", "VitePWA"],
         "severity": "error"
@@ -47,6 +50,13 @@
         "id": "pwa.offline-suite",
         "description": "Offline and update recovery behavior is covered.",
         "any_of": ["e2e/pwa.spec.ts", "tests/e2e/pwa.spec.ts"],
+        "other_places": {
+          "any_of": ["e2e/**/pwa.spec.ts", "tests/**/pwa.spec.ts"],
+          "content_any_of": [
+            "from \"@playwright/test\"",
+            "from '@playwright/test'"
+          ]
+        },
         "severity": "error"
       },
       {

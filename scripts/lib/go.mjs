@@ -1,6 +1,6 @@
 // Reads Go modules without running go, so a check needs only Node.js.
-import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { isInside, isThere, notRead, readText } from "./project-files.mjs";
 
 // The arguments of each directive, both `require a v1` and the lines of `require ( … )`.
 function directives(text) {
@@ -54,7 +54,7 @@ function afterReplacement(dependency, replaced) {
 }
 
 function readModule(path) {
-  const entries = directives(readFileSync(path, "utf8"));
+  const entries = directives(readText(path, { isNamed: true }));
   const replaced = replacements(entries);
   const values = (name) =>
     entries
@@ -91,15 +91,23 @@ function readModule(path) {
  * Every module that the project owns: those that its go.work uses, or its own go.mod.
  * Returns null when the project has neither file.
  */
-export function readGoProject(projectRoot) {
-  const workspace = resolve(projectRoot, "go.work");
-  const directories = existsSync(workspace)
-    ? directives(readFileSync(workspace, "utf8"))
+export function readGoProject(projectRoot, hasRepository) {
+  const workspace = readText(resolve(projectRoot, "go.work"));
+  const folders = workspace
+    ? directives(workspace)
         .filter(({ name }) => name === "use")
         .map(({ words }) => unquoted(words[0]))
     : ["."];
   const paths = [
-    ...new Set(directories.map((name) => resolve(projectRoot, name, "go.mod"))),
-  ].filter((path) => existsSync(path));
+    ...new Set(folders.map((name) => resolve(projectRoot, name, "go.mod"))),
+  ]
+    .filter(isThere)
+    // On one computer, a workspace can use the repository next to it, which has its own check. Without a repository, as
+    // in the build of an image, nobody can say which module is of another one.
+    .filter((path) => {
+      if (!hasRepository || isInside(path)) return true;
+      notRead.set(path, "is outside the project");
+      return false;
+    });
   return paths.length > 0 ? { modules: paths.map(readModule) } : null;
 }

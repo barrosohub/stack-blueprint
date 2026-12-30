@@ -24,6 +24,12 @@
         "id": "python-api.body-limit",
         "description": "The API limits the size of a request, because FastAPI and Flask have no limit by default. Django, Litestar, and aiohttp have one.",
         "any_of": ["**/*.py"],
+        "none_of": [
+          "**/tests/**",
+          "**/test_*.py",
+          "**/*_test.py",
+          "**/conftest.py"
+        ],
         "content_any_of": [
           "max_body_size",
           "from litestar",
@@ -38,6 +44,12 @@
         "id": "python-api.logs",
         "description": "Logs are structured, with one line of JSON for each event.",
         "any_of": ["**/*.py"],
+        "none_of": [
+          "**/tests/**",
+          "**/test_*.py",
+          "**/*_test.py",
+          "**/conftest.py"
+        ],
         "content_any_of": [
           "structlog",
           "pythonjsonlogger",

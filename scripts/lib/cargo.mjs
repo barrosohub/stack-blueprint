@@ -1,13 +1,15 @@
 // Reads Cargo projects without running cargo, so a check needs only Node.js.
-import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parse } from "smol-toml";
-import { globToRegExp } from "./glob.mjs";
+import { withoutCodeComments } from "./code-comments.mjs";
+import { globMatcher, pathIn } from "./glob.mjs";
+import { isThere, readText } from "./project-files.mjs";
 
 export function readToml(path) {
-  if (!existsSync(path)) return null;
+  const text = readText(path);
+  if (text === null) return null;
   try {
-    return parse(readFileSync(path, "utf8"));
+    return parse(text);
   } catch (error) {
     throw new Error(`Invalid TOML in ${path}: ${error.message.split("\n")[0]}`);
   }
@@ -71,10 +73,34 @@ function lockedVersions(lock, crateName) {
   );
 }
 
+// It comes before the code, with only comments and other attributes around it.
+const forbidsUnsafe = (text) =>
+  /^\s*(?:#!\[[^\]]*\]\s*)*?#!\[\s*forbid\s*\([^)]*\bunsafe_code\b/.test(
+    withoutCodeComments(text ?? "", ".rs"),
+  );
+
+// `#![forbid(unsafe_code)]` in a file covers only its own target, so each library and program needs it.
+function targetsForbidUnsafe(directory, manifest, projectFiles) {
+  const paths = [
+    manifest.lib?.path ?? "src/lib.rs",
+    "src/main.rs",
+    ...[manifest.bin ?? []].flat().map(({ path }) => path),
+    ...projectFiles.filter((path) =>
+      /^src\/bin\/(?:[^/]+|[^/]+\/main)\.rs$/.test(path),
+    ),
+  ].filter(
+    (path) => typeof path === "string" && isThere(resolve(directory, path)),
+  );
+  return (
+    paths.length > 0 &&
+    paths.every((path) => forbidsUnsafe(readText(resolve(directory, path))))
+  );
+}
+
 function memberDirectories(root, workspace, projectFiles) {
   const matches = (patterns, directory) =>
     (patterns ?? []).some((pattern) =>
-      globToRegExp(pattern.replace(/^\.\/|\/$/g, "")).test(directory),
+      globMatcher(pattern.replace(/^\.\/|\/$/g, "")).test(directory),
     );
   return projectFiles
     .filter((path) => path.endsWith("/Cargo.toml"))
@@ -103,6 +129,12 @@ export function readCargoProject(projectRoot, workspaceRoot, projectFiles) {
     : readToml(resolve(root, "Cargo.toml"))?.workspace;
   const lock = readToml(resolve(root, "Cargo.lock"));
 
+  const filesIn = (directory) => {
+    const start = pathIn(projectRoot, directory);
+    return projectFiles
+      .filter((path) => !start || path.startsWith(`${start}/`))
+      .map((path) => (start ? path.slice(start.length + 1) : path));
+  };
   const crates = new Map();
   const visit = (directory) => {
     if (crates.has(directory)) return;
@@ -116,8 +148,8 @@ export function readCargoProject(projectRoot, workspaceRoot, projectFiles) {
     crates.set(directory, {
       name: source.package.name,
       manifest: withInheritance(source, workspace),
-      library:
-        Boolean(source.lib) || existsSync(resolve(directory, "src/lib.rs")),
+      library: Boolean(source.lib) || isThere(resolve(directory, "src/lib.rs")),
+      forbidsUnsafe: targetsForbidUnsafe(directory, source, filesIn(directory)),
       dependencies: dependencies.map(({ name, version }) => ({
         name,
         // Without a lockfile, the manifest is the only evidence.

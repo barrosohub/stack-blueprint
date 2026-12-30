@@ -14,11 +14,34 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
-import { globToRegExp } from "./lib/glob.mjs";
+import { MAX_LINE, readAutomation } from "./lib/automation.mjs";
+import { withoutCodeComments } from "./lib/code-comments.mjs";
+import { globMatcher, pathIn, reaches } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
 import { installedVersionReader } from "./lib/package-lock.mjs";
+import {
+  entriesOf,
+  isThere,
+  lockedFolders,
+  MAX_BYTES,
+  notRead,
+  readEvidence,
+  readJson,
+  stayInside,
+} from "./lib/project-files.mjs";
+import {
+  catalogReader,
+  declaredPackages,
+  memberFolders,
+  readMember,
+} from "./lib/npm-packages.mjs";
+import { isPlaceholderLine, isPlaceholderScript } from "./lib/shell-result.mjs";
 import { runsUnitTests } from "./lib/unit-tests.mjs";
-import { declaresUvWorkspace, readPythonProject } from "./lib/python.mjs";
+import {
+  declaresUvWorkspace,
+  normalized,
+  readPythonProject,
+} from "./lib/python.mjs";
 import { pythonCommands } from "./lib/python-commands.mjs";
 import { watchedPackages } from "./lib/watching.mjs";
 
@@ -73,6 +96,12 @@ const stack = YAML.parse(
   readFileSync(resolve(blueprintRoot, "stack.yaml"), "utf8"),
 );
 
+const contract = JSON.parse(
+  readFileSync(resolve(blueprintRoot, "agent-contract.json"), "utf8"),
+);
+const blueprintPage = (path) =>
+  `https://github.com/barrosohub/stack-blueprint/blob/v${contract.blueprint_version}/${path}`;
+
 function bannedNames(field, entries = stack.banned) {
   return [...new Set(entries.flatMap((entry) => entry[field] ?? []))];
 }
@@ -80,8 +109,15 @@ function bannedNames(field, entries = stack.banned) {
 const BANNED = "core.no-banned-packages";
 const REGISTRIES = ["packages", "crates", "modules", "pypi"];
 
-// A project can keep a banned package that works, but not one with a known defect or without a maintainer.
-function checkKeptPackages(decisions) {
+// A Go module has another name in each major version, `jwt-go/v4`, and PyPI reads `Python_Jose` as `python-jose`.
+const withoutMajor = (module) => module.replace(/\/v\d+$/, "");
+const bannedInPyPI = new Set(bannedNames("pypi"));
+const canonicalName = (name) =>
+  bannedInPyPI.has(normalized(name)) ? normalized(name) : withoutMajor(name);
+
+// A project can keep a banned package that works, but not one with a known defect or without a maintainer. That one can
+// only wait for a date, in a waiver.
+function checkNamedPackages(exceptions, kind) {
   const names = (entries) =>
     REGISTRIES.flatMap((field) => bannedNames(field, entries));
   const known = names(stack.banned);
@@ -89,33 +125,39 @@ function checkKeptPackages(decisions) {
   const refuse = (message) => {
     throw new Error(`Invalid consumer config: ${message}`);
   };
-  for (const { id, packages } of decisions) {
+  for (const { id, packages } of exceptions) {
     if (id !== BANNED) {
       if (!packages) continue;
-      refuse(`only a decision for ${BANNED} has packages, not ${id}`);
+      refuse(`only a ${kind} for ${BANNED} has packages, not ${id}`);
     }
     if (!packages) {
+      if (kind === "waiver") continue;
       refuse(
         `a decision for ${BANNED} needs packages, with the name of each one to keep`,
       );
     }
     for (const name of packages) {
+      const isKnown = known.includes(canonicalName(name));
+      if (isKnown && kind === "waiver") continue;
       // The guides show the name of the technology, such as `next.js`.
       const technology = stack.banned.find(
         (entry) => entry.name.toLowerCase() === name.toLowerCase(),
       );
-      if (unsafe.includes(name) || technology?.unsafe) {
+      if (
+        kind === "decision" &&
+        (unsafe.includes(canonicalName(name)) || technology?.unsafe)
+      ) {
         refuse(
           `${name} has a known defect or no maintainer, so it accepts only an expiring waiver`,
         );
       }
-      if (known.includes(name)) continue;
+      if (isKnown) continue;
       if (!technology) refuse(`${name} is not a banned package`);
       const own = names([technology]);
       refuse(
         own.length > 0
           ? `${name} is the name of a technology. Write its packages: ${own.join(", ")}`
-          : `the checker does not look for ${name}, so it needs no decision`,
+          : `the checker does not look for ${name}, so it needs no ${kind}`,
       );
     }
   }
@@ -158,6 +200,19 @@ function withCurrentIds(waivers, catalog) {
   }));
 }
 
+// A crate or a package that nobody can read would count as correct, so the check stops.
+function assertReadableMembers(projectRoot, workspaces) {
+  const members = workspaces.flatMap((workspace) => workspace?.members ?? []);
+  for (const directory of lockedFolders) {
+    const folder = pathIn(projectRoot, directory);
+    if (members.some((pattern) => reaches(pattern, folder))) {
+      throw new Error(
+        `No permission to read ${folder}, which can hold a member of the workspace`,
+      );
+    }
+  }
+}
+
 // In a monorepo, some evidence (lockfile, CI, runbooks) lives in the workspace
 // root. Only the nearest ancestor that declares a workspace counts.
 function workspaceRootOf(projectRoot, declaresWorkspace) {
@@ -185,22 +240,11 @@ function repositoryRootOf(projectRoot) {
 
 function declaresPackageWorkspace(directory) {
   if (existsSync(resolve(directory, "pnpm-workspace.yaml"))) return true;
-  const manifest = resolve(directory, "package.json");
-  return (
-    existsSync(manifest) &&
-    Boolean(JSON.parse(readFileSync(manifest, "utf8")).workspaces)
-  );
+  return Boolean(readJson(resolve(directory, "package.json"))?.workspaces);
 }
 
 function declaresCargoWorkspace(directory) {
   return Boolean(readToml(resolve(directory, "Cargo.toml"))?.workspace);
-}
-
-// A script that only prints or succeeds proves nothing.
-function isPlaceholderScript(command) {
-  return /^\s*(?:(?:echo|printf)\b[^&|;]*|true|:|exit(?:\s+0)?)?\s*$/.test(
-    command,
-  );
 }
 
 // Many projects run their unit tests with `test`. The name in the requirement wins when both exist. A requirement with a
@@ -218,61 +262,6 @@ const packageManagerByLockfile = {
   "bun.lockb": "bun",
 };
 
-// Files where a project keeps the commands that its checks run.
-const automationFiles = [
-  "justfile",
-  "Justfile",
-  ".justfile",
-  "Makefile",
-  "Taskfile.yml",
-  "Taskfile.yaml",
-  "mise.toml",
-  "noxfile.py",
-  "tox.ini",
-  "package.json",
-  ".gitlab-ci.yml",
-];
-const automationDirectories = [
-  [".github/workflows", /\.ya?ml$/],
-  ["scripts", /\.sh$/],
-];
-
-// Comments and printed text do not run anything.
-function executableText(content) {
-  return content
-    .replace(/\\\r?\n\s*/g, " ")
-    .split("\n")
-    .filter(
-      (line) =>
-        !/^\s*#/.test(line) &&
-        // The description of a task in a Taskfile.
-        !/^\s*(?:desc|summary):/.test(line) &&
-        !/^\s*(?:-\s+)?(?:run:\s*)?[@-]?(?:echo|printf)\b[^&|;]*$/.test(line),
-    )
-    .join("\n");
-}
-
-function readAutomation(roots) {
-  return roots.flatMap((root) => {
-    const paths = [
-      ...automationFiles,
-      ...automationDirectories.flatMap(([directory, pattern]) =>
-        existsSync(resolve(root, directory))
-          ? readdirSync(resolve(root, directory))
-              .filter((name) => pattern.test(name))
-              .map((name) => `${directory}/${name}`)
-          : [],
-      ),
-    ];
-    return paths
-      .filter((path) => existsSync(resolve(root, path)))
-      .map((path) => ({
-        path,
-        text: executableText(readFileSync(resolve(root, path), "utf8")),
-      }));
-  });
-}
-
 // A project without package.json keeps its commands in a task runner file.
 function readRecipes(projectRoot) {
   const tasks = readToml(resolve(projectRoot, "mise.toml"))?.tasks ?? {};
@@ -284,7 +273,6 @@ function readRecipes(projectRoot) {
           .flat(2)
           .flatMap((step) => step.tasks ?? step.task ?? step)
           .filter((command) => typeof command === "string")
-          .filter((command) => !isPlaceholderScript(command))
           .join("; "),
       ]),
     ),
@@ -298,14 +286,16 @@ function readRecipeFile(projectRoot) {
     .find((candidate) => existsSync(candidate));
   const recipes = {};
   let current = null;
-  for (const line of path ? readFileSync(path, "utf8").split("\n") : []) {
+  const text = path ? readEvidence(path) : null;
+  const lines = text?.split("\n") ?? [];
+  for (const line of lines.map((whole) => whole.slice(0, MAX_LINE))) {
     const header = line.match(/^@?([A-Za-z_][\w-]*)[^:=]*:(?!=)\s*([^#]*)/);
     if (header) {
       current = header[1];
       recipes[current] = header[2].trim();
     } else if (/^\s+\S/.test(line) && current) {
       const command = line.trim().replace(/^[@-]+/, "");
-      if (command.startsWith("#") || isPlaceholderScript(command)) continue;
+      if (command.startsWith("#")) continue;
       recipes[current] = [recipes[current], command].filter(Boolean).join("; ");
     } else if (/^\S/.test(line)) {
       current = null;
@@ -343,16 +333,20 @@ function execute(name, program, args, command, cwd) {
 // Some modules only list tools, and every Go command fails in a module without code.
 function modulesWithCode(modules) {
   const directories = modules.map(({ directory }) => directory);
-  const found = modules.filter(({ directory }) =>
-    walkProjectFiles(directory).some(
-      (file) =>
-        file.endsWith(".go") &&
-        !directories.some(
-          (other) =>
-            other.startsWith(`${directory}${sep}`) &&
-            resolve(directory, file).startsWith(`${other}${sep}`),
-        ),
-    ),
+  const found = modules.filter(
+    ({ directory }) =>
+      walkProjectFiles(directory).some(
+        (file) =>
+          file.endsWith(".go") &&
+          !directories.some(
+            (other) =>
+              other.startsWith(`${directory}${sep}`) &&
+              resolve(directory, file).startsWith(`${other}${sep}`),
+          ),
+      ) ||
+      [...lockedFolders].some((folder) =>
+        folder.startsWith(`${directory}${sep}`),
+      ),
   );
   return found.length > 0 ? found : modules;
 }
@@ -419,7 +413,7 @@ function walkProjectFiles(projectRoot) {
   const files = [];
 
   function walk(directory) {
-    const entries = readdirSync(directory, { withFileTypes: true });
+    const entries = entriesOf(directory);
     const has = (file) => entries.some(({ name }) => name === file);
     // Build caches, such as Cargo's target directory, mark themselves.
     if (has("CACHEDIR.TAG")) return;
@@ -445,18 +439,16 @@ function walkProjectFiles(projectRoot) {
 }
 
 function fileMatchesRequirement(absolutePath, contentAnyOf) {
-  if (!existsSync(absolutePath) || !lstatSync(absolutePath).isFile()) {
-    return false;
-  }
-
-  const content = readFileSync(absolutePath, "utf8");
-  if (content.trim().length === 0) return false;
+  const content = readEvidence(absolutePath, MAX_BYTES)?.trim();
+  if (!content) return false;
   if (!contentAnyOf) return true;
 
-  // A comment in Python says what to do, and does nothing.
+  // A comment says what to do, and does nothing.
   const code = absolutePath.endsWith(".py")
-    ? content.replace(/(^|\s)#.*$/gm, "")
-    : content;
+    ? content.replace(/(^|\s)#.*$/gm, "$1")
+    : /\.(?:go|[cm]?[jt]sx?)$/.test(absolutePath)
+      ? withoutCodeComments(content, absolutePath)
+      : content;
   const normalized = code.toLowerCase();
   return contentAnyOf.some((expected) =>
     normalized.includes(expected.toLowerCase()),
@@ -482,9 +474,11 @@ function matchingPaths(projectRoot, projectFiles, requirement) {
       continue;
     }
 
-    const matcher = globToRegExp(pattern);
+    const matcher = globMatcher(pattern);
+    const excluded = (requirement.none_of ?? []).map(globMatcher);
     for (const filePath of projectFiles) {
       if (seen.has(filePath) || !matcher.test(filePath)) continue;
+      if (excluded.some((other) => other.test(filePath))) continue;
       if (
         fileMatchesRequirement(
           resolve(projectRoot, filePath),
@@ -498,6 +492,17 @@ function matchingPaths(projectRoot, projectFiles, requirement) {
   }
 
   return matched;
+}
+
+// Unit tests live in `tests/` too, so a file in such a place also needs a text that only the right ones have.
+function matchingElsewhere(projectRoot, projectFiles, requirement) {
+  const { any_of, content_any_of } = requirement.other_places;
+  return matchingPaths(projectRoot, projectFiles, {
+    ...requirement,
+    any_of,
+  }).filter((path) =>
+    fileMatchesRequirement(resolve(projectRoot, path), content_any_of),
+  );
 }
 
 function parseSemver(value) {
@@ -539,6 +544,10 @@ function isIndirectSpecifier(specifier) {
   return /^[a-z][a-z0-9+.-]*:|\//i.test(specifier.trim());
 }
 
+// The version of a folder next to the project, which a lockfile writes as `0.0.0-use.local`.
+const isInWorkspace = (specifier) =>
+  /^(?:workspace|link|file|portal):/.test(specifier);
+
 // `^19.0.0 || ^20.0.0`, and not a tag that has a number, such as `next-19`, or a range with `*`, which has no limit.
 function isVersionRange(specifier) {
   return specifier
@@ -551,12 +560,30 @@ function isVersionRange(specifier) {
     );
 }
 
+// The lowest version that a range allows: `>=8.1 <9` => 8.1, and `<9` allows any old version.
+function lowestVersion(range) {
+  const limits = range
+    .replace(/([<>=~^])\s+/g, "$1")
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  return parseSemver(limits.find((limit) => !limit.startsWith("<")) ?? "0.0.0");
+}
+
 function specifierSatisfiesRange(specifier, range) {
-  const parsed = parseSemver(specifier);
+  // A catalog without this package installs nothing.
+  if (/^catalog:/.test(specifier)) return false;
+  if (isIndirectSpecifier(specifier)) {
+    // `github:facebook/react#v18.0.0` names its version, and a branch or a commit does not.
+    const tag = specifier.match(
+      /#(?:semver:)?(?:[\^~]|>=)?v?(\d+\.\d+\.\d+\S*)$/,
+    );
+    return !tag || satisfiesRange(parseSemver(tag[1]), range);
+  }
   // Dist-tags and wildcards (`latest`, `next`, `*`) are unbounded: never compatible.
-  return parsed
-    ? satisfiesRange(parsed, range)
-    : isIndirectSpecifier(specifier);
+  return specifier.split("||").every((alternative) => {
+    const lowest = lowestVersion(alternative);
+    return lowest !== null && satisfiesRange(lowest, range);
+  });
 }
 
 function satisfiesRange(parsedVersion, range) {
@@ -582,9 +609,6 @@ function requirementSatisfied(requirement, matches) {
     ? matches.length > 0
     : matches.length === requirement.match_count;
 }
-
-// A Go module has another name in each major version: `jwt-go/v4`.
-const withoutMajor = (module) => module.replace(/\/v\d+$/, "");
 
 function observedMatches(matches) {
   if (matches.length === 0) return null;
@@ -617,10 +641,15 @@ function settingValues(
     }));
   }
   if (requirement.file === "Cargo.toml") {
-    return (cargoProject?.crates ?? []).map(({ name, manifest }) => ({
-      owner: name,
-      value: valueAt(manifest, requirement.key),
-    }));
+    return (cargoProject?.crates ?? []).map(
+      ({ name, manifest, forbidsUnsafe }) => ({
+        owner: name,
+        value:
+          requirement.key === "lints.rust.unsafe_code" && forbidsUnsafe
+            ? "forbid"
+            : valueAt(manifest, requirement.key),
+      }),
+    );
   }
   const root = roots.find((directory) =>
     existsSync(resolve(directory, requirement.file)),
@@ -664,6 +693,7 @@ function versionsByName(owners = []) {
 
 function inspectProject({
   roots,
+  packageRoot,
   repositoryRoot,
   projectFiles,
   packageJson,
@@ -676,26 +706,31 @@ function inspectProject({
   excepted,
 }) {
   const [projectRoot, ...workspaceRoots] = roots;
-  // Keyed by the package that is really installed, so `npm:` aliases count as
-  // their target instead of the local name.
-  const installedVersions = new Map();
-  const declarations = new Map();
-  const readInstalledVersion = installedVersionReader(roots);
-  for (const section of [
-    packageJson?.peerDependencies,
-    packageJson?.devDependencies,
-    packageJson?.dependencies,
-  ]) {
-    if (!section || typeof section !== "object") continue;
-    for (const [name, version] of Object.entries(section)) {
-      if (typeof version === "string") {
-        const alias = version.match(/^npm:(@?[^@]+)(?:@(.*))?$/);
-        const target = alias ? alias[1] : name;
-        installedVersions.set(target, alias ? (alias[2] ?? "") : version);
-        declarations.set(target, { name, specifier: version });
-      }
-    }
-  }
+  const fromCatalog = catalogReader([projectRoot, packageRoot].filter(Boolean));
+  const ownPackages = declaredPackages(
+    packageJson,
+    fromCatalog,
+    installedVersionReader(roots),
+  );
+  // A monorepo can install its tools in the root, and Node.js finds them there. The root proves that a tool is
+  // installed, but its other packages are not of this project.
+  const rootPackages = declaredPackages(
+    packageRoot && readJson(resolve(packageRoot, "package.json")),
+    fromCatalog,
+    installedVersionReader([packageRoot]),
+  );
+  const ownVersions = (name) =>
+    ownPackages.has(name) ? [ownPackages.get(name).version] : [];
+  const members = memberFolders(projectRoot, packageJson, projectFiles).map(
+    (folder) => ({
+      folder,
+      packages: declaredPackages(
+        readMember(resolve(projectRoot, folder, "package.json")),
+        fromCatalog,
+        () => null,
+      ),
+    }),
+  );
   const crateVersions = versionsByName(cargoProject?.crates);
   const moduleVersions = versionsByName(goProject?.modules);
   const pythonVersions = versionsByName(pythonProject?.projects);
@@ -721,7 +756,7 @@ function inspectProject({
     requirement,
     satisfied,
     observed,
-    { kept = [], decided = true } = {},
+    { kept = [], decided = true, waived = true } = {},
   ) {
     const decision = decisionById.get(requirement.id);
     const waiver = waiverById.get(requirement.id);
@@ -730,7 +765,7 @@ function inspectProject({
       ? "pass"
       : decision && decided
         ? "decided"
-        : activeWaiver
+        : activeWaiver && waived
           ? "waived"
           : "fail";
     findings.push({
@@ -754,6 +789,9 @@ function inspectProject({
     for (const category of ["files", "evidence"]) {
       for (const requirement of profile.requirements[category]) {
         let matches = matchingPaths(projectRoot, projectFiles, requirement);
+        if (matches.length === 0 && requirement.other_places) {
+          matches = matchingElsewhere(projectRoot, projectFiles, requirement);
+        }
         if (requirement.scope) {
           const parents =
             requirement.scope === "repository"
@@ -767,7 +805,13 @@ function inspectProject({
         add(
           profile.id,
           category,
-          requirement,
+          {
+            ...requirement,
+            expected: [
+              ...requirement.any_of,
+              ...(requirement.other_places?.any_of ?? []),
+            ],
+          },
           requirementSatisfied(requirement, matches),
           observedMatches(matches),
         );
@@ -808,9 +852,9 @@ function inspectProject({
       const versionsOf = (name) =>
         isCrate
           ? (crateVersions.get(name) ?? [])
-          : installedVersions.has(name)
-            ? [installedVersions.get(name)]
-            : [];
+          : [ownPackages.get(name) ?? rootPackages.get(name)]
+              .filter(Boolean)
+              .map(({ version }) => version);
       // The range of a crate comes from stack.yaml; an npm range from the profile.
       const rangeOf = (name) =>
         isCrate ? stack.rust.crates[name].min : requirement.min_version;
@@ -832,16 +876,27 @@ function inspectProject({
       const outdated = [];
       for (const name of present) {
         const range = rangeOf(name);
-        const rejected = versionsOf(name).filter(
-          (version) => !specifierSatisfiesRange(version, range),
-        );
-        // `^19.0.0` allows an old version, but the lockfile can already have a new one. `latest` has no limit, so
-        // the next install could bring anything.
-        const declared = isCrate ? null : declarations.get(name);
+        const declared = isCrate
+          ? null
+          : (ownPackages.get(name) ?? rootPackages.get(name));
+        const known = versionsOf(name);
+        // `^19.0.0` allows an old version, but the lockfile can already have a new one, and only the lockfile knows
+        // the version of an address. `latest` has no limit, so the next install could bring anything.
         const installed =
-          declared && rejected.some(isVersionRange)
-            ? readInstalledVersion(declared.name, declared.specifier)
+          declared &&
+          known.some(
+            (version) =>
+              (isIndirectSpecifier(version) && !isInWorkspace(version)) ||
+              (!specifierSatisfiesRange(version, range) &&
+                isVersionRange(version)),
+          )
+            ? declared.installed()
             : null;
+        const rejected = known.filter((version) =>
+          installed && isIndirectSpecifier(version) && !isInWorkspace(version)
+            ? !specifierSatisfiesRange(installed, range)
+            : !specifierSatisfiesRange(version, range),
+        );
         if (
           rejected.length === 0 ||
           (installed && specifierSatisfiesRange(installed, range))
@@ -886,7 +941,10 @@ function inspectProject({
           ...requirement,
           expected: [requirement.name, ...(requirement.alternatives ?? [])],
         },
-        Boolean(command) && !isPlaceholderScript(command),
+        Boolean(command) &&
+          !(packageScripts[name] ? isPlaceholderScript : isPlaceholderLine)(
+            command,
+          ),
         command
           ? `${name}: ${command}`
           : refused && !excepted.has(requirement.id)
@@ -912,9 +970,9 @@ function inspectProject({
 
   const bannedModules = new Set(bannedNames("modules"));
   const installedBanned = [
-    ...bannedNames("packages")
-      .filter((name) => installedVersions.has(name))
-      .map((name) => [name, installedVersions.get(name)]),
+    ...bannedNames("packages").flatMap((name) =>
+      ownVersions(name).map((version) => [name, version]),
+    ),
     ...bannedNames("crates").flatMap((name) =>
       (crateVersions.get(name) ?? []).map((version) => [name, version]),
     ),
@@ -927,13 +985,21 @@ function inspectProject({
       (pythonVersions.get(name) ?? []).map((version) => [name, version]),
     ),
   ];
-  // The decision covers only the packages that it names. A waiver covers all the others.
-  const names = decisionById.get(BANNED)?.packages ?? [];
-  const found = (keep) =>
-    installedBanned
-      .filter(([name]) => names.includes(name) === keep)
-      .map((entry) => entry.join("@"));
-  const [kept, others] = [found(true), found(false)];
+  // A decision covers only the packages that it names. A waiver can name them too, and without names it covers all the
+  // others.
+  const isNamedIn = (exception) => {
+    const names = (exception?.packages ?? []).map(canonicalName);
+    return ([name]) => names.includes(canonicalName(name));
+  };
+  const isKept = isNamedIn(decisionById.get(BANNED));
+  const waiver = waiverById.get(BANNED);
+  const isActive = Boolean(waiver && waiver.expires >= today);
+  const isWaived = waiver?.packages ? isNamedIn(waiver) : () => true;
+  const described = (entries) => entries.map((entry) => entry.join("@"));
+  const kept = described(installedBanned.filter(isKept));
+  const leaving = installedBanned.filter((entry) => !isKept(entry));
+  const uncovered = leaving.filter((entry) => !isWaived(entry));
+  const others = described(uncovered.length > 0 ? uncovered : leaving);
   add(
     "core",
     "packages",
@@ -945,17 +1011,40 @@ function inspectProject({
     },
     installedBanned.length === 0,
     observedMatches(others.length > 0 ? others : kept),
-    { kept, decided: others.length === 0 },
+    { kept, decided: others.length === 0, waived: uncovered.length === 0 },
   );
+
+  // Only a warning: an example or the pages of the documentation can have another stack, and each application has its own
+  // check, which fails.
+  const inMembers = members.flatMap(({ folder, packages }) =>
+    bannedNames("packages")
+      .filter((name) => packages.has(name))
+      .map((name) => [name, `${packages.get(name).version} in ${folder}`])
+      .filter(
+        (entry) =>
+          !isKept(entry) && !(isActive && waiver.packages && isWaived(entry)),
+      ),
+  );
+  if (inMembers.length > 0) {
+    add(
+      "core",
+      "packages",
+      {
+        id: "core.banned-in-members",
+        description:
+          "Another package of this workspace has a banned technology. Run the check there, or record a decision.",
+        severity: "warning",
+        expected: ["no banned packages in the members"],
+      },
+      false,
+      observedMatches(described(inMembers)),
+    );
+  }
 
   // Only a warning, and only for a project that has one: the choice may be a good one there.
   const watched = new Map();
   for (const [registry, versionsOf] of [
-    [
-      "npm",
-      (name) =>
-        installedVersions.has(name) ? [installedVersions.get(name)] : [],
-    ],
+    ["npm", ownVersions],
     ["crates", (name) => crateVersions.get(name) ?? []],
     [
       "go",
@@ -1022,6 +1111,14 @@ function reportFor(
     config: configPath,
     blueprint_version: config.blueprint_version,
     ...(versionNotice ? { version_notice: versionNotice } : {}),
+    ...(notRead.size > 0
+      ? {
+          not_read: [...notRead].map(([path, reason]) => ({
+            path: pathIn(projectRoot, path) || ".",
+            reason,
+          })),
+        }
+      : {}),
     selected_profiles: config.profiles,
     resolved_profiles: profiles.map(({ id }) => id),
     status: failed + failedChecks.length === 0 ? "pass" : "fail",
@@ -1050,6 +1147,48 @@ function reportFor(
   };
 }
 
+// A project must not write a command for its CI, which is `::error::` at the start of a line in GitHub Actions, and
+// `##[error]` or `##vso[…]` anywhere in GitHub and in Azure Pipelines.
+const harmless = (text) =>
+  text
+    .replace(/##(?=[\w.]*\[)/g, "## ")
+    .replace(/[^\P{Cc}\n]+/gu, " ")
+    .replace(/(^|\n)([^\S\n]*)::/g, "$1$2: :");
+
+// The text of one cell of a table, which adds no cell and no line.
+const cell = (text) =>
+  harmless(text.replace(/[\s\p{Cc}]+/gu, " ")).replace(/\\+\|?|\|/g, (found) =>
+    found.endsWith("|") ? `${found.slice(0, -1).repeat(2)}\\|` : found,
+  );
+
+function missingConfig(path) {
+  const stacks = [...loadProfiles().values()]
+    .filter(({ activation }) => activation.mode === "stack")
+    .map(({ id }) => id);
+  const example = {
+    blueprint_version: contract.blueprint_version,
+    profiles: [stacks[0]],
+  };
+  return `Missing consumer config: ${path}
+Create it with the profiles that the project uses. For example:
+
+${JSON.stringify(example, null, 2)}
+
+Each project needs one of these: ${stacks.join(", ")}. All profiles: ${blueprintPage("profiles/README.md")}`;
+}
+
+const listOf = (value) => (Array.isArray(value) ? value.join(", ") : value);
+
+function describeProblem({ id, description, expected, observed, ...finding }) {
+  const found = listOf(observed) ?? "nothing";
+  // An old version already says what the profile expects.
+  const wanted = found.includes("(expected ")
+    ? ""
+    : ` Expected: ${expected.join(" or ")}.`;
+  const expired = finding.expired_waiver ? " Its waiver expired." : "";
+  return `- \`${id}\`: ${cell(`${description} Found: ${found}.${wanted}`)}${expired}`;
+}
+
 function markdown(report) {
   const lines = [
     "# Stack Blueprint Conformance",
@@ -1065,28 +1204,52 @@ function markdown(report) {
   if (report.version_notice) {
     lines.push(`- Note: ${report.version_notice}`);
   }
+  for (const { path, reason } of report.not_read ?? []) {
+    lines.push(
+      `- Not read, so what it has does not count: \`${cell(path)}\` ${reason}`,
+    );
+  }
+  const problems = report.findings.filter(({ status }) => status === "fail");
+  for (const [title, severity] of [
+    ["What to correct", "error"],
+    ["Warnings", "warning"],
+  ]) {
+    const found = problems.filter((finding) => finding.severity === severity);
+    if (found.length === 0) continue;
+    lines.push("", `## ${title}`, "", ...found.map(describeProblem));
+  }
+  if (report.summary.failed > 0) {
+    lines.push(
+      "",
+      `For a difference that the project wants, see [decisions and waivers](${blueprintPage("guides/agent-consumption.md#decisions")}).`,
+    );
+  }
   lines.push(
+    "",
+    "## All requirements",
     "",
     "| Status | Severity | Requirement | Profile | Evidence |",
     "| --- | --- | --- | --- | --- |",
   );
   for (const finding of report.findings) {
-    const evidence = Array.isArray(finding.observed)
-      ? finding.observed.join(", ")
-      : (finding.observed ?? finding.expected.join(" or "));
+    const evidence = listOf(finding.observed) ?? finding.expected.join(" or ");
     const kept =
       finding.kept && finding.status !== "decided"
         ? `. Kept by a decision: ${finding.kept.join(", ")}`
         : "";
+    const expired =
+      finding.status === "fail" && finding.expired_waiver
+        ? " (its waiver expired)"
+        : "";
     lines.push(
-      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${evidence}${kept} |`,
+      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${cell(evidence + kept)}${expired} |`,
     );
   }
   if (report.checks) {
     lines.push("", "| Check | Result | Command |", "| --- | --- | --- |");
     for (const check of report.checks) {
       lines.push(
-        `| \`${check.script}\` | ${check.status} | \`${check.command.replaceAll("|", "\\|")}\` |`,
+        `| \`${check.script}\` | ${check.status} | \`${cell(check.command)}\` |`,
       );
     }
   }
@@ -1109,9 +1272,16 @@ try {
           : resolve(projectRoot, options.config),
       )
     : resolve(projectRoot, "blueprint.config.json");
-  if (!existsSync(configPath))
-    throw new Error(`Missing consumer config: ${configPath}`);
-  const config = JSON.parse(readFileSync(configPath, "utf8"));
+  const repositoryRoot = repositoryRootOf(projectRoot);
+  // A person can name a configuration in another place, but a project cannot.
+  if (!isThere(projectRoot)) throw new Error(`No such folder: ${projectRoot}`);
+  if (!options.config) {
+    stayInside([projectRoot, repositoryRoot].filter(Boolean));
+  }
+  const config = readJson(configPath);
+  if (config === null) throw new Error(missingConfig(configPath));
+  // Without a repository, the manifests above the project say where its workspace starts.
+  stayInside(repositoryRoot ? [projectRoot, repositoryRoot] : []);
   if (!validateConsumerConfig(config)) {
     const details = (validateConsumerConfig.errors ?? [])
       .map(
@@ -1121,9 +1291,7 @@ try {
       .join("; ");
     throw new Error(`Invalid consumer config: ${details}`);
   }
-  const supportedVersion = JSON.parse(
-    readFileSync(resolve(blueprintRoot, "agent-contract.json"), "utf8"),
-  ).blueprint_version;
+  const supportedVersion = contract.blueprint_version;
   const parsedConsumer = parseSemver(config.blueprint_version);
   const parsedSupported = parseSemver(supportedVersion);
   if (
@@ -1167,38 +1335,38 @@ try {
       "Invalid consumer config: waiver IDs must be unique, and a requirement cannot have both a waiver and a decision",
     );
   }
-  checkKeptPackages(decisions);
-  const packagePath = resolve(projectRoot, "package.json");
-  const packageJson = existsSync(packagePath)
-    ? JSON.parse(readFileSync(packagePath, "utf8"))
-    : null;
-  const projectFiles = walkProjectFiles(projectRoot);
+  checkNamedPackages(decisions, "decision");
+  checkNamedPackages(waivers, "waiver");
   // A Cargo.toml says nothing about a project that did not select a Rust profile.
   const usesRust = profiles.some(({ id }) => id === "rust");
   const cargoRoot = usesRust
     ? workspaceRootOf(projectRoot, declaresCargoWorkspace)
     : null;
-  const cargoProject = usesRust
-    ? readCargoProject(projectRoot, cargoRoot, projectFiles)
-    : null;
-  const goProject = profiles.some(({ id }) => id === "go")
-    ? readGoProject(projectRoot)
-    : null;
   const usesPython = profiles.some(({ id }) => id === "python");
   const uvRoot = usesPython
     ? workspaceRootOf(projectRoot, declaresUvWorkspace)
     : null;
+  const packageRoot = workspaceRootOf(projectRoot, declaresPackageWorkspace);
+  const roots = [
+    ...new Set([projectRoot, packageRoot, cargoRoot, uvRoot]),
+  ].filter(Boolean);
+  stayInside([...roots, repositoryRoot].filter(Boolean));
+  const packageJson = readJson(resolve(projectRoot, "package.json"));
+  const projectFiles = walkProjectFiles(projectRoot);
+  const cargoProject = usesRust
+    ? readCargoProject(projectRoot, cargoRoot, projectFiles)
+    : null;
+  const goProject = profiles.some(({ id }) => id === "go")
+    ? readGoProject(projectRoot, Boolean(repositoryRoot))
+    : null;
   const pythonProject = usesPython
     ? readPythonProject(projectRoot, uvRoot, projectFiles)
     : null;
-  const roots = [
-    ...new Set([
-      projectRoot,
-      workspaceRootOf(projectRoot, declaresPackageWorkspace),
-      cargoRoot,
-      uvRoot,
-    ]),
-  ].filter(Boolean);
+  assertReadableMembers(projectRoot, [
+    cargoProject && readToml(resolve(projectRoot, "Cargo.toml")).workspace,
+    pythonProject &&
+      readToml(resolve(projectRoot, "pyproject.toml")).tool?.uv?.workspace,
+  ]);
   const today = new Date().toISOString().slice(0, 10);
   const excepted = new Set(
     [...decisions, ...waivers.filter(({ expires }) => expires >= today)].map(
@@ -1207,7 +1375,8 @@ try {
   );
   const findings = inspectProject({
     roots,
-    repositoryRoot: repositoryRootOf(projectRoot),
+    packageRoot,
+    repositoryRoot,
     projectFiles,
     packageJson,
     cargoProject,
@@ -1218,6 +1387,17 @@ try {
     decisions,
     excepted,
   });
+  // With an exception for each requirement, an empty folder, or the wrong one, would pass.
+  if (
+    !findings.some(
+      ({ id, status }) =>
+        status === "fail" || (status === "pass" && id !== BANNED),
+    )
+  ) {
+    throw new Error(
+      `Nothing in ${projectRoot} proves any requirement. Is it the folder of the project?`,
+    );
+  }
   const checks = options.run
     ? runChecks(roots, profiles, packageJson?.scripts ?? {}, {
         cargoProject,
@@ -1242,6 +1422,6 @@ try {
   );
   if (report.status === "fail") process.exitCode = 1;
 } catch (error) {
-  console.error(`Conformance check could not run: ${error.message}`);
+  console.error(`Conformance check could not run: ${harmless(error.message)}`);
   process.exitCode = 2;
 }

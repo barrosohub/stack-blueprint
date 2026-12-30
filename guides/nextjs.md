@@ -116,7 +116,7 @@ In a large application, try one real route before you write a date, and before y
    for everything. A public page that search engines read counts as one. If none does, use a
    Vite single-page application with [one router](../stack/core.md).
 3. **Write when to stop.** For example: the errors rise, or the measure does not get better after two groups of routes.
-4. **Write when it should end.** Only `next` moves from the decision to a [waiver](agent-consumption.md#waivers) with that date. If you stop, the owner writes the
+4. **Write when it should end.** Only `next` moves from the decision to a [waiver](agent-consumption.md#waivers) with that date, and with its name in `packages`. If you stop, the owner writes the
    decision again.
 
 ### The code, still on Next.js

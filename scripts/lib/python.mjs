@@ -1,8 +1,9 @@
 // Reads Python projects without running Python, so a check needs only Node.js.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { readToml } from "./cargo.mjs";
-import { globToRegExp } from "./glob.mjs";
+import { globMatcher } from "./glob.mjs";
+import { readText } from "./project-files.mjs";
 
 const lockfiles = ["uv.lock", "pylock.toml", "poetry.lock", "pdm.lock"];
 
@@ -60,7 +61,8 @@ function lockedVersions(directories) {
 
 // "3.14" => "3.14.0"
 function fullVersion(text, pattern) {
-  const version = text?.match(pattern)?.[1];
+  // A version is short, and an expression can take minutes on a long text.
+  const version = text?.slice(0, 1_000).match(pattern)?.[1];
   return version && [...version.split("."), "0", "0"].slice(0, 3).join(".");
 }
 
@@ -70,10 +72,7 @@ function pythonVersion(manifest, directories) {
     .map((directory) => resolve(directory, ".python-version"))
     .find((candidate) => existsSync(candidate));
   const pinned = path
-    ? fullVersion(
-        readFileSync(path, "utf8").replace(/#.*$/gm, ""),
-        /(\d+\.\d+(?:\.\d+)?)/,
-      )
+    ? fullVersion(readText(path).replace(/#.*$/gm, ""), /(\d+\.\d+(?:\.\d+)?)/)
     : undefined;
   // Poetry also has a table: `python = { version = "^3.12" }`.
   const { python } = manifest.tool?.poetry?.dependencies ?? {};
@@ -91,7 +90,7 @@ function pythonVersion(manifest, directories) {
 function members(directory, workspace, projectFiles) {
   const matches = (patterns, name) =>
     (patterns ?? []).some((pattern) =>
-      globToRegExp(pattern.replace(/\/$/, "")).test(name),
+      globMatcher(pattern.replace(/\/$/, "")).test(name),
     );
   return projectFiles
     .filter((file) => file.endsWith("/pyproject.toml"))
