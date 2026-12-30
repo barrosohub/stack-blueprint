@@ -623,30 +623,19 @@ The API no longer applies the migrations when it starts. `api migrate` does.
 
 ```diff
  pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
--    let pool = PgPoolOptions::new()
-+    PgPoolOptions::new()
+-    migrate(url).await?;
 @@
-         .connect_with(read_options(url)?)
-         .await
-+        .context("connect to Postgres")
-+}
-+
-+/// Changes the tables. It needs the address of their owner, which the API must not have.
+ /// Changes the tables, without the limit of a query, because a large table can take minutes.
+-async fn migrate(url: &str) -> anyhow::Result<()> {
++/// It needs the address of their owner, which the API must not have.
 +pub async fn migrate(url: &str) -> anyhow::Result<()> {
-+    let owner = PgPool::connect_with(read_options(url)?)
-+        .await
-         .context("connect to Postgres")?;
-@@
--    migrations.run(&pool).await.context("apply migrations")?;
--    Ok(pool)
-+    migrations.run(&owner).await.context("apply migrations")
 ```
 
 ### Change `src/main.rs`
 
 ```diff
--use std::net::Ipv4Addr;
-+use std::{env, net::Ipv4Addr};
+-use std::{net::Ipv4Addr, time::Duration};
++use std::{env, net::Ipv4Addr, time::Duration};
 @@
 -use anyhow::Context;
 +use anyhow::{Context, ensure};
@@ -695,19 +684,13 @@ same for a migration that takes long, because `up` stops the API before it.
 
 ## With background jobs
 
-The [jobs template](rust-jobs.md) creates its tables when a program starts, which `app` must not do. Move that to
-`migrate`, and let `app` use the tables. After these changes, CI logs in as `app` with the API and the worker, and
-the worker finishes a job.
+The [jobs template](rust-jobs.md) creates its tables in `migrate`. Let `app` use them. After these changes, CI logs in as
+`app` with the API and the worker, and the worker finishes a job.
 
 #### Change `src/db.rs`
 
 ```diff
--    migrations.run(&owner).await.context("apply migrations")
-+    migrations
-+        .run(&owner)
-+        .await
-+        .context("apply migrations")?;
-+    crate::receipts::setup(&owner).await?;
+     crate::receipts::setup(&owner).await?;
 +    sqlx::raw_sql(
 +        "grant usage on schema apalis to app;
 +         grant select, insert, update, delete on all tables in schema apalis to app;
@@ -716,16 +699,7 @@ the worker finishes a job.
 +    .execute(&owner)
 +    .await
 +    .context("let app use the jobs")?;
-+    Ok(())
-```
-
-#### Change `src/main.rs`
-
-```diff
--use api::{config::Config, db, receipts};
-+use api::{config::Config, db};
-@@
--    receipts::setup(&pool).await?;
+     owner.close().await;
 ```
 
 #### Change `src/bin/worker.rs`
@@ -734,7 +708,7 @@ the worker finishes a job.
 -use api::{db, receipts};
 +use api::{agent_records, db, receipts};
 @@
--    receipts::setup(&pool).await?;
+     let pool = db::connect(&url).await?;
 +    agent_records::check_role(&pool).await?;
 ```
 

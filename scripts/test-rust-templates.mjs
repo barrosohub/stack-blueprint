@@ -7,7 +7,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -234,14 +234,28 @@ async function testImage() {
       const response = await waitFor(`http://${address}${path}`);
       if (!response.ok) throw new Error(`${path}: ${response.status}`);
     }
+    // Somebody who sends half a request must not keep the API open.
+    const [host, port] = address.split(":");
+    const half = connect(Number(port), host);
+    half.on("error", () => {});
+    await once(half, "connect");
+    half.write("GET /health HTTP/1.1\r\nhost: a\r\n");
     // Exit code 137 would mean that the API ignored SIGTERM.
     run("docker", ["stop", "--time", "10", id]);
+    half.destroy();
     const code = run(
       "docker",
       ["inspect", "--format", "{{.State.ExitCode}}", id],
       { capture: true },
     );
     if (code !== "0") throw new Error(`exit code ${code} after SIGTERM`);
+    const lines = run("docker", ["logs", id], { capture: true }).split("\n");
+    const answered = lines
+      .map((line) => JSON.parse(line))
+      .find(({ span }) => span?.route === "/api/clock/{area}/{city}");
+    if (answered?.fields.status !== 200) {
+      throw new Error("the log has no line for a request");
+    }
   } finally {
     run("docker", ["logs", id]);
     run("docker", ["rm", "--force", id]);
@@ -300,6 +314,8 @@ function testRecordsJobsAndSearch() {
 // The API and the worker log in as `app`, and only `api migrate` as the owner of the tables.
 async function testRoles() {
   applyDocumentedChanges("rust-agent-records", project, "####");
+  // Longer than a query may take, because a migration has no limit.
+  writeFile(project, "migrations/9999_slow.sql", "select pg_sleep(8);\n");
   run("cargo", ["build", "--bins", "--examples"]);
   const [api, worker] = [builtProgram("api"), builtProgram("worker")];
   const database = `blueprint_${process.pid}`;

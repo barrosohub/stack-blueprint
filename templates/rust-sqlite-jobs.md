@@ -1,7 +1,7 @@
 ---
 title: "Template: Background Jobs in Rust with SQLite"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -15,10 +15,9 @@ them kills a worker in the middle of a job.
 1. Add the crates:
 
    ```sh
-   cargo add apalis@1.5.0 --no-default-features
+   cargo add apalis@1.5.0 --no-default-features --features limit
    cargo add apalis-sqlite@1.4.0 --no-default-features --features json,migrate,tokio
    cargo add serde_json@1.0.157
-   cargo add tokio@1.55.0 --features time
    ```
 
    Do not use the feature `tokio-comp`. It brings `ring`, which the `deny.toml` of the template rejects.
@@ -47,13 +46,24 @@ A job behaves [as it does with Postgres](rust-jobs.md#what-happens-to-a-job): th
 and recovery after about 15 seconds. The tables are `Jobs` and `Workers`. Alert on these two numbers:
 
 ```sql
--- Jobs that need a person.
+-- Jobs that need a person. After three attempts, about 30 seconds, one still runs again by itself.
 select count(*) from Jobs
-where status = 'Killed' or (status = 'Failed' and attempts >= max_attempts);
+where status = 'Killed' or (status = 'Failed' and attempts >= 3);
 
--- Seconds that the oldest job has waited.
+-- Seconds since the oldest job that did not end. The number grows when no worker runs.
 select unixepoch() - min(run_at) from Jobs
-where status = 'Pending' and run_at <= unixepoch();
+where run_at <= unixepoch() and (
+    status in ('Pending', 'Queued', 'Running')
+    or (status = 'Failed' and attempts < max_attempts)
+);
+```
+
+After you correct the cause, run them now, also the ones that wait for their next attempt:
+
+```sql
+update Jobs
+set status = 'Pending', attempts = 0, run_at = unixepoch(), done_at = null, lock_at = null, lock_by = null
+where status in ('Failed', 'Killed');
 ```
 
 Finished jobs stay in the table until you delete them. Run this once a day:
@@ -102,8 +112,12 @@ use crate::db;
 
 const QUEUE: &str = "receipts";
 const VERSION: u8 = 1;
-const MAX_ATTEMPTS: usize = 5;
-const MAX_DELAY_SECONDS: i64 = 300;
+/// With the delays below, more than 3 hours: a provider can be down for some of them.
+const MAX_ATTEMPTS: usize = 12;
+const FIRST_DELAY_SECONDS: i64 = 10;
+const MAX_DELAY_SECONDS: i64 = 3600;
+/// Jobs at a time. Below the size of the pool, because the heartbeat needs a connection too.
+const CONCURRENCY: usize = 4;
 const JOB_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
 // Another worker takes the jobs of a dead one after HEARTBEAT x MISSED_HEARTBEATS.
@@ -145,6 +159,7 @@ where
 {
     let config = Config::default()
         .queue(QUEUE)
+        .batch_size(CONCURRENCY)
         .heartbeat_interval(HEARTBEAT)
         .missed_heartbeats(MISSED_HEARTBEATS);
     let backend = SqliteStorage::<Value>::new(&pool)
@@ -155,6 +170,7 @@ where
     WorkerBuilder::new(name)
         .backend(backend)
         .data(pool)
+        .concurrency(CONCURRENCY)
         .build(handle)
         .run_until(async move {
             stop.await;
@@ -185,8 +201,7 @@ async fn handle(
         Ok(Err(error)) => error,
         Err(elapsed) => elapsed.into(),
     };
-    let exponent = attempt.current().try_into().unwrap_or(u32::MAX);
-    let seconds = 2_i64.saturating_pow(exponent).min(MAX_DELAY_SECONDS);
+    let seconds = delay_seconds(attempt.current());
     tracing::warn!(order_id = job.order_id, %error, seconds, "receipt failed");
     // apalis-sqlite 1.4 ignores `RetryAfterError` and tries again at once, but it respects `run_at`.
     sqlx::query("update Jobs set run_at = unixepoch() + $1 where id = $2")
@@ -195,6 +210,13 @@ async fn handle(
         .execute(&*pool)
         .await?;
     Err(error)
+}
+
+/// The wait doubles after each attempt: 10, 20, 40 seconds, and so on, up to an hour.
+fn delay_seconds(attempt: usize) -> i64 {
+    let doubled = u32::try_from(attempt.saturating_sub(1)).unwrap_or(u32::MAX);
+    let seconds = FIRST_DELAY_SECONDS.saturating_mul(2_i64.saturating_pow(doubled));
+    seconds.min(MAX_DELAY_SECONDS)
 }
 
 /// Safe to repeat: the primary key keeps one receipt for each order.
@@ -206,6 +228,18 @@ async fn send(pool: &SqlitePool, order_id: i64) -> Result<(), BoxDynError> {
     .execute(pool)
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_provider_can_be_down_for_three_hours() {
+        assert_eq!([1, 2, 3].map(delay_seconds), [10, 20, 40]);
+        let total: i64 = (1..MAX_ATTEMPTS).map(delay_seconds).sum();
+        assert!(total > 3 * 3600, "{total}");
+    }
 }
 ```
 
@@ -233,7 +267,9 @@ async fn main() -> anyhow::Result<()> {
         }
         tracing::info!("shutting down");
     })
-    .await
+    .await?;
+    // A return would wait for the work of `spawn_blocking`, for as long as it takes.
+    std::process::exit(0)
 }
 ```
 
@@ -509,7 +545,50 @@ async fn waits_before_it_tries_again_and_then_gives_up() {
     let abandoned = "select count(*) from Jobs
         where status = 'Failed' and attempts = max_attempts";
     wait_for(&pool, abandoned, 1).await;
+    // The alert of the page sees it, and already saw it while it had other attempts.
+    let alert = "select count(*) from Jobs
+        where status = 'Killed' or (status = 'Failed' and attempts >= 3)";
+    assert_eq!(count(&pool, alert).await, 1);
+    execute(
+        &pool,
+        "update Jobs set attempts = 3, run_at = unixepoch() + 3600",
+    )
+    .await;
+    assert_eq!(count(&pool, alert).await, 1);
+
+    // A person corrects the cause, and runs the command of the page.
+    execute(&pool, "insert into orders (id) values (404)").await;
+    execute(
+        &pool,
+        "update Jobs
+         set status = 'Pending', attempts = 0, run_at = unixepoch(), done_at = null, lock_at = null, lock_by = null
+         where status in ('Failed', 'Killed')",
+    )
+    .await;
+    wait_for(&pool, DONE, 1).await;
     worker.stop().await;
+    assert_eq!(count(&pool, RECEIPTS).await, 1);
+}
+
+#[tokio::test]
+async fn takes_few_jobs_at_a_time() {
+    let Database {
+        pool, _directory, ..
+    } = Database::open().await;
+    for _ in 0..40 {
+        let order_id = new_order(&pool).await;
+        enqueue(&pool, order_id).await;
+    }
+    let worker = Worker::start(&pool);
+    let taken = "select count(*) from Jobs where status in ('Queued', 'Running')";
+    let mut most = 0;
+    while count(&pool, DONE).await < 40 {
+        most = most.max(count(&pool, taken).await);
+        sleep(Duration::from_millis(1)).await;
+    }
+    worker.stop().await;
+    // Four that run, and four that wait for them.
+    assert!((1..=8).contains(&most), "{most}");
 }
 
 #[tokio::test]
@@ -519,7 +598,7 @@ async fn gives_up_on_a_job_that_kills_its_worker() {
     } = Database::open().await;
     let order_id = new_order(&pool).await;
     enqueue(&pool, order_id).await;
-    // What apalis leaves in the table when the fifth worker dies with this job.
+    // What apalis leaves in the table when the last worker dies with this job.
     execute(&pool, "update Jobs set attempts = max_attempts").await;
 
     let worker = Worker::start(&pool);

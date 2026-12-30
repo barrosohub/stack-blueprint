@@ -15,8 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tells a person. CI runs the scripts and the commands.
 - How to [check a project that you do not trust](guides/agent-consumption.md): start `npx` outside of its folder, because one line in
   its `.npmrc` runs a program of the project.
+- **[Rust with SQLite](templates/rust-sqlite.md):** a request that repeats its `Idempotency-Key` saves one note, as with Postgres.
+- [Jobs in Rust](templates/rust-jobs.md#what-happens-to-a-job): the command that runs the failed jobs again.
 
 ### Security
+
+- **An API in Rust accepted a change from another site.** Another subdomain of the same domain could act with the cookies of the person. The
+  [template](templates/rust-api.md#srcguardrs) now refuses it, as the ones of Go and Python already did.
+- **A deletion that a person asked for could be undone** in the [agent in Rust](templates/rust-agent.md#what-to-run-and-when): an answer that the model
+  was still writing saved the conversation again. `agent::forget` deletes it, and keeps the cost of the day.
+- **The end of a password could reach the log** in [Rust with Postgres](templates/rust-postgres.md#the-address-of-the-database), when somebody wrote it in
+  `DATABASE_URL` with a `?` that was not encoded.
 
 - **A private file of the API could reach another person.** Cloudflare keeps an answer without `Cache-Control` for 120 minutes when its
   address ends in `.csv`, `.pdf`, `.xlsx`, or another extension of [its list](stack/security.md#private-files-and-the-cache-of-cloudflare). The
@@ -29,6 +38,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Five slow queries stopped a whole API in Rust with Postgres.** A query went on after its request ended, and kept its connection. Now it has
+  [the same 7 seconds](templates/rust-postgres.md#the-address-of-the-database). A request that takes too long gets 503, and not 408, which lets some
+  browsers send it again.
+- **An API in Rust gave no answer after a panic,** wrote no line for a request, and answered some errors as text. The
+  [new module](templates/rust-api.md#srcguardrs) covers every route. Half a request also kept the API open until Docker killed it, and now the
+  shutdown has a limit.
+- [Rust with SQLite](templates/rust-sqlite.md): never change a migration that a database already applied, and what a project from an older page adds.
+- **A provider that was down for 30 seconds used up every attempt of a job** in Rust. The [attempts](templates/rust-jobs.md#what-happens-to-a-job) now last more
+  than 3 hours, and a worker runs four jobs at a time, and not every job that waits.
 - **Cloudflare Containers went on with the old version after a deploy,** until each container stopped by itself. The
   [Worker of the template](templates/rust-api.md#cloudflare-containers) now replaces it, and gives the open requests up to 15 seconds to end. It also asked for `/health`
   before every request, and now it asks only at the start.

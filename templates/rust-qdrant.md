@@ -1,7 +1,7 @@
 ---
 title: "Template: Vector Search in Rust with Qdrant"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -199,7 +199,7 @@ Add the lines with `+`. CI applies these blocks too.
 ```diff
 +pub mod search;
 
- use std::time::Duration;
+ use axum::{Router, routing::get};
 ```
 
 ### Change `src/config.rs`

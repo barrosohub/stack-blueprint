@@ -3,7 +3,7 @@
 // stays missing, and the checks of the project fail. It does not read the sentences, so an instruction that is only
 // in a sentence has no test. Neither has the folder for the hooks of shadcn/ui, which its first components do not use.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import {
   copyLinked,
@@ -39,7 +39,9 @@ const commandsOf = (code) =>
  * that asks a question gets no answer and fails.
  */
 export function runCommands(code, directory) {
-  const script = `set -e -o pipefail\n${commandsOf(code)}`;
+  // The second in which each command started, for the error of a slow step.
+  const times = `${directory}.times`;
+  const script = `exec 9>'${times}'\nBASH_XTRACEFD=9 PS4='$SECONDS s: '\nset -ex -o pipefail\n${commandsOf(code)}`;
   const [command, ...args] =
     process.platform === "linux"
       ? // Without a width, the progress line of shadcn/ui never ends.
@@ -49,7 +51,8 @@ export function runCommands(code, directory) {
     cwd: directory,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
-    timeout: 180_000,
+    // The packages of Ubuntu that a browser needs once took more than three minutes in CI.
+    timeout: 300_000,
     maxBuffer: 50_000_000,
     env: {
       ...process.env,
@@ -63,9 +66,11 @@ export function runCommands(code, directory) {
       pnpm_config_resolution_mode: "lowest-direct",
     },
   });
+  const started = readFileSync(times, "utf8");
+  rmSync(times);
   if (status !== 0) {
     throw new Error(
-      `Exit ${error?.code ?? status}:\n${code}\n${`${stdout}${stderr}`.slice(-20_000)}`,
+      `Exit ${error?.code ?? status}:\n${code}\n${`${stdout}${stderr}`.slice(-20_000)}\nCommands:\n${started}`,
     );
   }
   return stdout;
