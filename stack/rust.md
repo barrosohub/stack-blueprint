@@ -1,7 +1,7 @@
 ---
 title: "Backend and Tools in Rust"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -46,6 +46,7 @@ src/
   lib.rs       builds the router; tests call it
   config.rs    environment, read once
   error.rs     the error type that every handler returns
+  guard.rs     what happens around every request
   clock.rs     a feature: routes, types, logic, and unit tests
 tests/         calls the router over HTTP types
 ```
@@ -65,6 +66,9 @@ A handler returns one error type that becomes a response. An expected failure ha
 variant and a stable `code`. Everything else becomes `Internal`: the log gets the cause,
 and the client gets "internal error". `error.rs` in the template shows it.
 
+axum answers some errors by itself, such as a field with the wrong type, with a text that can repeat what the client sent.
+The template replaces it, so every error has the shape of the contract.
+
 Clippy reports `unwrap` outside tests. Use `expect` only for something that the code just
 proved, never for input or I/O.
 
@@ -73,14 +77,32 @@ proved, never for input or I/O.
 - `tokio::task::spawn_blocking` is for slow synchronous work, such as password hashing or
   reading a large file. A handler that blocks stops other requests on the same thread.
 - Do not keep a `std::sync::Mutex` guard across an `.await`. Copy what you need out of it.
-- Give outgoing calls a timeout too. The template already limits incoming requests.
+- Give outgoing calls a timeout too. The template already [limits incoming requests](#limits-of-a-request).
+
+## Limits of a request
+
+`guard.rs` in the [template](../templates/rust-api.md#srcguardrs) covers every route: a line in the log with the route, the status, and
+the time, an answer 500 after a panic, and an answer 503 after 7 seconds. It is not 408, because some browsers
+[send the request again](https://www.rfc-editor.org/rfc/rfc9110.html#name-408-request-timeout) by themselves after that one. A shutdown closes
+the connections that did not end in 8 seconds, and Docker waits 10.
+
+- **The time starts after the headers arrive.** `axum::serve` has no limit for a client that sends them slowly, so never open its port
+  to the internet. Keep the tunnel, or another proxy, in front of it.
+- **A query must end too.** When a request ends early, sqlx does not cancel its query. The
+  [Postgres template](../templates/rust-postgres.md#the-address-of-the-database) gives each query the same 7 seconds.
+- **A request that the client leaves** has no line in the log.
+- **A browser older than March 2023** does not send `Sec-Fetch-Site`. Then the origin must have the same host that the API receives. With the
+  API on your own server, behind the [Worker of the React app](../templates/react-rust.md), it does not, so the changes of that browser get 403.
+- **A route that needs more time** has its own router, with `guard::protect` and its own limit, as in the
+  [agent](../templates/rust-agent.md#in-your-api).
 
 ## Login
 
 - Store sessions on the server with `tower-sessions-sqlx-store`. The cookie is `HttpOnly`,
   `Secure`, and `SameSite=Lax`, and holds only an identifier.
-- `SameSite=Lax` does not replace a check on state-changing requests. Accept only JSON, and
-  verify the `Origin` header when another site shares your domain.
+- `SameSite=Lax` does not stop another subdomain of your domain. The template refuses a change from any other site, with
+  `Sec-Fetch-Site` and `Origin`. When your own application has another address, let `from_another_site` in `guard.rs` accept that
+  origin, written in full.
 - Change the session identifier at login. axum-login does this; keep it when you write your
   own flow.
 - In a React app, load the page again after the login and the logout, with

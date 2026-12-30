@@ -1,7 +1,7 @@
 ---
 title: "Template: Background Jobs in Rust"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -18,10 +18,9 @@ of a job.
 1. Add the crates:
 
    ```sh
-   cargo add apalis@1.5.0 --no-default-features
+   cargo add apalis@1.5.0 --no-default-features --features limit
    cargo add apalis-postgres@1.3.0 --no-default-features --features migrate,tokio
    cargo add serde_json@1.0.157
-   cargo add tokio@1.55.0 --features time
    ```
 
    Do not use the feature `tokio-comp` of apalis-postgres. It turns on `ring` inside sqlx, and
@@ -68,13 +67,14 @@ is already compiled. The image build needs no database, as before.
 | Event                                  | Result                                                               |
 | -------------------------------------- | -------------------------------------------------------------------- |
 | The same job arrives twice             | One effect, because of the primary key in `receipts`                 |
-| The work fails                         | It runs again after 2, 4, 8, and 16 seconds                          |
-| It fails for the fifth time            | It stays in `apalis.jobs` as `Failed`                                |
+| The work fails                         | It runs again after 10, 20, and 40 seconds, and so on up to an hour  |
+| It fails for the twelfth time          | It stays in `apalis.jobs` as `Failed`, after more than 3 hours       |
+| Many jobs wait                         | Each worker runs four at a time                                      |
 | The message has an unknown format      | It stays as `Killed`, without another attempt                        |
 | The work takes longer than 30 seconds  | The attempt fails                                                    |
 | The worker receives `SIGTERM`          | It finishes the jobs that it started, and takes no other             |
 | The worker dies in the middle of a job | Another worker runs the job after about 15 seconds without heartbeat |
-| The worker dies five times with it     | It stays as `Killed`: the job itself may be what kills the worker    |
+| The worker dies twelve times with it   | It stays as `Killed`: the job itself may be what kills the worker    |
 
 The defaults of apalis wait 5 minutes for a dead worker. Keep the job timeout, and do not block
 the runtime inside a job: a worker that cannot send its heartbeat looks dead, and its job runs
@@ -83,13 +83,24 @@ twice.
 Alert on these two numbers:
 
 ```sql
--- Jobs that need a person.
+-- Jobs that need a person. After three attempts, about 30 seconds, one still runs again by itself.
 select count(*) from apalis.jobs
-where status = 'Killed' or (status = 'Failed' and attempts >= max_attempts);
+where status = 'Killed' or (status = 'Failed' and attempts >= 3);
 
--- Age of the oldest job that waits.
+-- Age of the oldest job that did not end. It grows when no worker runs.
 select now() - min(run_at) from apalis.jobs
-where status = 'Pending' and run_at <= now();
+where run_at <= now() and (
+    status in ('Pending', 'Queued', 'Running')
+    or (status = 'Failed' and attempts < max_attempts)
+);
+```
+
+After you correct the cause, run them now, also the ones that wait for their next attempt:
+
+```sql
+update apalis.jobs
+set status = 'Pending', attempts = 0, run_at = now(), done_at = null, lock_at = null, lock_by = null
+where status in ('Failed', 'Killed');
 ```
 
 Finished jobs stay in the table until you delete them. Run this once a day:
@@ -136,8 +147,12 @@ use tokio::time::timeout;
 
 const QUEUE: &str = "receipts";
 const VERSION: u8 = 1;
-const MAX_ATTEMPTS: usize = 5;
-const MAX_DELAY_SECONDS: u64 = 300;
+/// With the delays below, more than 3 hours: a provider can be down for some of them.
+const MAX_ATTEMPTS: usize = 12;
+const FIRST_DELAY_SECONDS: u64 = 10;
+const MAX_DELAY_SECONDS: u64 = 3600;
+/// Jobs at a time. Below the size of the pool, because the heartbeat needs a connection too.
+const CONCURRENCY: usize = 4;
 const JOB_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
 // Another worker takes the jobs of a dead one after HEARTBEAT x MISSED_HEARTBEATS.
@@ -151,7 +166,7 @@ struct ReceiptJob {
     order_id: i64,
 }
 
-/// Creates the tables of apalis. Call it at startup, after the migrations of the project.
+/// Creates the tables of apalis. `db::migrate` calls it, after the migrations of the project.
 pub async fn setup(pool: &PgPool) -> anyhow::Result<()> {
     PostgresStorage::setup(pool)
         .await
@@ -177,6 +192,7 @@ where
 {
     let config = Config::default()
         .queue(QUEUE)
+        .batch_size(CONCURRENCY)
         .heartbeat_interval(HEARTBEAT)
         .missed_heartbeats(MISSED_HEARTBEATS);
     let backend = PostgresStorage::<Value>::new(&pool)
@@ -187,6 +203,7 @@ where
     WorkerBuilder::new(name)
         .backend(backend)
         .data(pool)
+        .concurrency(CONCURRENCY)
         .build(handle)
         .run_until(async move {
             stop.await;
@@ -212,11 +229,17 @@ async fn handle(job: Value, attempt: Attempt, pool: Data<PgPool>) -> Result<(), 
         Err(elapsed) => Err(elapsed.into()),
     };
     result.map_err(|error| {
-        let exponent = attempt.current().try_into().unwrap_or(u32::MAX);
-        let seconds = 2_u64.saturating_pow(exponent).min(MAX_DELAY_SECONDS);
+        let seconds = delay_seconds(attempt.current());
         tracing::warn!(order_id = job.order_id, %error, seconds, "receipt failed");
         RetryAfterError::new(error, Duration::from_secs(seconds)).into()
     })
+}
+
+/// The wait doubles after each attempt: 10, 20, 40 seconds, and so on, up to an hour.
+fn delay_seconds(attempt: usize) -> u64 {
+    let doubled = u32::try_from(attempt.saturating_sub(1)).unwrap_or(u32::MAX);
+    let seconds = FIRST_DELAY_SECONDS.saturating_mul(2_u64.saturating_pow(doubled));
+    seconds.min(MAX_DELAY_SECONDS)
 }
 
 /// Safe to repeat: the primary key keeps one receipt for each order.
@@ -228,6 +251,18 @@ async fn send(pool: &PgPool, order_id: i64) -> Result<(), BoxDynError> {
     .execute(pool)
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_provider_can_be_down_for_three_hours() {
+        assert_eq!([1, 2, 3].map(delay_seconds), [10, 20, 40]);
+        let total: u64 = (1..MAX_ATTEMPTS).map(delay_seconds).sum();
+        assert!(total > 3 * 3600, "{total}");
+    }
 }
 ```
 
@@ -248,7 +283,6 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().init();
     let url = std::env::var("DATABASE_URL").context("DATABASE_URL is missing")?;
     let pool = db::connect(&url).await?;
-    receipts::setup(&pool).await?;
 
     let mut terminate = signal(SignalKind::terminate()).context("SIGTERM handler")?;
     receipts::work(pool, async move {
@@ -258,7 +292,9 @@ async fn main() -> anyhow::Result<()> {
         }
         tracing::info!("shutting down");
     })
-    .await
+    .await?;
+    // A return would wait for the work of `spawn_blocking`, for as long as it takes.
+    std::process::exit(0)
 }
 ```
 
@@ -282,16 +318,13 @@ With two binaries, `cargo run` needs to know which one is the default.
 +pub mod receipts;
 ```
 
-### Change `src/main.rs`
+### Change `src/db.rs`
 
-The API creates the job tables too, because it saves jobs.
+The API and the worker create the job tables with the other migrations, without the limit of a query.
 
 ```diff
--use api::{config::Config, db};
-+use api::{config::Config, db, receipts};
-@@
-     let pool = db::connect(&config.database_url).await?;
-+    receipts::setup(&pool).await?;
+     migrations.run(&owner).await.context("apply migrations")?;
++    crate::receipts::setup(&owner).await?;
 ```
 
 ### Change `justfile`
@@ -340,7 +373,7 @@ use std::{
 };
 
 use api::receipts;
-use sqlx::{ConnectOptions, PgPool};
+use sqlx::{ConnectOptions, PgPool, postgres::PgPoolOptions};
 use tokio::{sync::oneshot, task::JoinHandle, time::sleep};
 
 const RECEIPTS: &str = "select count(*) from receipts";
@@ -463,7 +496,68 @@ async fn waits_before_it_tries_again_and_then_gives_up(pool: PgPool) {
     let abandoned = "select count(*) from apalis.jobs
         where status = 'Failed' and attempts = max_attempts";
     wait_for(&pool, abandoned, 1).await;
+    // The alert of the page sees it, and already saw it while it had other attempts.
+    let alert = "select count(*) from apalis.jobs
+        where status = 'Killed' or (status = 'Failed' and attempts >= 3)";
+    assert_eq!(count(&pool, alert).await, 1);
+    sqlx::query("update apalis.jobs set attempts = 3, run_at = now() + interval '1 hour'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count(&pool, alert).await, 1);
+
+    // A person corrects the cause, and runs the command of the page.
+    sqlx::query("insert into orders (id) overriding system value values (404)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "update apalis.jobs
+         set status = 'Pending', attempts = 0, run_at = now(), done_at = null, lock_at = null, lock_by = null
+         where status in ('Failed', 'Killed')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    wait_for(&pool, DONE, 1).await;
     worker.stop().await;
+    assert_eq!(count(&pool, RECEIPTS).await, 1);
+}
+
+#[sqlx::test]
+async fn runs_few_jobs_at_a_time(pool: PgPool) {
+    receipts::setup(&pool).await.unwrap();
+    for _ in 0..20 {
+        let order_id = new_order(&pool).await;
+        enqueue(&pool, order_id).await;
+    }
+    // This lock holds every job that started.
+    let mut lock = pool.begin().await.unwrap();
+    sqlx::query("lock table receipts in access exclusive mode")
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    // With a connection for each job, only the worker can hold them back.
+    let connections = PgPoolOptions::new().max_connections(25);
+    let options = (*pool.connect_options()).clone();
+    let worker = Worker::start(&connections.connect_with(options).await.unwrap());
+    sleep(Duration::from_secs(3)).await;
+    let started: i64 = sqlx::query_scalar(
+        "select count(*) from pg_stat_activity
+         where datname = current_database() and wait_event_type = 'Lock'",
+    )
+    .fetch_one(&mut *lock)
+    .await
+    .unwrap();
+    assert_eq!(started, 4);
+    // Another worker can still take the others.
+    let taken = "select count(*) from apalis.jobs where status in ('Queued', 'Running')";
+    assert!(count(&pool, taken).await <= 8);
+    lock.rollback().await.unwrap();
+    wait_for(&pool, DONE, 20).await;
+    worker.stop().await;
+    let again = "select count(*) from apalis.jobs where attempts > 1";
+    assert_eq!(count(&pool, again).await, 0);
 }
 
 #[sqlx::test]
@@ -471,7 +565,7 @@ async fn gives_up_on_a_job_that_kills_its_worker(pool: PgPool) {
     receipts::setup(&pool).await.unwrap();
     let order_id = new_order(&pool).await;
     enqueue(&pool, order_id).await;
-    // What apalis leaves in the table when the fifth worker dies with this job.
+    // What apalis leaves in the table when the last worker dies with this job.
     sqlx::query("update apalis.jobs set attempts = max_attempts")
         .execute(&pool)
         .await

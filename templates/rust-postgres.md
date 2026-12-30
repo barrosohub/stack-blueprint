@@ -55,8 +55,12 @@ On Cloudflare Containers, store the URL with `npx wrangler@4.173.1 secret put DA
 (Node.js 22.19 or later),
 pass it in the `env` of `container.start()`, and set `enableInternet` to `true`.
 
-With Neon, use the direct connection string. The process keeps its own pool, and the
-migration lock does not work through a transaction pooler.
+With Neon, use the direct connection string. The process keeps its own pool. The migration lock and the time limit of a
+query do not work through a transaction pooler.
+
+**A query has 7 seconds,** as a request, and then Postgres ends it. Without a limit, five slow queries keep the five
+connections, and every other request fails until they end. A background job that needs more runs
+`set local statement_timeout = '30s'` in its transaction. Migrations have no limit.
 
 ## Code
 
@@ -93,6 +97,8 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
 };
 
+use crate::guard::REQUEST_TIMEOUT;
+
 // sqlx keeps the brackets of `@[::1]`, and `?host=::1` has none.
 const LOCAL_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "[::1]", "::1"];
 /// Hosts of a private network without TLS. Record the reason for each one.
@@ -100,6 +106,12 @@ const PRIVATE_HOSTS: &[&str] = &[];
 
 /// Refuses a connection that somebody on the way could read or answer.
 fn read_options(url: &str) -> anyhow::Result<PgConnectOptions> {
+    // sqlx writes a parameter that it does not know to the log. The end of a password with `?` would be one.
+    let parameters = url.split_once('?').map(|(_, parameters)| parameters);
+    ensure!(
+        !parameters.is_some_and(|parameters| parameters.contains('@')),
+        "write `?` as %3F and `@` as %40 in the password and the parameters of DATABASE_URL"
+    );
     let options: PgConnectOptions = url.parse().context("read DATABASE_URL")?;
     let host = options.get_host();
     let hostaddr = has_hostaddr(&options);
@@ -126,19 +138,30 @@ fn has_hostaddr(options: &PgConnectOptions) -> bool {
 }
 
 pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
-    let pool = PgPoolOptions::new()
+    migrate(url).await?;
+    // Without it, a query goes on after its request ended, and keeps its connection.
+    let limit = [("statement_timeout", REQUEST_TIMEOUT.as_millis())];
+    PgPoolOptions::new()
         // Every instance has its own pool; keep the sum below the database limit.
         .max_connections(5)
         .acquire_timeout(Duration::from_secs(3))
-        .connect_with(read_options(url)?)
+        .connect_with(read_options(url)?.options(limit))
+        .await
+        .context("connect to Postgres")
+}
+
+/// Changes the tables, without the limit of a query, because a large table can take minutes.
+async fn migrate(url: &str) -> anyhow::Result<()> {
+    let owner = PgPool::connect_with(read_options(url)?)
         .await
         .context("connect to Postgres")?;
     // sqlx takes a lock, so instances that start together do not collide.
     let mut migrations = sqlx::migrate!();
     // After a rollback, the database has a migration that this version does not know.
     migrations.set_ignore_missing(true);
-    migrations.run(&pool).await.context("apply migrations")?;
-    Ok(pool)
+    migrations.run(&owner).await.context("apply migrations")?;
+    owner.close().await;
+    Ok(())
 }
 ```
 
@@ -301,10 +324,11 @@ Remove the lines with `-`, and add the lines with `+`. CI applies these blocks t
  pub mod config;
 +pub mod db;
  pub mod error;
+ pub mod guard;
 +pub mod notes;
 @@
+ use axum::{Router, routing::get};
 +use sqlx::PgPool;
- use tower_http::{set_header::SetResponseHeaderLayer, timeout::TimeoutLayer, trace::TraceLayer};
 @@
 -fn routes() -> OpenApiRouter {
 -    OpenApiRouter::with_openapi(Document::openapi()).nest("/api", clock::router())
@@ -400,6 +424,25 @@ async fn a_remote_database_needs_a_verified_certificate() {
         let error = api::db::connect(&url).await.unwrap_err();
         assert!(error.to_string().contains("sslmode=verify-full"), "{error}");
     }
+}
+
+#[sqlx::test]
+async fn a_query_ends_with_the_time_of_its_request(pool: PgPool) {
+    let url = pool.connect_options().to_url_lossy();
+    let pool = api::db::connect(url.as_str()).await.unwrap();
+    let limit: String = sqlx::query_scalar("show statement_timeout")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(limit, "7s");
+}
+
+#[tokio::test]
+async fn a_password_with_a_question_mark_does_not_reach_the_log() {
+    // The password is `12?end`.
+    let url = ["postgres://user:12", "end@localhost/app"].join("?");
+    let error = api::db::connect(&url).await.unwrap_err();
+    assert!(error.to_string().contains("%3F"), "{error}");
 }
 
 // sqlx connects to `hostaddr` and `host`, and not to the name before the `/`. The last `sslmode` wins.
@@ -540,7 +583,8 @@ An ID of another person gets the same answer as one that does not exist, so the 
 
 **Connect your login.** The template has none, so until then these routes answer 401 to everybody. Write a middleware that reads
 the session, and adds `Person` to the extensions of the request when the session is valid. It lets the other requests pass,
-because each route with `Person` refuses them. So `/health` stays open, and the tests below stay the same.
+because each route with `Person` refuses them. So `/health` stays open, and the tests below stay the same. Add it in `app`, before
+`guard::protect`, so that its own answers have a line in the log too.
 
 When the project has a table of users, add `references users (id) on delete cascade` to `person_id`. When another migration
 already has the number 0008, use the next free one.
@@ -563,7 +607,7 @@ create index reminders_person on reminders (person_id, id);
 ### Change `src/lib.rs`
 
 ```diff
- pub mod error;
+ pub mod guard;
 +pub mod login;
 @@
  pub mod notes;
@@ -907,7 +951,7 @@ create index note_links_target on note_links (target_id);
 ### Change `src/lib.rs`
 
 ```diff
- pub mod error;
+ pub mod guard;
 +pub mod links;
 ```
 

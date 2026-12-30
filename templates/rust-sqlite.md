@@ -36,6 +36,15 @@ sqlx checks every `query!` against a real schema at compile time. It reads the s
 migration or a query, run `cargo sqlx migrate run --ignore-missing` and `cargo sqlx prepare` again. The option matters
 with the [jobs template](rust-sqlite-jobs.md), which records its own migrations in the same table.
 
+**Never change a migration that a database already applied.** The API then does not start, with
+`migration 1 was previously applied but has been modified`. Add a new one. For example, a project that began with an older version of
+this page, whose notes had no `idempotency_key`, keeps its first file and adds this one:
+
+```sql
+alter table notes add column idempotency_key text;
+create unique index notes_idempotency_key on notes (idempotency_key);
+```
+
 In CI, set `DATABASE_URL`, run `cargo sqlx database setup` before clippy, and add
 `cargo sqlx prepare --check` so that a stale `.sqlx` fails.
 
@@ -115,6 +124,7 @@ copy from time to time, to know that it works.
 create table notes (
     id integer primary key,
     text text not null check (length(text) between 1 and 500),
+    idempotency_key text unique,
     created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) strict;
 ```
@@ -224,7 +234,7 @@ use anyhow::Context;
 use axum::{
     Json,
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
 };
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -253,15 +263,45 @@ pub struct Note {
     pub created_at: Timestamp,
 }
 
+// sqlx has no jiff support of its own, so the row uses the jiff-sqlx type.
+struct Row {
+    id: i64,
+    text: String,
+    created_at: jiff_sqlx::Timestamp,
+}
+
+impl From<Row> for Note {
+    fn from(row: Row) -> Self {
+        Self {
+            id: row.id,
+            text: row.text,
+            created_at: row.created_at.to_jiff(),
+        }
+    }
+}
+
+/// The same key in every attempt of one request, so that a repetition saves nothing.
+fn idempotency_key(headers: &HeaderMap) -> Result<Option<&str>, ApiError> {
+    let Some(key) = headers.get("idempotency-key") else {
+        return Ok(None);
+    };
+    match key.to_str() {
+        Ok(key) if (1..=100).contains(&key.len()) => Ok(Some(key)),
+        _ => Err(ApiError::Invalid("Idempotency-Key is not valid")),
+    }
+}
+
 /// Create a note.
 #[utoipa::path(
     post,
     path = "/notes",
+    params(("Idempotency-Key" = Option<String>, Header)),
     request_body = NewNote,
     responses((status = 201, body = Note), (status = 422, body = ErrorBody)),
 )]
 async fn create_note(
     State(pool): State<SqlitePool>,
+    headers: HeaderMap,
     Json(input): Json<NewNote>,
 ) -> Result<(StatusCode, Json<Note>), ApiError> {
     let text = input.text.trim();
@@ -271,21 +311,35 @@ async fn create_note(
             "text must have 1 to 500 characters, without NUL",
         ));
     }
-    // sqlx has no jiff support of its own, so the query names the jiff-sqlx type.
-    let row = sqlx::query!(
-        r#"insert into notes (text) values ($1)
+    let key = idempotency_key(&headers)?;
+    // The key and the note are one row, so they are saved together.
+    let new = sqlx::query_as!(
+        Row,
+        r#"insert into notes (text, idempotency_key) values ($1, $2)
+           on conflict (idempotency_key) do nothing
            returning id, text, created_at as "created_at: jiff_sqlx::Timestamp""#,
         text,
+        key,
     )
-    .fetch_one(&pool)
+    .fetch_optional(&pool)
     .await
     .context("insert note")?;
-    let note = Note {
-        id: row.id,
-        text: row.text,
-        created_at: row.created_at.to_jiff(),
+    let row = match new {
+        Some(row) => row,
+        None => sqlx::query_as!(
+            Row,
+            r#"select id, text, created_at as "created_at: jiff_sqlx::Timestamp"
+               from notes where idempotency_key = $1"#,
+            key,
+        )
+        .fetch_one(&pool)
+        .await
+        .context("select the note of a repeated request")?,
     };
-    Ok((StatusCode::CREATED, Json(note)))
+    if row.text != text {
+        return Err(ApiError::Invalid("Idempotency-Key was used for other data"));
+    }
+    Ok((StatusCode::CREATED, Json(row.into())))
 }
 
 /// Read a note.
@@ -299,7 +353,8 @@ async fn read_note(
     State(pool): State<SqlitePool>,
     Path(id): Path<i64>,
 ) -> Result<Json<Note>, ApiError> {
-    let row = sqlx::query!(
+    let row = sqlx::query_as!(
+        Row,
         r#"select id, text, created_at as "created_at: jiff_sqlx::Timestamp"
            from notes where id = $1"#,
         id,
@@ -308,13 +363,13 @@ async fn read_note(
     .await
     .context("select note")?
     .ok_or(ApiError::NotFound("note"))?;
-    Ok(Json(Note {
-        id: row.id,
-        text: row.text,
-        created_at: row.created_at.to_jiff(),
-    }))
+    Ok(Json(row.into()))
 }
 ```
+
+A client that gets no answer sends the request again. With the same `Idempotency-Key`, it gets the note that the
+first request saved. When the API has users, make the key unique for each one, as
+[the Postgres page](rust-postgres.md#code) explains.
 
 ## Changes
 
@@ -326,10 +381,11 @@ Remove the lines with `-`, and add the lines with `+`. CI applies these blocks t
  pub mod config;
 +pub mod db;
  pub mod error;
+ pub mod guard;
 +pub mod notes;
 @@
+ use axum::{Router, routing::get};
 +use sqlx::SqlitePool;
- use tower_http::{set_header::SetResponseHeaderLayer, timeout::TimeoutLayer, trace::TraceLayer};
 @@
 -fn routes() -> OpenApiRouter {
 -    OpenApiRouter::with_openapi(Document::openapi()).nest("/api", clock::router())
@@ -357,8 +413,8 @@ Remove the lines with `-`, and add the lines with `+`. CI applies these blocks t
 ### Change `src/main.rs`
 
 ```diff
--use std::net::Ipv4Addr;
-+use std::{env, net::Ipv4Addr, path::Path};
+-use std::{net::Ipv4Addr, time::Duration};
++use std::{env, net::Ipv4Addr, path::Path, time::Duration};
 
 -use anyhow::Context;
 -use api::config::Config;
@@ -606,6 +662,35 @@ async fn reads_back_a_created_note(pool: SqlitePool) {
     assert_eq!(send(&app, request).await, (StatusCode::OK, created));
 }
 
+fn create_with_key(text: &str, key: &str) -> Request<Body> {
+    let mut request = create(text);
+    let key = key.parse().unwrap();
+    request.headers_mut().insert("idempotency-key", key);
+    request
+}
+
+#[sqlx::test]
+async fn a_repeated_request_saves_one_note(pool: SqlitePool) {
+    let app = api::app(pool.clone());
+    let (first, second) = tokio::join!(
+        send(&app, create_with_key("hello", "a")),
+        send(&app, create_with_key("hello", "a")),
+    );
+    assert_eq!(first.0, StatusCode::CREATED);
+    assert_eq!(first, second);
+
+    let (status, _) = send(&app, create_with_key("other", "a")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _) = send(&app, create_with_key("hello", "")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let notes: i64 = sqlx::query_scalar("select count(*) from notes")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(notes, 1);
+}
+
 #[sqlx::test]
 async fn rejects_a_text_that_it_cannot_save(pool: SqlitePool) {
     let app = api::app(pool);
@@ -660,7 +745,7 @@ create index note_links_target on note_links (target_id);
 ### Change `src/lib.rs`
 
 ```diff
- pub mod error;
+ pub mod guard;
 +pub mod links;
 ```
 

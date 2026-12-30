@@ -21,7 +21,6 @@ against a real Postgres. A small HTTP server takes the place of the model, so no
    cargo add reqwest@0.13.5 --no-default-features --features json,rustls
    cargo add serde_json@1.0.157 --features preserve_order
    cargo add uuid@1.30.0 --features serde
-   cargo add tokio@1.55.0 --features time
    cargo add futures-util@0.3.34 --dev
    ```
 
@@ -95,18 +94,20 @@ your login, it answers 500. In `src/main.rs`, put this in the place of `let rout
 ```rust
 let key = env::var("ANTHROPIC_API_KEY").context("ANTHROPIC_API_KEY is missing")?;
 let claude = Claude::new(ClientBuilder::from_env().api_key(key))?;
-let assistant = assistant::router(Agent::new(pool.clone(), claude, Limits::default()));
+let agent = Agent::new(pool.clone(), claude, Limits::default());
 // `login` is a layer of yours. It reads the session, and adds `Customer` to the request.
-let router = api::app(pool).merge(assistant.layer(login));
+let assistant = assistant::router(agent, |routes| routes.route_layer(login));
+let router = api::app(pool).merge(assistant);
 ```
 
 It needs `use anthropic::ClientBuilder;`, and `agent::{Agent, Limits}`, `assistant`, and `claude::Claude` from `api`.
 
 - **Do not read the key in `src/config.rs`.** The command `migrate` reads the configuration too, and must not have the key.
-- **Do not put the route inside `app`.** Every request ends there after 10 seconds, also with a longer limit on the route.
-  Outside of it, a `GET` route must set `Cache-Control: no-store` itself. No cache keeps this `POST`.
-- **Raise `stop_grace_period`** in `compose.yaml` to `80s`, because an answer can take 70. On Cloudflare Containers, raise
-  `STOP_TIMEOUT_MS` in `worker/index.ts` to `80 * 1000`. Without it, a deploy cuts the
+- **Do not put the route inside `app`.** Every request ends there after 7 seconds, also with a longer limit on the route.
+  `guard::protect` gives it the same protection with its own limit.
+- **Raise the limits of a deploy,** because an answer can take 70 seconds: `SHUTDOWN_TIMEOUT` in `src/main.rs` to 75, and
+  `stop_grace_period` in `compose.yaml` to `80s`. On Cloudflare Containers, raise
+  `STOP_TIMEOUT_MS` in `worker/index.ts` to `80 * 1000`. Without them, a deploy cuts the
   answer, and the person can ask again when the reservation ends. An answer whose person already closed the page is cut by
   every deploy, because the API waits only for open connections.
 
@@ -189,13 +190,10 @@ Call these from a [background job](rust-jobs.md) or a timer.
 - **Every few minutes:** `agent_records::unfinished`, as the page of the records says. It finds an action that somebody
   allowed and that did not run.
 - **Once a day:** `agent::delete_old_conversations(&pool, 30)`. A conversation can have personal data.
-- **When a person asks for it:** `delete from conversations where customer_id = $1`, and the same for `model_usage`. Then
-  delete the arguments and the reasons of their proposals. The records stay, without them:
-
-  ```sql
-  delete from agent_record_details where decision_id in
-    (select decision_id from agent_records where on_behalf_of = 'customer-7')
-  ```
+- **When a person asks for it:** `agent::forget(&pool, customer)`. It deletes their conversations, and the arguments and the
+  reasons of their proposals. An answer that the model is writing is not saved, its highest cost stays counted, and the
+  person can ask again after 70 seconds. The records stay, and the cost of the day stays until the next one, so a deletion
+  does not give a new limit.
 
 ## When something stops
 
@@ -616,6 +614,20 @@ impl<M: Model> Agent<M> {
         }
         // A proposal and the message that says so are saved together, or not at all.
         let mut transaction = self.pool.begin().await.context("begin")?;
+        // After its time, or after `forget`, a late answer must not be saved.
+        let held = sqlx::query!(
+            "select customer_id from model_usage
+             where customer_id = $1 and busy_with = $2 and busy_until > now()
+             for update",
+            conversation.customer,
+            conversation.reservation,
+        )
+        .fetch_optional(&mut *transaction)
+        .await
+        .context("select the reservation")?;
+        if held.is_none() {
+            return Err(ApiError::Unavailable(anyhow!("the answer came too late")));
+        }
         let mut results = Vec::new();
         for (call, outcome) in reply.calls.into_iter().zip(outcomes) {
             let (text, mistake) = match outcome {
@@ -834,20 +846,68 @@ pub fn rules_version(model: &str, instructions: &str, tools: &[Tool]) -> String 
     digest[..8].iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Deletes the conversations in which nobody wrote for some days. Run it once a day.
-pub async fn delete_old_conversations(pool: &PgPool, days: i32) -> anyhow::Result<u64> {
-    let result = sqlx::query!(
-        "delete from conversations
-         where not exists (
-             select from conversation_messages message
-             where conversation_id = id and message.created_at >= now() - make_interval(days => $1)
+/// Deletes what a customer and the model wrote, when the customer asks for it. The records of the
+/// actions stay, without their arguments and reasons.
+pub async fn forget(pool: &PgPool, customer: i64) -> anyhow::Result<()> {
+    let mut transaction = pool.begin().await.context("begin")?;
+    // An answer that the model is writing can no longer be saved. The row keeps the cost of the day,
+    // because a deletion must not give a new limit.
+    sqlx::query!(
+        "update model_usage set busy_with = $2 where customer_id = $1",
+        customer,
+        Uuid::now_v7(),
+    )
+    .execute(&mut *transaction)
+    .await
+    .context("end the reservation")?;
+    sqlx::query!("delete from conversations where customer_id = $1", customer)
+        .execute(&mut *transaction)
+        .await
+        .context("delete conversations")?;
+    sqlx::query!(
+        "delete from agent_record_details where decision_id in (
+             select decision_id from agent_records where on_behalf_of = $1
          )",
-        days,
+        agent_tools::person(customer),
+    )
+    .execute(&mut *transaction)
+    .await
+    .context("delete details")?;
+    transaction.commit().await.context("commit")
+}
+
+/// Deletes the conversations in which nobody wrote for some days, and the costs of other days. Run it
+/// once a day.
+pub async fn delete_old_conversations(pool: &PgPool, days: i32) -> anyhow::Result<u64> {
+    sqlx::query!(
+        "delete from model_usage
+         where day < (now() at time zone 'utc')::date and busy_until < now()",
     )
     .execute(pool)
     .await
-    .context("delete old conversations")?;
-    Ok(result.rows_affected())
+    .context("delete old costs")?;
+    let mut deleted = 0;
+    loop {
+        // A few at a time, because Postgres ends a statement after some seconds, and then deletes nothing.
+        let part = sqlx::query!(
+            "delete from conversations where id in (
+                 select id from conversations old
+                 where created_at < now() - make_interval(days => $1) and (
+                     select coalesce(max(message.created_at), old.created_at)
+                     from conversation_messages message where conversation_id = old.id
+                 ) < now() - make_interval(days => $1)
+                 limit 1000
+             )",
+            days,
+        )
+        .execute(pool)
+        .await
+        .context("delete old conversations")?;
+        deleted += part.rows_affected();
+        if part.rows_affected() < 1000 {
+            return Ok(deleted);
+        }
+    }
 }
 ```
 
@@ -1029,19 +1089,19 @@ pub async fn decide(
 ### `src/assistant.rs`
 
 ```rust
-//! The route of the agent. It is not part of `app`, where a request ends after 10 seconds.
+//! The route of the agent. It is not part of `app`, where a request ends after 7 seconds.
 
 use std::sync::Arc;
 
 use anyhow::Context;
-use axum::{Extension, Json, Router, extract::State, http::StatusCode, routing::post};
+use axum::{Extension, Json, Router, extract::State, routing::post};
 use serde::Deserialize;
-use tower_http::{timeout::TimeoutLayer, trace::TraceLayer};
 use uuid::Uuid;
 
 use crate::{
     agent::{Agent, Answer},
     error::ApiError,
+    guard::protect,
     model::Model,
 };
 
@@ -1058,13 +1118,14 @@ struct Question {
     text: String,
 }
 
-pub fn router<M: Model + 'static>(agent: Agent<M>) -> Router {
-    let timeout = TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, agent.longest());
-    Router::new()
+/// `login` adds your layer to the route. The protection goes around both, so an answer of your login has a
+/// line in the log too.
+pub fn router<M: Model + 'static>(agent: Agent<M>, login: impl FnOnce(Router) -> Router) -> Router {
+    let longest = agent.longest();
+    let router = Router::new()
         .route("/api/assistant", post(ask::<M>))
-        .layer(timeout)
-        .layer(TraceLayer::new_for_http())
-        .with_state(Arc::new(agent))
+        .with_state(Arc::new(agent));
+    protect(login(router), longest)
 }
 
 async fn ask<M: Model + 'static>(
@@ -1580,7 +1641,7 @@ use futures_util::{StreamExt, stream::FuturesUnordered};
 use jiff::civil::date;
 use serde_json::{Value, json};
 use sqlx::{
-    PgPool,
+    AssertSqlSafe, PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
 };
 use tokio::time::{sleep, timeout};
@@ -1606,6 +1667,8 @@ enum Step {
     Cost(Option<i64>),
     Fail(fn(anyhow::Error) -> NoAnswer),
     Hang,
+    /// A proposal, after some time.
+    Late,
 }
 
 /// A model that follows a script, and that keeps the messages of each call.
@@ -1652,6 +1715,11 @@ impl Model for &Script {
             Step::Cut => ("", &[][..], End::Cut("max_tokens".into())),
             Step::Fail(why) => return Err(why(anyhow!("no answer"))),
             Step::Hang => future::pending().await,
+            Step::Late => {
+                sleep(Duration::from_millis(500)).await;
+                let credit = r#"{"cents":500,"reason":"It was late."}"#;
+                ("", &[("give_credit", credit)][..], End::Complete)
+            }
         };
         let calls = calls
             .iter()
@@ -1679,6 +1747,16 @@ impl Model for &Script {
 async fn connect_as_app(options: PgPoolOptions, owner: PgConnectOptions) -> PgPool {
     let app = owner.options([("role", "app")]);
     options.connect_with(app).await.unwrap()
+}
+
+/// Waits until the model received this number of calls.
+async fn called(script: &Script, calls: usize) {
+    let calls = async {
+        while script.count() < calls {
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(Duration::from_secs(20), calls).await.unwrap();
 }
 
 fn new_agent<'a>(pool: &PgPool, script: &'a Script) -> Agent<&'a Script> {
@@ -2152,9 +2230,7 @@ async fn an_answer_ends_only_its_own_reservation(options: PgPoolOptions, owner: 
     let script = Script::new([Step::Hang]);
     let late = Agent::new(pool.clone(), &script, limits);
     let another = async {
-        while script.count() == 0 {
-            sleep(Duration::from_millis(10)).await;
-        }
+        called(&script, 1).await;
         // The first answer took longer than its reservation, and another one began.
         sqlx::query("update model_usage set busy_with = $1")
             .bind(Uuid::now_v7())
@@ -2167,6 +2243,120 @@ async fn an_answer_ends_only_its_own_reservation(options: PgPoolOptions, owner: 
     let script = Script::new([]);
     let result = new_agent(&pool, &script).ask(7, Uuid::now_v7(), "Hi").await;
     assert!(matches!(result, Err(ApiError::Conflict(_))));
+}
+
+#[sqlx::test]
+async fn a_late_answer_is_not_saved(options: PgPoolOptions, owner: PgConnectOptions) {
+    let pool = connect_as_app(options, owner).await;
+    for change in [
+        // Another answer reserved.
+        "update model_usage set busy_with = gen_random_uuid()",
+        // Its own reservation is over, and nobody took another one yet.
+        "update model_usage set busy_until = now()",
+    ] {
+        let script = Script::new([Step::Late]);
+        let agent = new_agent(&pool, &script);
+        let change = async {
+            called(&script, 1).await;
+            sqlx::query(change).execute(&pool).await.unwrap();
+        };
+        let (result, ()) = tokio::join!(agent.ask(7, Uuid::now_v7(), "Hi"), change);
+        assert!(matches!(result, Err(ApiError::Unavailable(_))));
+        assert_eq!(number(&pool, MESSAGES).await, 0);
+        assert_eq!(number(&pool, PROPOSALS).await, 0);
+        sqlx::query("update model_usage set busy_until = now()")
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+}
+
+#[sqlx::test]
+async fn forgets_a_customer_and_keeps_the_limit(options: PgPoolOptions, owner: PgConnectOptions) {
+    let pool = connect_as_app(options, owner).await;
+    let script = Script::new([CREDIT, Step::Say("Done."), Step::Say("Hi."), Step::Late]);
+    let agent = new_agent(&pool, &script);
+    agent.ask(7, Uuid::now_v7(), "Hi").await.unwrap();
+    agent.ask(8, Uuid::now_v7(), "Hi").await.unwrap();
+    let forget = async {
+        called(&script, 4).await;
+        agent::forget(&pool, 7).await.unwrap();
+    };
+    let (late, ()) = tokio::join!(agent.ask(7, Uuid::now_v7(), "Hi"), forget);
+    assert!(matches!(late, Err(ApiError::Unavailable(_))));
+
+    // The other customer stays, and so do the record and the cost.
+    let customers = "select string_agg(customer_id::text, ',')::bigint from conversations";
+    assert_eq!(number(&pool, customers).await, 8);
+    let details = "select count(*) from agent_record_details";
+    assert_eq!(number(&pool, details).await, 0);
+    assert_eq!(number(&pool, PROPOSALS).await, 1);
+    let cost = "select cost from model_usage where customer_id = 7";
+    assert!(number(&pool, cost).await >= 2 * PRICE);
+
+    // The next day, the row goes too, but not in the middle of an answer.
+    let rows = "select count(*) from model_usage";
+    for (busy_until, left) in [("now() + interval '1 minute'", 2), ("now()", 0)] {
+        let change =
+            format!("update model_usage set day = current_date - 2, busy_until = {busy_until}");
+        sqlx::query(AssertSqlSafe(change))
+            .execute(&pool)
+            .await
+            .unwrap();
+        agent::delete_old_conversations(&pool, 30).await.unwrap();
+        assert_eq!(number(&pool, rows).await, left);
+    }
+}
+
+#[sqlx::test]
+async fn deletes_more_conversations_than_one_part_has(
+    options: PgPoolOptions,
+    owner: PgConnectOptions,
+) {
+    let pool = connect_as_app(options, owner).await;
+    sqlx::query(
+        "insert into conversations (id, customer_id, rules_version, created_at)
+         select gen_random_uuid(), 7, '1', now() - interval '60 days' from generate_series(1, 1001)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let deleted = agent::delete_old_conversations(&pool, 30).await.unwrap();
+    assert_eq!(deleted, 1001);
+}
+
+#[sqlx::test]
+async fn forgets_an_answer_that_is_being_saved(options: PgPoolOptions, owner: PgConnectOptions) {
+    // The role `app` cannot see that a session waits.
+    let watcher = PgPool::connect_with(owner.clone()).await.unwrap();
+    let pool = connect_as_app(options, owner).await;
+    let script = Script::new([Step::Say("Hi.")]);
+    let agent = new_agent(&pool, &script);
+    // This lock holds the answer in the middle of its transaction.
+    let mut lock = pool.begin().await.unwrap();
+    sqlx::query("lock table conversation_messages in exclusive mode")
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    let forget = async {
+        let blocked = "select count(*) from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'";
+        let waits = async {
+            while number(&watcher, blocked).await == 0 {
+                sleep(Duration::from_millis(10)).await;
+            }
+        };
+        timeout(Duration::from_secs(20), waits).await.unwrap();
+        // It has to wait for the answer, and then deletes it.
+        let release = async {
+            sleep(Duration::from_millis(500)).await;
+            lock.rollback().await.unwrap();
+        };
+        tokio::join!(agent::forget(&pool, 7), release).0.unwrap();
+    };
+    let (answer, ()) = tokio::join!(agent.ask(7, Uuid::now_v7(), "Hi"), forget);
+    answer.unwrap();
+    assert_eq!(number(&pool, MESSAGES).await, 0);
 }
 
 #[sqlx::test]
@@ -2699,11 +2889,10 @@ impl Model for Slow {
 /// The API with the route, as `main` puts them together.
 fn app(pool: &PgPool, time: Duration, login: Option<Customer>) -> Router {
     let agent = Agent::new(pool.clone(), Slow(time), Limits::default());
-    let route = assistant::router(agent);
-    let route = match login {
-        Some(customer) => route.layer(Extension(customer)),
-        None => route,
-    };
+    let route = assistant::router(agent, |routes| match login {
+        Some(customer) => routes.route_layer(Extension(customer)),
+        None => routes,
+    });
     api::app(pool.clone()).merge(route)
 }
 
@@ -2716,8 +2905,8 @@ async fn ask(app: Router) -> Result<Response, Infallible> {
 
 #[sqlx::test]
 async fn a_slow_answer_arrives(pool: PgPool) {
-    // Every other route ends after 10 seconds.
-    let app = app(&pool, Duration::from_millis(10_500), Some(Customer(7)));
+    // Every other route ends after 7 seconds.
+    let app = app(&pool, Duration::from_millis(7_500), Some(Customer(7)));
     let response = ask(app).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response.into_body().collect().await.unwrap().to_bytes();
@@ -2729,6 +2918,11 @@ async fn a_slow_answer_arrives(pool: PgPool) {
 async fn nobody_asks_without_a_login(pool: PgPool) {
     let response = ask(app(&pool, Duration::ZERO, None)).await.unwrap();
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    // The route has the protection of the others.
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let error: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(error["code"], "internal");
 }
 
 #[sqlx::test]
