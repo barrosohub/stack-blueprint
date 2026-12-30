@@ -4292,7 +4292,7 @@ react@^19.0.0, react@^19.0.1:
   for (const [name, text] of [
     ["line-comment", "// Serves GET /* from the embedded files."],
     ["string", 'var route = "GET /*"'],
-    ["escaped-string", 'var route = "\\"/*"'],
+    ["escaped-string", 'var route = "\\" /*"'],
     ["lines-in-a-string", "var route = `a\n /* b`"],
     ["character", "var quote = '\"'"],
     ["open-string", "var route = `a \\`"],
@@ -4478,6 +4478,11 @@ react@^19.0.0, react@^19.0.1:
       "- uses: actions-rs/cargo@v1\n  with:\n    # command: clippy\n    command: build\n",
       "fail",
     ],
+    [
+      "other-action",
+      "- uses: x/y@v1\n  with:\n    command: clippy\n- uses: actions-rs/cargo@v1\n  with:\n    command: build\n",
+      "fail",
+    ],
     ["clippy-action", "- uses: giraffate/clippy-action@v1\n", "pass"],
     ["clippy-check", "- uses: actions-rs-plus/clippy-check@v2\n", "pass"],
     ["rs-clippy-check", "- uses: clechasseur/rs-clippy-check@v4\n", "pass"],
@@ -4489,6 +4494,18 @@ react@^19.0.0, react@^19.0.1:
       finding("rust.clippy", status),
     );
   }
+  checkRust(
+    "list-over-lines-in-a-program",
+    all(
+      edit("justfile", "cargo fmt --all --check", "cargo xtask"),
+      write(
+        "xtask/src/main.rs",
+        'fn main() {\n    Command::new("cargo")\n        .args([\n            "fmt",\n            "--all",\n            "--check",\n        ])\n        .status();\n}\n',
+      ),
+    ),
+    0,
+    finding("rust.format", "pass"),
+  );
   checkRust(
     "arguments-over-lines",
     inWorkflow(
@@ -4548,6 +4565,40 @@ react@^19.0.0, react@^19.0.1:
       finding("browser.e2e-suite", "pass"),
     );
   }
+  check(
+    "no-comment-in-a-closed-expression",
+    write(
+      "e2e/smoke.spec.ts",
+      'const x = /[/*]/g;\ntest("opens", async () => {});\nconst accept = "*/*";\n',
+    ),
+    0,
+    finding("browser.e2e-suite", "pass"),
+  );
+  checkRust(
+    "forbid-after-a-raw-string",
+    all(
+      edit("Cargo.toml", 'unsafe_code = "forbid"', ""),
+      remove("src"),
+      write(
+        "src/main.rs",
+        '#![doc = r#"a "\n /* b"#]\n#![forbid(unsafe_code)]\nfn main() {}\n/* The end. */\n',
+      ),
+    ),
+    0,
+    finding("rust.unsafe-code", "pass"),
+  );
+  checkRust(
+    "comment-after-a-lifetime",
+    all(
+      edit("justfile", clippy, "cargo xtask"),
+      write(
+        "xtask/src/main.rs",
+        "fn main() {}\nfn a<'a>() {} // cargo clippy isn't here\n",
+      ),
+    ),
+    1,
+    finding("rust.clippy", "fail"),
+  );
   checkGo(
     "no-escape-in-a-raw-string",
     goHead("var a = `\\`\nvar b = `src /* all`"),
@@ -4610,12 +4661,12 @@ react@^19.0.0, react@^19.0.1:
   }
   for (const [name, text] of [
     ["comments", " /*"],
-    ["escapes", "\\`"],
+    ["escapes", "`\\`"],
     ["quotes", '"\\'],
   ]) {
     checkGo(
       `slow-${name}`,
-      write("internal/app/slow.go", `package app\n\`${text.repeat(500_000)}`),
+      write("internal/app/slow.go", `package app\n${text.repeat(500_000)}`),
       0,
       /"status": "pass"/,
     );
