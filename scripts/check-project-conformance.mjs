@@ -14,9 +14,17 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
-import { globToRegExp } from "./lib/glob.mjs";
+import { globToRegExp, pathIn, reaches } from "./lib/glob.mjs";
 import { readGoProject } from "./lib/go.mjs";
 import { installedVersionReader } from "./lib/package-lock.mjs";
+import {
+  entriesOf,
+  lockedFolders,
+  notRead,
+  readEvidence,
+  readJson,
+  stayInside,
+} from "./lib/project-files.mjs";
 import { runsUnitTests } from "./lib/unit-tests.mjs";
 import { declaresUvWorkspace, readPythonProject } from "./lib/python.mjs";
 import { pythonCommands } from "./lib/python-commands.mjs";
@@ -72,6 +80,12 @@ function loadProfiles() {
 const stack = YAML.parse(
   readFileSync(resolve(blueprintRoot, "stack.yaml"), "utf8"),
 );
+
+const contract = JSON.parse(
+  readFileSync(resolve(blueprintRoot, "agent-contract.json"), "utf8"),
+);
+const blueprintPage = (path) =>
+  `https://github.com/barrosohub/stack-blueprint/blob/v${contract.blueprint_version}/${path}`;
 
 function bannedNames(field, entries = stack.banned) {
   return [...new Set(entries.flatMap((entry) => entry[field] ?? []))];
@@ -158,6 +172,19 @@ function withCurrentIds(waivers, catalog) {
   }));
 }
 
+// A crate or a package that nobody can read would count as correct, so the check stops.
+function assertReadableMembers(projectRoot, workspaces) {
+  const members = workspaces.flatMap((workspace) => workspace?.members ?? []);
+  for (const directory of lockedFolders) {
+    const folder = pathIn(projectRoot, directory);
+    if (members.some((pattern) => reaches(pattern, folder))) {
+      throw new Error(
+        `No permission to read ${folder}, which can hold a member of the workspace`,
+      );
+    }
+  }
+}
+
 // In a monorepo, some evidence (lockfile, CI, runbooks) lives in the workspace
 // root. Only the nearest ancestor that declares a workspace counts.
 function workspaceRootOf(projectRoot, declaresWorkspace) {
@@ -185,11 +212,7 @@ function repositoryRootOf(projectRoot) {
 
 function declaresPackageWorkspace(directory) {
   if (existsSync(resolve(directory, "pnpm-workspace.yaml"))) return true;
-  const manifest = resolve(directory, "package.json");
-  return (
-    existsSync(manifest) &&
-    Boolean(JSON.parse(readFileSync(manifest, "utf8")).workspaces)
-  );
+  return Boolean(readJson(resolve(directory, "package.json"))?.workspaces);
 }
 
 function declaresCargoWorkspace(directory) {
@@ -258,18 +281,16 @@ function readAutomation(roots) {
       ...automationFiles,
       ...automationDirectories.flatMap(([directory, pattern]) =>
         existsSync(resolve(root, directory))
-          ? readdirSync(resolve(root, directory))
-              .filter((name) => pattern.test(name))
-              .map((name) => `${directory}/${name}`)
+          ? entriesOf(resolve(root, directory))
+              .filter(({ name }) => pattern.test(name))
+              .map(({ name }) => `${directory}/${name}`)
           : [],
       ),
     ];
     return paths
-      .filter((path) => existsSync(resolve(root, path)))
-      .map((path) => ({
-        path,
-        text: executableText(readFileSync(resolve(root, path), "utf8")),
-      }));
+      .map((path) => ({ path, content: readEvidence(resolve(root, path)) }))
+      .filter(({ content }) => content !== null)
+      .map(({ path, content }) => ({ path, text: executableText(content) }));
   });
 }
 
@@ -298,7 +319,8 @@ function readRecipeFile(projectRoot) {
     .find((candidate) => existsSync(candidate));
   const recipes = {};
   let current = null;
-  for (const line of path ? readFileSync(path, "utf8").split("\n") : []) {
+  const text = path ? readEvidence(path) : null;
+  for (const line of text?.split("\n") ?? []) {
     const header = line.match(/^@?([A-Za-z_][\w-]*)[^:=]*:(?!=)\s*([^#]*)/);
     if (header) {
       current = header[1];
@@ -343,16 +365,20 @@ function execute(name, program, args, command, cwd) {
 // Some modules only list tools, and every Go command fails in a module without code.
 function modulesWithCode(modules) {
   const directories = modules.map(({ directory }) => directory);
-  const found = modules.filter(({ directory }) =>
-    walkProjectFiles(directory).some(
-      (file) =>
-        file.endsWith(".go") &&
-        !directories.some(
-          (other) =>
-            other.startsWith(`${directory}${sep}`) &&
-            resolve(directory, file).startsWith(`${other}${sep}`),
-        ),
-    ),
+  const found = modules.filter(
+    ({ directory }) =>
+      walkProjectFiles(directory).some(
+        (file) =>
+          file.endsWith(".go") &&
+          !directories.some(
+            (other) =>
+              other.startsWith(`${directory}${sep}`) &&
+              resolve(directory, file).startsWith(`${other}${sep}`),
+          ),
+      ) ||
+      [...lockedFolders].some((folder) =>
+        folder.startsWith(`${directory}${sep}`),
+      ),
   );
   return found.length > 0 ? found : modules;
 }
@@ -419,7 +445,7 @@ function walkProjectFiles(projectRoot) {
   const files = [];
 
   function walk(directory) {
-    const entries = readdirSync(directory, { withFileTypes: true });
+    const entries = entriesOf(directory);
     const has = (file) => entries.some(({ name }) => name === file);
     // Build caches, such as Cargo's target directory, mark themselves.
     if (has("CACHEDIR.TAG")) return;
@@ -449,8 +475,8 @@ function fileMatchesRequirement(absolutePath, contentAnyOf) {
     return false;
   }
 
-  const content = readFileSync(absolutePath, "utf8");
-  if (content.trim().length === 0) return false;
+  const content = readEvidence(absolutePath)?.trim();
+  if (!content) return false;
   if (!contentAnyOf) return true;
 
   // A comment in Python says what to do, and does nothing.
@@ -1022,6 +1048,14 @@ function reportFor(
     config: configPath,
     blueprint_version: config.blueprint_version,
     ...(versionNotice ? { version_notice: versionNotice } : {}),
+    ...(notRead.size > 0
+      ? {
+          not_read: [...notRead].map(([path, reason]) => ({
+            path: pathIn(projectRoot, path) || ".",
+            reason,
+          })),
+        }
+      : {}),
     selected_profiles: config.profiles,
     resolved_profiles: profiles.map(({ id }) => id),
     status: failed + failedChecks.length === 0 ? "pass" : "fail",
@@ -1050,6 +1084,43 @@ function reportFor(
   };
 }
 
+// The text of one cell. A project must not add a cell, a line, or a command of GitHub Actions, which is `::error::` at
+// the start of a line and `##[error]` anywhere.
+function cell(text) {
+  return text
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .replaceAll("##[", "## [")
+    .replace(/(\\*)\|/g, "$1$1\\|");
+}
+
+function missingConfig(path) {
+  const stacks = [...loadProfiles().values()]
+    .filter(({ activation }) => activation.mode === "stack")
+    .map(({ id }) => id);
+  const example = {
+    blueprint_version: contract.blueprint_version,
+    profiles: [stacks[0]],
+  };
+  return `Missing consumer config: ${path}
+Create it with the profiles that the project uses. For example:
+
+${JSON.stringify(example, null, 2)}
+
+Each project needs one of these: ${stacks.join(", ")}. All profiles: ${blueprintPage("profiles/README.md")}`;
+}
+
+const listOf = (value) => (Array.isArray(value) ? value.join(", ") : value);
+
+function describeProblem({ id, description, expected, observed, ...finding }) {
+  const found = listOf(observed) ?? "nothing";
+  // An old version already says what the profile expects.
+  const wanted = found.includes("(expected ")
+    ? ""
+    : ` Expected: ${expected.join(" or ")}.`;
+  const expired = finding.expired_waiver ? " Its waiver expired." : "";
+  return `- \`${id}\`: ${cell(`${description} Found: ${found}.${wanted}`)}${expired}`;
+}
+
 function markdown(report) {
   const lines = [
     "# Stack Blueprint Conformance",
@@ -1065,28 +1136,52 @@ function markdown(report) {
   if (report.version_notice) {
     lines.push(`- Note: ${report.version_notice}`);
   }
+  for (const { path, reason } of report.not_read ?? []) {
+    lines.push(
+      `- Not read, so it counts as missing: \`${cell(path)}\` ${reason}`,
+    );
+  }
+  const problems = report.findings.filter(({ status }) => status === "fail");
+  for (const [title, severity] of [
+    ["What to correct", "error"],
+    ["Warnings", "warning"],
+  ]) {
+    const found = problems.filter((finding) => finding.severity === severity);
+    if (found.length === 0) continue;
+    lines.push("", `## ${title}`, "", ...found.map(describeProblem));
+  }
+  if (report.summary.failed > 0) {
+    lines.push(
+      "",
+      `For a difference that the project wants, see [decisions and waivers](${blueprintPage("guides/agent-consumption.md#decisions")}).`,
+    );
+  }
   lines.push(
+    "",
+    "## All requirements",
     "",
     "| Status | Severity | Requirement | Profile | Evidence |",
     "| --- | --- | --- | --- | --- |",
   );
   for (const finding of report.findings) {
-    const evidence = Array.isArray(finding.observed)
-      ? finding.observed.join(", ")
-      : (finding.observed ?? finding.expected.join(" or "));
+    const evidence = listOf(finding.observed) ?? finding.expected.join(" or ");
     const kept =
       finding.kept && finding.status !== "decided"
         ? `. Kept by a decision: ${finding.kept.join(", ")}`
         : "";
+    const expired =
+      finding.status === "fail" && finding.expired_waiver
+        ? " (its waiver expired)"
+        : "";
     lines.push(
-      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${evidence}${kept} |`,
+      `| ${finding.status} | ${finding.severity} | \`${finding.id}\` | \`${finding.profile}\` | ${cell(evidence + kept)}${expired} |`,
     );
   }
   if (report.checks) {
     lines.push("", "| Check | Result | Command |", "| --- | --- | --- |");
     for (const check of report.checks) {
       lines.push(
-        `| \`${check.script}\` | ${check.status} | \`${check.command.replaceAll("|", "\\|")}\` |`,
+        `| \`${check.script}\` | ${check.status} | \`${cell(check.command)}\` |`,
       );
     }
   }
@@ -1109,9 +1204,13 @@ try {
           : resolve(projectRoot, options.config),
       )
     : resolve(projectRoot, "blueprint.config.json");
-  if (!existsSync(configPath))
-    throw new Error(`Missing consumer config: ${configPath}`);
-  const config = JSON.parse(readFileSync(configPath, "utf8"));
+  const repositoryRoot = repositoryRootOf(projectRoot);
+  // A person can name a configuration in another place, but a project cannot.
+  if (!options.config && existsSync(projectRoot)) {
+    stayInside([projectRoot, repositoryRoot].filter(Boolean));
+  }
+  const config = readJson(configPath);
+  if (config === null) throw new Error(missingConfig(configPath));
   if (!validateConsumerConfig(config)) {
     const details = (validateConsumerConfig.errors ?? [])
       .map(
@@ -1121,9 +1220,7 @@ try {
       .join("; ");
     throw new Error(`Invalid consumer config: ${details}`);
   }
-  const supportedVersion = JSON.parse(
-    readFileSync(resolve(blueprintRoot, "agent-contract.json"), "utf8"),
-  ).blueprint_version;
+  const supportedVersion = contract.blueprint_version;
   const parsedConsumer = parseSemver(config.blueprint_version);
   const parsedSupported = parseSemver(supportedVersion);
   if (
@@ -1168,28 +1265,14 @@ try {
     );
   }
   checkKeptPackages(decisions);
-  const packagePath = resolve(projectRoot, "package.json");
-  const packageJson = existsSync(packagePath)
-    ? JSON.parse(readFileSync(packagePath, "utf8"))
-    : null;
-  const projectFiles = walkProjectFiles(projectRoot);
   // A Cargo.toml says nothing about a project that did not select a Rust profile.
   const usesRust = profiles.some(({ id }) => id === "rust");
   const cargoRoot = usesRust
     ? workspaceRootOf(projectRoot, declaresCargoWorkspace)
     : null;
-  const cargoProject = usesRust
-    ? readCargoProject(projectRoot, cargoRoot, projectFiles)
-    : null;
-  const goProject = profiles.some(({ id }) => id === "go")
-    ? readGoProject(projectRoot)
-    : null;
   const usesPython = profiles.some(({ id }) => id === "python");
   const uvRoot = usesPython
     ? workspaceRootOf(projectRoot, declaresUvWorkspace)
-    : null;
-  const pythonProject = usesPython
-    ? readPythonProject(projectRoot, uvRoot, projectFiles)
     : null;
   const roots = [
     ...new Set([
@@ -1199,6 +1282,23 @@ try {
       uvRoot,
     ]),
   ].filter(Boolean);
+  stayInside([...roots, repositoryRoot].filter(Boolean));
+  const packageJson = readJson(resolve(projectRoot, "package.json"));
+  const projectFiles = walkProjectFiles(projectRoot);
+  const cargoProject = usesRust
+    ? readCargoProject(projectRoot, cargoRoot, projectFiles)
+    : null;
+  const goProject = profiles.some(({ id }) => id === "go")
+    ? readGoProject(projectRoot)
+    : null;
+  const pythonProject = usesPython
+    ? readPythonProject(projectRoot, uvRoot, projectFiles)
+    : null;
+  assertReadableMembers(projectRoot, [
+    cargoProject && readToml(resolve(projectRoot, "Cargo.toml")).workspace,
+    pythonProject &&
+      readToml(resolve(projectRoot, "pyproject.toml")).tool?.uv?.workspace,
+  ]);
   const today = new Date().toISOString().slice(0, 10);
   const excepted = new Set(
     [...decisions, ...waivers.filter(({ expires }) => expires >= today)].map(
@@ -1207,7 +1307,7 @@ try {
   );
   const findings = inspectProject({
     roots,
-    repositoryRoot: repositoryRootOf(projectRoot),
+    repositoryRoot,
     projectFiles,
     packageJson,
     cargoProject,

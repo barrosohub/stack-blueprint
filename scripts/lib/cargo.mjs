@@ -1,13 +1,14 @@
 // Reads Cargo projects without running cargo, so a check needs only Node.js.
-import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parse } from "smol-toml";
 import { globToRegExp } from "./glob.mjs";
+import { isThere, readText } from "./project-files.mjs";
 
 export function readToml(path) {
-  if (!existsSync(path)) return null;
+  const text = readText(path);
+  if (text === null) return null;
   try {
-    return parse(readFileSync(path, "utf8"));
+    return parse(text);
   } catch (error) {
     throw new Error(`Invalid TOML in ${path}: ${error.message.split("\n")[0]}`);
   }
@@ -116,8 +117,7 @@ export function readCargoProject(projectRoot, workspaceRoot, projectFiles) {
     crates.set(directory, {
       name: source.package.name,
       manifest: withInheritance(source, workspace),
-      library:
-        Boolean(source.lib) || existsSync(resolve(directory, "src/lib.rs")),
+      library: Boolean(source.lib) || isThere(resolve(directory, "src/lib.rs")),
       dependencies: dependencies.map(({ name, version }) => ({
         name,
         // Without a lockfile, the manifest is the only evidence.

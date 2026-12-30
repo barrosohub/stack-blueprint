@@ -65,6 +65,7 @@ Never edit them by hand.
   weekly run has it. After you read a change, update `sources` and `checked`.
 - Add a conformance case in `scripts/test-conformance.mjs` for every checker change,
   and a golden scenario in `evals/scenarios.json` when profile selection changes.
+  The test fails when a requirement of a profile has no case where it passes, or none where it fails.
 
 ## Rules for this repository
 

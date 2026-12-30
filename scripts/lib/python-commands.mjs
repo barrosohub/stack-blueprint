@@ -1,8 +1,8 @@
 // Finds the commands that a Python project runs. Tools such as `mypy` and `pytest` run without
 // another word, so their name alone, in a comment or in an installation, proves nothing.
-import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readToml } from "./cargo.mjs";
+import { readEvidence } from "./project-files.mjs";
 
 const installation =
   /\b(?:pip3?|pipx|poetry|pdm|uv(?:\s+(?:tool|pip))?)\s+(?:install|add|sync)\b[^&|;]*/g;
@@ -101,11 +101,13 @@ export function pythonCommands(roots, automation) {
     ),
   );
   for (const root of roots) {
-    const config = resolve(root, ".pre-commit-config.yaml");
-    if (runsHooks && existsSync(config)) {
+    const config = runsHooks
+      ? readEvidence(resolve(root, ".pre-commit-config.yaml"))
+      : null;
+    if (config) {
       found.push({
         path: ".pre-commit-config.yaml",
-        text: hooks(readFileSync(config, "utf8")).join("\n"),
+        text: hooks(config).join("\n"),
       });
     }
     found.push(

@@ -78,6 +78,10 @@ check passed; `1` means conformance failed; `2`
 means the checker could not run, for example because the configuration targets
 another major version or resolves to no stack profile.
 
+The checker reads only normal files, and a link must stay inside the project. Something else, such as a pipe, or a folder that it has no
+permission to read, counts as missing, and the report lists it (`not_read`). When it can be a manifest, or hold a member of the workspace,
+the check stops with `2`, because nobody can say that this part conforms.
+
 The checker validates the consuming `blueprint.config.json` against its JSON
 Schema before honoring profiles or waivers, supports same-major backward-compatible
 `blueprint_version` checks (`version_notice` on minor/patch drift), enforces
