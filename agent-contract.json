@@ -227,7 +227,7 @@
       "id": "frontend.package-manager",
       "stack": "frontend",
       "level": "default",
-      "rule": "Package manager: pnpm. Runtime: Node.js 26 LTS (22.22 at minimum). Bun is an alternative runtime, not a package manager default.",
+      "rule": "Package manager: pnpm. Runtime: the newest release of Node.js 26 LTS, or of 24 or 22 when the host needs it. Bun is an alternative runtime, not a package manager default.",
       "verified_by": ["review"]
     },
     {

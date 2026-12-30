@@ -54,7 +54,7 @@ npx skills add barrosohub/stack-blueprint --skill apply-stack-blueprint
 
 Then ask for what you want, for example:
 
-> Use the Stack Blueprint to start a dashboard with login. Show me the plan before you change anything.
+> Use the Stack Blueprint to start a small web application with a login and a database, on a small server that I already have. Show me the plan before you change anything.
 
 <details>
 <summary><strong>Prefer not to install a skill?</strong> Add one line to your project's <code>AGENTS.md</code></summary>

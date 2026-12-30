@@ -1193,13 +1193,22 @@
         "tooling": {
           "$ref": "#/$defs/nonEmptyString"
         },
+        "tooling_min": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
         "tooling_current": {
           "$ref": "#/$defs/nonEmptyString"
         },
         "vite_plugin": {
           "$ref": "#/$defs/nonEmptyString"
         },
+        "vite_plugin_min": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
         "vite_plugin_current": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "vite_plugin_install": {
           "$ref": "#/$defs/nonEmptyString"
         },
         "note": {

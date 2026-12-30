@@ -17,7 +17,7 @@ core:
     current: "19.3.1"
     install: "react react-dom"
     types: "@types/react @types/react-dom"
-    note: "19.3.1 is the current GA release; 19.2.9 is the minimum patched 19.2 line addressing the October 2026 RSC advisories (CVE-2026-126187 / GHSA-xqc2-xf4c-x3h3 and GHSA-h3gv-c5rc-p453)."
+    note: "One minimum for every project (ADR-002). 19.2.9 fixes GHSA-xqc2-xf4c-x3h3 (critical) and GHSA-h3gv-c5rc-p453 in the packages react-server-dom-*, which only an application with React Server Components has. No advisory reaches react or react-dom 19."
   routing:
     default: "tanstack-router"
     alternative: "react-router"
@@ -64,8 +64,8 @@ tooling:
     alternative: "bun"
     default_line: "26 LTS"
     default_requires: ">=22.22.0"
-    supported_lines: "Maintained Node.js 22, 24, and 26 LTS releases"
-    note: "Node.js 26 entered Active LTS on 2026-10-28 and is the new-project default. Maintained Node.js 24 LTS and 22.22+ LTS lines remain supported while maintained. Node.js 20 is EOL and prohibited for new projects."
+    supported_lines: "The newest release of Node.js 22, 24, or 26 LTS"
+    note: "Node.js 26 entered Active LTS on 2026-10-28 and is the new-project default. Use the newest release of a line, because older ones have published vulnerabilities. 22.22 is only the oldest version that the tools accept. Node.js 22 ends on 2027-04-30, and Node.js 20 is EOL and prohibited for new projects."
   pnpm:
     status: "priority"
     min: ">=12.10.0 <13.0.0"
@@ -78,8 +78,8 @@ tooling:
     exec: "pnpm exec <command>"
   bun:
     status: "alternative"
-    min: ">=1.0.0 <2.0.0"
-    note: "Alternative JavaScript runtime for projects that validate Bun compatibility."
+    min: ">=1.4.4 <2.0.0"
+    note: "Alternative JavaScript runtime for projects that validate Bun compatibility. 1.4.4 fixes GHSA-663w-cv8g-jj2p."
 
 test:
   vitest:
@@ -278,6 +278,7 @@ design_system:
   design_md:
     status: "provisional-optional"
     spec_version: "pre-1.0"
+    min: ">=0.4.0 <0.6.0"
     current: "0.5.0"
     evaluated: "2026-12-11"
     file: "DESIGN.md"
@@ -446,9 +447,12 @@ content:
     install: "lexical @lexical/react"
   prosemirror:
     status: "fallback"
-    current: "state 1.4.4; view 1.44.1; model 1.25.13"
-    install: "prosemirror-state prosemirror-view prosemirror-model"
-    note: "Use prosemirror-view 1.42.3 or later, which fixes GHSA-c8x8-7fp4-3x9w (XSS on paste)."
+    min: ">=1.42.3 <2.0.0"
+    current: "1.44.1"
+    state_current: "1.4.4"
+    model_current: "1.25.13"
+    install: "prosemirror-view prosemirror-state prosemirror-model"
+    note: "prosemirror-view 1.42.3 fixes GHSA-c8x8-7fp4-3x9w (XSS on paste)."
   shiki:
     current: "4.6.1"
     install: "shiki"
@@ -501,8 +505,8 @@ advanced_capabilities:
   code_editor:
     codemirror:
       min: ">=6.0.0 <7.0.0"
-      current_view: "6.44.3"
-      install: "@codemirror/state @codemirror/view @codemirror/commands @codemirror/language"
+      current: "6.44.3"
+      install: "@codemirror/view @codemirror/state @codemirror/commands @codemirror/language"
   terminal:
     xterm:
       min: ">=6.0.0 <7.0.0"
@@ -581,10 +585,13 @@ targets:
     type: "cloud-frontend-hosting"
     evaluated: "2026-12-06"
     tooling: "wrangler"
+    tooling_min: ">=4.59.1 <5.0.0"
     tooling_current: "4.173.1"
     vite_plugin: "@cloudflare/vite-plugin"
+    vite_plugin_min: ">=1.6.0 <2.0.0"
     vite_plugin_current: "1.72.2"
-    note: "Cloudflare-First Deployment Policy: the mandatory #1 default deployment target for every web front-end. Cloudflare Pages is only for existing projects, and Vercel, Netlify, or any other host only on explicit developer request or a recorded constraint that rules Cloudflare out. Static-only projects need only wrangler.jsonc (`assets`); add `@cloudflare/vite-plugin@^1.72.0` (npm latest is 2.x, which Wrangler 4 cannot deploy) and Worker entry/bindings only when runtime logic is required. Use `wrangler preview` for branch-isolated Worker Previews, Cloudflare Access for private previews, and see `targets/cloudflare-platform-capabilities.md` for Workers-only bindings."
+    vite_plugin_install: "@cloudflare/vite-plugin@^1.72.0"
+    note: "Cloudflare-First Deployment Policy: the mandatory #1 default deployment target for every web front-end. Cloudflare Pages is only for existing projects, and Vercel, Netlify, or any other host only on explicit developer request or a recorded constraint that rules Cloudflare out. Static-only projects need only wrangler.jsonc (`assets`); add `@cloudflare/vite-plugin@^1.72.0` (npm latest is 2.x, which Wrangler 4 cannot deploy) and Worker entry/bindings only when runtime logic is required. Use `wrangler preview` for branch-isolated Worker Previews, Cloudflare Access for private previews, and see `targets/cloudflare-platform-capabilities.md` for Workers-only bindings. Wrangler 4.59.1 fixes GHSA-36p8-mvp6-cv38, and the plugin 1.6.0 fixes GHSA-4pfg-2mw5-f8jx."
   cloudflare_pages:
     status: "legacy-existing-only"
     type: "cloud-frontend-hosting"
@@ -669,14 +676,18 @@ targets:
   electron:
     min: ">=45.0.0 <46.0.0"
     current: "45.7.0"
+    forge_min: ">=8.0.0 <9.0.0"
     forge_current: "8.0.1"
+    updater_min: ">=6.3.0 <7.0.0"
     updater_current: "6.8.11"
-    updater_note: "Only with electron-builder. It does not read what the makers of Electron Forge publish."
+    updater_install: "electron-updater"
+    updater_note: "Only with electron-builder. 6.3.0 fixes GHSA-9jxc-qjr9-vjxq. It does not read what the makers of Electron Forge publish."
     install: "electron"
     tooling: "@electron-forge/cli"
   tauri:
     min: ">=2.11.1 <3.0.0"
     current: "2.13.0"
+    install: "@tauri-apps/cli"
     note: "Requires the Rust toolchain. 2.11.1 fixes GHSA-7gmj-67g7-phm9."
   pwa:
     min: ">=2.0.0 <3.0.0"

@@ -147,6 +147,7 @@ const requiredFiles = [
   "scripts/lib/python.mjs",
   "scripts/lib/python-commands.mjs",
   "scripts/lib/version-drift.mjs",
+  "scripts/lib/version-tables.mjs",
   "scripts/test-conformance.mjs",
   "scripts/test-machine-contracts.mjs",
   "scripts/test-templates.mjs",

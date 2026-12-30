@@ -1,7 +1,7 @@
 ---
 title: "New Frontend Project"
 version: "4.12.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -24,7 +24,7 @@ tier: 2
 
 ## Prerequisites
 
-- **Node.js 26 LTS** (minimum 22.22)
+- **The newest release of Node.js 26 LTS.** The newest one of 24 or 22 also works
 - `pnpm` ≥12.10 as the default package manager
 - Bun is optional and runtime-only; Node.js remains the default runtime
 
@@ -34,7 +34,7 @@ Vite is the mandatory, top-priority build foundation (Vite-First Build Policy).
 Do not scaffold with Create React App, Next.js, webpack, Rspack, or Parcel.
 
 ```bash
-node --version  # Verify >=22.22
+node --version  # v26, and the newest release of it
 # If Corepack is available: corepack use pnpm@12.29.0
 # Otherwise use the official pnpm installer or: npm install -g pnpm@12.29.0
 pnpm --version

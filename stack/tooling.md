@@ -1,7 +1,7 @@
 ---
 title: "JavaScript and TypeScript Tooling"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -37,6 +37,7 @@ optionality.
 - Corepack is no longer bundled with Node.js 25+. If it is absent, install pnpm
   through the official standalone installer or `npm install --global pnpm@12.29.0`
 - In GitHub Actions, use `pnpm/action-setup` before `actions/setup-node`
+- `pnpm ci` installs the packages again. To run a script with the name `ci`, write [`pnpm run ci`](../templates/github-actions-ci.md#required-package-scripts)
 
 ## Native-Speed Tooling
 
@@ -48,19 +49,22 @@ critical path. pnpm 12 (Rust CLI, pnpm 11 lockfile compatible) and Vite 8
 
 ## Runtime (default): Node.js
 
-| Attribute | Value                      |
-| --------- | -------------------------- |
-| Role      | Default JavaScript runtime |
-| Default   | Node.js 26 LTS             |
-| Required  | `>=22.22.0`                |
-| Status    | ✅ Core                    |
+| Attribute | Value                                           |
+| --------- | ----------------------------------------------- |
+| Role      | Default JavaScript runtime                      |
+| Default   | Node.js 26 LTS                                  |
+| Required  | `>=22.22.0`, and the newest release of its line |
+| Status    | ✅ Core                                         |
 
 ### Rules
 
 - Node.js 26 LTS (Active LTS since 2026-10-28) is the default for new projects
-- Node.js 22.22 is the compatibility floor, set by React Router 8
+- **Use the newest release of the line,** because older ones have published vulnerabilities. The
+  [releases of December 2026](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) fixed some in 22, 24, and 26.
+  With `26` in `.nvmrc`, and not `26.4.0`, CI follows the line, some days or weeks later. Update the server and your computer too
+- Node.js 22.22 is only the oldest version that the tools accept, set by React Router 8
+- Node.js 24 LTS and 22 LTS MAY be used when the deployment target needs them. Node.js 22 [ends on 2027-04-30](https://nodejs.org/en/about/previous-releases)
 - Node.js 20 is end-of-life and MUST NOT be selected for new projects
-- Maintained Node.js 22 LTS, 24 LTS, and 26 LTS lines MAY be used when the deployment target supports them
 - Default scripts, CI assumptions, and baseline compatibility should target Node.js first
 - Runtime changes do not change the blueprint package manager default
 - Node.js 27 is in alpha (`v27.0.0-alpha`, December 2026); do not select it until it reaches Active LTS (expected October 2027)
@@ -70,7 +74,7 @@ critical path. pnpm 12 (Rust CLI, pnpm 11 lockfile compatible) and Vite 8
 | Attribute   | Value                          |
 | ----------- | ------------------------------ |
 | Role        | Alternative JavaScript runtime |
-| Min Version | ≥1.0                           |
+| Min Version | ≥1.4.4                         |
 | Status      | ✅ Alternative                 |
 
 ### When to Use

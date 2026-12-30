@@ -30,7 +30,8 @@ rules in `agents/` describe consuming projects, not this one.
 | The template with React and Rust          | `templates/react-rust.md`                                                                       | `pnpm test:full-stack-template` |
 | A queue template in TypeScript            | `templates/cloudflare-queues.md`, `templates/postgres-jobs.md`                                  | `pnpm test:queue-templates`     |
 
-`agents/*.md`, `llms.txt`, `llms-full.txt`, and the `references/`, `LICENSE`, and `NOTICE` of the skill are generated.
+`agents/*.md`, `llms.txt`, `llms-full.txt`, the tables of `guides/package-versions.md`, and the `references/`, `LICENSE`, and
+`NOTICE` of the skill are generated.
 Never edit them by hand.
 
 ## Checks

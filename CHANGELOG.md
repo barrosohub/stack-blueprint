@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **[Package Versions](guides/package-versions.md) accepted versions with a published vulnerability.** The page had its own minimums, older than
+  the ones of the checker. Now `pnpm generate:agents` writes its tables from `stack.yaml`:
+  - Wrangler: 4.59.1, and not 4.0 (GHSA-36p8-mvp6-cv38)
+  - the Cloudflare plugin for Vite: 1.6.0, and not 1.0 (GHSA-4pfg-2mw5-f8jx)
+  - electron-updater: 6.3.0, and not 6.0 (GHSA-9jxc-qjr9-vjxq)
+  - Bun: 1.4.4, and not 1.0 (GHSA-663w-cv8g-jj2p)
+  - `prosemirror-view`: 1.42.3 in the table too, and not only in the text (GHSA-c8x8-7fp4-3x9w)
+- **Node.js: use the newest release of 26, 24, or 22.** The pages gave 22.22 as the minimum, and later releases of that line fixed vulnerabilities.
+  [Tooling](stack/tooling.md#runtime-default-nodejs) says why.
+- **React:** the reason for the minimum 19.2.9 was wrong. The two advisories reach only an application with React Server Components. The
+  minimum is the same.
+- The [CI template](templates/github-actions-ci.md#required-package-scripts) says to run `pnpm run ci`. `pnpm ci` installs the packages again, runs no check, and
+  ends without an error.
+- The example of the [README](README.md#1-give-it-to-your-agent) did not say where the application runs, so it had more than one good answer.
+
 ## [4.13.0] — 2026-12-30
 
 ### Added

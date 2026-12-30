@@ -1,7 +1,7 @@
 ---
 title: "Template: Frontend CI with GitHub Actions"
 version: "4.10.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -147,6 +147,9 @@ Add these to `package.json`:
   }
 }
 ```
+
+**Run the last one with `pnpm run ci`.** Without `run`, `pnpm ci` is another command: it installs the packages again, runs none of these
+checks, and ends without an error.
 
 Repository configuration outside the workflow:
 
