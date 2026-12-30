@@ -80,7 +80,8 @@ another major version or resolves to no stack profile.
 
 The checker reads only normal files. A link must stay inside the repository or, without one, inside the workspace. Something else, such as a
 pipe, or a folder that it has no permission to read, counts as missing, and the report lists it (`not_read`). When it is a manifest or a
-lockfile of Cargo, or can hold a member of the workspace, the check stops with `2`, because nobody can say that this part conforms.
+lockfile of Cargo, or can hold a member of the workspace, the check stops with `2`, because nobody can say that this part conforms. A module of
+Go in another repository, which a `go.work` uses on one computer, is only listed: check that repository on its own.
 
 The checker validates the consuming `blueprint.config.json` against its JSON
 Schema before honoring profiles or waivers, supports same-major backward-compatible

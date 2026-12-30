@@ -87,20 +87,28 @@ function readModule(path) {
   };
 }
 
+/** The folders that `go.work` uses, or the project. */
+export function goFolders(projectRoot) {
+  const text = readText(resolve(projectRoot, "go.work"));
+  const names = text
+    ? directives(text)
+        .filter(({ name }) => name === "use")
+        .map(({ words }) => unquoted(words[0]))
+    : ["."];
+  return names
+    .map((name) => resolve(projectRoot, name))
+    .filter((folder) => isThere(folder));
+}
+
 /**
  * Every module that the project owns: those that its go.work uses, or its own go.mod.
  * Returns null when the project has neither file.
  */
 export function readGoProject(projectRoot) {
-  const workspace = resolve(projectRoot, "go.work");
-  const text = readText(workspace);
-  const directories = text
-    ? directives(text)
-        .filter(({ name }) => name === "use")
-        .map(({ words }) => unquoted(words[0]))
-    : ["."];
   const paths = [
-    ...new Set(directories.map((name) => resolve(projectRoot, name, "go.mod"))),
+    ...new Set(
+      goFolders(projectRoot).map((folder) => resolve(folder, "go.mod")),
+    ),
   ]
     .filter(isThere)
     // On one computer, a workspace can use the repository next to it, which has its own check.

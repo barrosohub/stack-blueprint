@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
 
-const MAX_BYTES = 50_000_000;
+export const MAX_BYTES = 50_000_000;
 // A workflow or a program is never that long, and a project can have many.
 const MAX_EVIDENCE = 5_000_000;
 const NO_PERMISSION = "gives no permission to read it";
@@ -68,11 +68,15 @@ export function readJson(path) {
 }
 
 /** The same for a file that only proves something: the report names it, and it counts as missing. */
-export function readEvidence(path) {
+export function readEvidence(path, limit = MAX_EVIDENCE) {
   try {
-    return readText(path, MAX_EVIDENCE);
+    return readText(path, limit);
   } catch (error) {
-    const reason = isLocked(error) ? NO_PERMISSION : error.reason;
+    const reason = isLocked(error)
+      ? NO_PERMISSION
+      : error.code === "ELOOP"
+        ? "is a link to itself"
+        : error.reason;
     if (!reason) throw error;
     notRead.set(path, reason);
     return null;
@@ -82,6 +86,10 @@ export function readEvidence(path) {
 /** The folder can have the data of a database that runs in a container, which only its user reads. */
 export function entriesOf(directory) {
   try {
+    if (!isInside(directory)) {
+      notRead.set(directory, "is outside the project");
+      return [];
+    }
     return readdirSync(directory, { withFileTypes: true });
   } catch (error) {
     if (!isLocked(error)) throw error;

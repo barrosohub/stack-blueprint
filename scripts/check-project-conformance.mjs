@@ -14,14 +14,16 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import YAML from "yaml";
 import { readCargoProject, readToml } from "./lib/cargo.mjs";
-import { readAutomation, withoutCodeComments } from "./lib/automation.mjs";
+import { readAutomation } from "./lib/automation.mjs";
+import { withoutCodeComments } from "./lib/code-comments.mjs";
 import { globMatcher, pathIn, reaches } from "./lib/glob.mjs";
-import { readGoProject } from "./lib/go.mjs";
+import { goFolders, readGoProject } from "./lib/go.mjs";
 import { installedVersionReader } from "./lib/package-lock.mjs";
 import {
   entriesOf,
   isThere,
   lockedFolders,
+  MAX_BYTES,
   notRead,
   readEvidence,
   readJson,
@@ -436,7 +438,7 @@ function walkProjectFiles(projectRoot) {
 }
 
 function fileMatchesRequirement(absolutePath, contentAnyOf) {
-  const content = readEvidence(absolutePath)?.trim();
+  const content = readEvidence(absolutePath, MAX_BYTES)?.trim();
   if (!content) return false;
   if (!contentAnyOf) return true;
 
@@ -444,7 +446,7 @@ function fileMatchesRequirement(absolutePath, contentAnyOf) {
   const code = absolutePath.endsWith(".py")
     ? content.replace(/(^|\s)#.*$/gm, "$1")
     : /\.(?:go|[cm]?[jt]sx?)$/.test(absolutePath)
-      ? withoutCodeComments(content)
+      ? withoutCodeComments(content, absolutePath)
       : content;
   const normalized = code.toLowerCase();
   return contentAnyOf.some((expected) =>
@@ -1149,7 +1151,7 @@ function reportFor(
 const harmless = (text) =>
   text
     .replace(/##(?=[\w.]*\[)/g, "## ")
-    .replace(/^(\s*)::/gm, "$1: :")
+    .replace(/^([^\S\n]*)::/gm, "$1: :")
     .replace(/[^\P{Cc}\n]+/gu, " ");
 
 // The text of one cell of a table, which adds no cell and no line.
@@ -1203,7 +1205,7 @@ function markdown(report) {
   }
   for (const { path, reason } of report.not_read ?? []) {
     lines.push(
-      `- Not read, so it counts as missing: \`${cell(path)}\` ${reason}`,
+      `- Not read, so what it has does not count: \`${cell(path)}\` ${reason}`,
     );
   }
   const problems = report.findings.filter(({ status }) => status === "fail");
@@ -1347,15 +1349,22 @@ try {
   const roots = [
     ...new Set([projectRoot, packageRoot, cargoRoot, uvRoot]),
   ].filter(Boolean);
-  stayInside([...roots, repositoryRoot].filter(Boolean));
+  const usesGo = profiles.some(({ id }) => id === "go");
+  stayInside([
+    ...roots,
+    // Without a repository, only `go.work` says which folders belong together, as in the build of an image.
+    ...(repositoryRoot
+      ? [repositoryRoot]
+      : usesGo
+        ? goFolders(projectRoot)
+        : []),
+  ]);
   const packageJson = readJson(resolve(projectRoot, "package.json"));
   const projectFiles = walkProjectFiles(projectRoot);
   const cargoProject = usesRust
     ? readCargoProject(projectRoot, cargoRoot, projectFiles)
     : null;
-  const goProject = profiles.some(({ id }) => id === "go")
-    ? readGoProject(projectRoot)
-    : null;
+  const goProject = usesGo ? readGoProject(projectRoot) : null;
   const pythonProject = usesPython
     ? readPythonProject(projectRoot, uvRoot, projectFiles)
     : null;

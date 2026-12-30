@@ -1,7 +1,7 @@
 // Reads Cargo projects without running cargo, so a check needs only Node.js.
 import { dirname, relative, resolve } from "node:path";
 import { parse } from "smol-toml";
-import { withoutCodeComments } from "./automation.mjs";
+import { withoutCodeComments } from "./code-comments.mjs";
 import { globMatcher, pathIn } from "./glob.mjs";
 import { isThere, readText } from "./project-files.mjs";
 
@@ -76,7 +76,7 @@ function lockedVersions(lock, crateName) {
 // It comes before the code, with only comments and other attributes around it.
 const forbidsUnsafe = (text) =>
   /^\s*(?:#!\[[^\]]*\]\s*)*?#!\[\s*forbid\s*\([^)]*\bunsafe_code\b/.test(
-    withoutCodeComments(text ?? ""),
+    withoutCodeComments(text ?? "", ".rs"),
   );
 
 // `#![forbid(unsafe_code)]` in a file covers only its own target, so each library and program needs it.

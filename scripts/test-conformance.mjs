@@ -2951,7 +2951,7 @@ react@^19.0.0, react@^19.0.1:
       "locked-folder",
       lock("data/postgres"),
       0,
-      /^- Status: \*\*PASS\*\*[^]*^- Not read, so it counts as missing: `data\/postgres` gives no permission to read it$/m,
+      /^- Status: \*\*PASS\*\*[^]*^- Not read, so what it has does not count: `data\/postgres` gives no permission to read it$/m,
     );
     for (const [folder, id] of [
       ["e2e", "browser.e2e-suite"],
@@ -4100,6 +4100,7 @@ react@^19.0.0, react@^19.0.1:
           "go.mod",
           "module example.com/neighbour\n\ngo 1.20\n",
         )(resolve(project, "../neighbour")),
+      (project) => mkdirSync(resolve(project, ".git")),
     ),
     0,
     /"path": "\.\.\/neighbour\/go\.mod",\s*"reason": "is outside the project"/,
@@ -4228,6 +4229,241 @@ react@^19.0.0, react@^19.0.1:
     finding("pwa.manifest", "pass"),
   );
 
+  // The second look: a large lockfile, other forms of a comment, and other ways to start a command.
+  const growing = (path) => (project) =>
+    append(path, `#${" ".repeat(6_000_000)}`)(project);
+  check("large-lockfile", growing("pnpm-lock.yaml"), 0, /"status": "pass"/);
+  checkRust("large-lockfile", growing("Cargo.lock"), 0, /"status": "pass"/);
+  checkPython("large-lockfile", growing("uv.lock"), 0, /"status": "pass"/);
+  const workflow = ".github/workflows/ci.yml";
+  const action = (name, fields) =>
+    write(
+      workflow,
+      `steps:\n  - name: Run cargo clippy\n    uses: ${name}\n    with:${fields}\n  - run: cargo build\n`,
+    );
+  for (const [name, from, mutate, id, status] of [
+    [
+      "cargo-clippy",
+      clippy,
+      action(
+        "actions-rs/cargo@v1",
+        "\n      command: clippy\n      args: -- -D warnings",
+      ),
+      "rust.clippy",
+      "pass",
+    ],
+    [
+      "cargo-build",
+      clippy,
+      action("actions-rs/cargo@v1", "\n      command: build"),
+      "rust.clippy",
+      "fail",
+    ],
+    [
+      "cargo-fmt",
+      "cargo fmt --all --check",
+      action(
+        "actions-rs/cargo@v1",
+        " { command: fmt, args: --all -- --check }",
+      ),
+      "rust.format",
+      "pass",
+    ],
+    [
+      "rustfmt",
+      "cargo fmt --all --check",
+      action("actions-rust-lang/rustfmt@v1", " {}"),
+      "rust.format",
+      "pass",
+    ],
+  ]) {
+    checkRust(
+      `action-${name}`,
+      all(edit("justfile", from, "cargo build"), mutate),
+      status === "pass" ? 0 : 1,
+      finding(id, status),
+    );
+  }
+  const goHead = (text) =>
+    all(
+      edit("cmd/api/main.go", "package main\n", `package main\n\n${text}\n`),
+      append("cmd/api/main.go", 'var cron = "*/5 * * * *"\n\n/* The end. */'),
+    );
+  for (const [name, text] of [
+    ["line-comment", "// Serves GET /* from the embedded files."],
+    ["string", 'var route = "GET /*"'],
+    ["escaped-string", 'var route = "\\"/*"'],
+    ["lines-in-a-string", "var route = `a\n /* b`"],
+    ["character", "var quote = '\"'"],
+    ["open-string", "var route = `a \\`"],
+  ]) {
+    checkGo(`comment-in-a-${name}`, goHead(text), 0, /"status": "pass"/);
+  }
+  check(
+    "comment-in-a-browser-test",
+    (project) => {
+      const path = "e2e/smoke.spec.ts";
+      const text = readFileSync(resolve(project, path), "utf8");
+      write(
+        path,
+        `// Blocks /* of the API.\n${text}\nconst accept = 'text/html, */*';\n`,
+      )(project);
+    },
+    0,
+    /"status": "pass"/,
+  );
+  for (const [name, command] of [
+    ["hash-in-quotes", 'echo "Step # 1" && golangci-lint run'],
+    ["hash-in-an-expression", "sed 's/ # .*//' a > b && golangci-lint run"],
+  ]) {
+    checkGo(`comment-${name}`, starts(command), 0, finding("go.lint", "pass"));
+  }
+  checkGo(
+    "comment-after-the-command",
+    starts("go build # golangci-lint run"),
+    1,
+    finding("go.lint", "fail"),
+  );
+  for (const [name, manifest, status] of [
+    [
+      "lint-staged",
+      '{ "lint-staged": { "*.go": ["golangci-lint run"] } }',
+      "pass",
+    ],
+    ["scripts", '{ "scripts": { "lint": "golangci-lint run" } }', "pass"],
+    ["description", '{ "description": "golangci-lint run" }', "fail"],
+  ]) {
+    checkGo(
+      `lint-in-package-json-${name}`,
+      all(starts("go build"), write("package.json", manifest)),
+      status === "pass" ? 0 : 1,
+      finding("go.lint", status),
+    );
+  }
+  checkGo(
+    "recipe-named-title",
+    all(starts("go build"), write("Makefile", "title: ; golangci-lint run\n")),
+    0,
+    finding("go.lint", "pass"),
+  );
+  check(
+    "known-result-errexit",
+    withConfig({}, (pkg) => {
+      pkg.scripts["test:unit"] = "set -o errexit; vitest run; echo done";
+    }),
+    0,
+    finding("frontend.script-unit", "pass"),
+  );
+  const xtaskWith = (body) =>
+    all(
+      edit("justfile", docTests, "cargo xtask"),
+      write("xtask/src/main.rs", `fn main() -> Result<()> {\n${body}\n}\n`),
+    );
+  for (const [name, body, status] of [
+    [
+      "status",
+      '    Command::new("cargo").args(["test", "--workspace"]).status()?;',
+      "pass",
+    ],
+    ["macro", '    cmd!(sh, "cargo test --workspace").run()?;', "pass"],
+    [
+      "lines",
+      '    Command::new("cargo")\n        // Here.\n        .current_dir(root())\n        .env("A", "1")\n        .arg("test")\n        .args([\n            "--workspace",\n        ])\n        .status()?;',
+      "pass",
+    ],
+    [
+      "filter",
+      '    Command::new("cargo").args(["test", "health"]).status()?;',
+      "fail",
+    ],
+    ["error", '    build().expect("run cargo test first");', "fail"],
+  ]) {
+    checkRust(
+      `xtask-doctest-${name}`,
+      xtaskWith(body),
+      status === "pass" ? 0 : 1,
+      finding("rust.doctest", status),
+    );
+  }
+  for (const [name, body, status] of [
+    [
+      "one-line",
+      '\tif err := exec.Command("golangci-lint", "run").Run(); err != nil { log.Fatal(err) }',
+      "pass",
+    ],
+    [
+      "print-over-lines",
+      '\tfmt.Println(\n\t\t"use golangci-lint run",\n\t)',
+      "fail",
+    ],
+  ]) {
+    checkGo(
+      `lint-in-a-program-${name}`,
+      lintWith(
+        "tools/lint/main.go",
+        `package main\n\nfunc main() {\n${body}\n}\n`,
+      ),
+      status === "pass" ? 0 : 1,
+      finding("go.lint", status),
+    );
+  }
+  for (const [command, status] of [
+    ["cargo test --workspace\r", "pass"],
+    ['cargo test --features "a b"', "pass"],
+    ["cargo test --target ${{ matrix.target }}", "pass"],
+    ["cargo test --artifact-dir out", "pass"],
+    ["cargo test -- --format json --color always", "pass"],
+    ["cargo test {{args}}", "pass"],
+    ["cargo test $(ARGS)", "pass"],
+    ["cargo test -h", "fail"],
+    ['cargo test --features "a b" health', "fail"],
+  ]) {
+    checkRust(
+      `doctest-form-${command.replaceAll(/\W+/g, "-")}`,
+      all(
+        edit("justfile", docTests, "cargo build"),
+        write(workflow, `  - run: ${command}\n  - run: cargo build\n`),
+      ),
+      status === "pass" ? 0 : 1,
+      finding("rust.doctest", status),
+    );
+  }
+  // Without a repository, `go.work` says what belongs together.
+  const besides = (name) => (project) => {
+    const folder = `${name}-lib`;
+    write("go.work", `go 1.27.5\n\nuse (\n\t.\n\t../${folder}\n)\n`)(project);
+    write(
+      "go.mod",
+      "module example.com/lib\n\ngo 1.27.5\n\nrequire github.com/dgrijalva/jwt-go v3.2.0\n",
+    )(resolve(project, "..", folder));
+  };
+  checkGo(
+    "neighbour-without-git",
+    besides("without-git"),
+    1,
+    banned("fail", "github\\.com/dgrijalva/jwt-go@3\\.2\\.0"),
+  );
+  if (process.platform !== "win32") {
+    const elsewhere = resolve(temporaryRoot, "folder-of-another-project");
+    mkdirSync(elsewhere);
+    writeFileSync(resolve(elsewhere, "customer.yml"), "- run: x\n");
+    check(
+      "folder-outside-shows-no-names",
+      (project) => {
+        mkdirSync(resolve(project, ".github"));
+        symlinkSync(elsewhere, resolve(project, ".github/workflows"));
+      },
+      0,
+      /^(?![^]*customer)[^]*"path": "\.github\/workflows",\s*"reason": "is outside the project"/,
+    );
+    check(
+      "link-to-itself",
+      (project) => symlinkSync("justfile", resolve(project, "justfile")),
+      0,
+      /"reason": "is a link to itself"/,
+    );
+  }
+
   // And the hostile ones. Each of them took minutes, or never ended. A case has 60 seconds.
   const first = (line) => (project) => {
     const path = resolve(project, "justfile");
@@ -4263,11 +4499,35 @@ react@^19.0.0, react@^19.0.1:
   ]) {
     checkStack(`slow-${name}`, first(line), 0, /"status": "pass"/);
   }
+  for (const [name, text] of [
+    ["comments", " /*"],
+    ["escapes", "\\`"],
+    ["quotes", '"\\'],
+  ]) {
+    checkGo(
+      `slow-${name}`,
+      write("internal/app/slow.go", `package app\n\`${text.repeat(500_000)}`),
+      0,
+      /"status": "pass"/,
+    );
+  }
   checkGo(
-    "slow-comments",
-    write("internal/app/slow.go", `package app\n${" /*".repeat(500_000)}`),
+    "slow-program",
+    all(
+      first("go run ./tools/slow"),
+      write(
+        "tools/slow/main.go",
+        `package main\n${"\n".repeat(500_000)}${"fmt.Println(".repeat(200_000)}`,
+      ),
+    ),
     0,
     /"status": "pass"/,
+  );
+  check(
+    "slow-empty-lines",
+    withConfig({ decisions: [keep(`a${"\n".repeat(400_000)}b`)] }),
+    2,
+    /is not a banned package/,
   );
   // No line of its own, and no command in a line.
   const noCommand = /^(?![^]*^\s*::)(?![^]*##\w*(?:\.\w+)?\[)[^]/m;
