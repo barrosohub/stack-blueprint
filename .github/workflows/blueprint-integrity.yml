@@ -215,9 +215,76 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
+  # Apart from the other Rust tests, because it compiles everything again inside Docker.
+  rust-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.29.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install repository tooling
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and start the image of the Rust API
+        run: pnpm test:rust-templates image
+
+  # The crates that the Rust page documents without a template.
+  rust-optional:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.29.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install repository tooling
+        run: pnpm install --frozen-lockfile
+
+      - name: Install cargo-nextest and cargo-deny
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-nextest@0.9.154,cargo-deny@0.22.3
+
+      - name: Compile them, and check their licenses and advisories
+        run: pnpm test:rust-templates optional
+
   rust-templates:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Each project of the tests has a new folder, and they share this one for what they compile.
+      CARGO_TARGET_DIR: /home/runner/rust-target
+      # Nobody debugs these programs, and without this the folder is smaller.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -264,16 +331,40 @@ jobs:
         with:
           tool: cargo-nextest@0.9.154,cargo-deny@0.22.3
 
+      # Compiled crates only fit the system that built them, and `ubuntu-latest` changes.
+      - name: Read the version of the system
+        id: system
+        run: echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+
+      # A pull request only reads what the last run of `main` compiled, so it cannot change what another one gets.
+      # Without it, the tests are the same and take longer.
+      - name: Get the crates that a run of main compiled
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/rust-target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: rust-${{ steps.system.outputs.image }}-${{ matrix.parts }}-${{ github.run_id }}
+          restore-keys: rust-${{ steps.system.outputs.image }}-${{ matrix.parts }}-
+
       - name: Build, check, and start a project from the Rust templates
         run: pnpm test:rust-templates ${{ matrix.parts }}
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           QDRANT_URL: http://localhost:6333
 
-      # In this job because the protection of `main` names each job of the matrix.
-      - name: Compile the crates that the Rust page documents without a template
-        if: matrix.parts == 'sqlite mcp'
-        run: pnpm test:rust-templates optional
+      # A run of `main`, such as the weekly one, starts with nothing, so it also proves that the tests need no cache.
+      - name: Keep the compiled crates for the pull requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/rust-target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: rust-${{ steps.system.outputs.image }}-${{ matrix.parts }}-${{ github.run_id }}
 
   go-templates:
     runs-on: ubuntu-latest
@@ -412,6 +503,8 @@ jobs:
       - full-stack-template
       - queue-templates
       - agent-template
+      - rust-image
+      - rust-optional
       - rust-templates
       - go-templates
       - python-templates

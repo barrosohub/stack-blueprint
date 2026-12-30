@@ -1,8 +1,9 @@
 // Builds the Rust project documented in templates/, runs the checker on it with
 // --run, and starts its image, so a template that does not work fails CI.
 // Each part is one project: "api" adds Postgres, an agent and its records, jobs, and vector
-// search, "sqlite" does the same with SQLite, "mcp" is a tool, and "optional" compiles the crates that
-// stack/rust.md documents without a template. Name parts to run only those.
+// search, "image" builds the container of the API and starts it, "sqlite" does the same as "api" with SQLite, "mcp" is
+// a tool, and "optional" compiles the crates that stack/rust.md documents without a template. Name parts to run only
+// those. No part needs another one, because CI runs some of them side by side.
 // Docker, DATABASE_URL, and QDRANT_URL are optional on a workstation and required in CI.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
@@ -441,15 +442,23 @@ async function testApi() {
   startApi("api");
   updateContract();
   check();
-  // sqlx brings aws-lc-rs, which is C code, so the image build must be able to compile it.
-  addCrates("rust-postgres");
-  if (available("Docker", hasDocker())) await testImage();
   if (!available("DATABASE_URL", databaseUrl)) return;
   testPostgres();
   if (!available("QDRANT_URL", process.env.QDRANT_URL)) return;
   testRecordsJobsAndSearch();
   await testRoles();
   await testKeyExchange();
+}
+
+// The project of rust-api.md alone, with the crates of rust-postgres.md.
+async function testApiImage() {
+  if (!available("Docker", hasDocker())) return;
+  startApi("image");
+  // The image builds with --locked.
+  run("cargo", ["generate-lockfile"]);
+  // sqlx brings aws-lc-rs, which is C code, so the image build must be able to compile it.
+  addCrates("rust-postgres");
+  await testImage();
 }
 
 async function testSqlite() {
@@ -556,6 +565,7 @@ pub async fn discover(
 
 const parts = {
   api: testApi,
+  image: testApiImage,
   sqlite: testSqlite,
   mcp: testMcpServer,
   optional: testOptionalCrates,
