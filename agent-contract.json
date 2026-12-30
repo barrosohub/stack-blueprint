@@ -297,7 +297,7 @@
       "id": "frontend.data-and-auth",
       "stack": "frontend",
       "level": "default",
-      "rule": "Relational data: Prisma 7. Login: Better Auth. Both only in a server that is already TypeScript, or in a Worker. A new backend follows the Rust guide.",
+      "rule": "Relational data: Prisma 7. Login: Better Auth. Both only in a server that is already TypeScript, or in a Worker. A new backend in Rust, Go, or Python follows the guide of that language.",
       "verified_by": ["review"]
     },
     {

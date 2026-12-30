@@ -71,7 +71,7 @@ page for the layer you are changing.
 
 - [Deployment Targets — Overview](targets/TARGETS.md)
 - [Browser Target](targets/browser.md)
-- [Cloudflare Containers (Rust APIs)](targets/cloudflare-containers.md)
+- [Cloudflare Containers (Rust, Go, and Python APIs)](targets/cloudflare-containers.md)
 - [Cloudflare Pages Target](targets/cloudflare-pages.md)
 - [Cloudflare Platform Capabilities (optional)](targets/cloudflare-platform-capabilities.md)
 - [Cloudflare Workers Static Assets Target](targets/cloudflare-workers-static-assets.md)
@@ -112,7 +112,6 @@ page for the layer you are changing.
 - [Template: Playwright Configuration](templates/playwright.config.md)
 - [Template: Background Jobs in TypeScript](templates/postgres-jobs.md)
 - [Template: Frontend Project Structure](templates/project-structure.md)
-- [Template: An AI Agent in Python](templates/python-agent.md)
 - [Template: Tailwind CSS v4](templates/tailwind.config.md)
 - [Template: 3D Scene](templates/three-scene.md)
 - [Template: TypeScript 7 project references](templates/tsconfig.json.md)
@@ -131,10 +130,10 @@ page for the layer you are changing.
 - [Template: MCP Server in Rust](templates/rust-mcp.md)
 - [Template: Rust with Postgres](templates/rust-postgres.md)
 - [Template: Vector Search in Rust with Qdrant](templates/rust-qdrant.md)
-- [Template: Rust with SQLite](templates/rust-sqlite.md)
 - [Template: Records of an Agent in SQLite](templates/rust-sqlite-agent-records.md)
 - [Template: Background Jobs in Rust with SQLite](templates/rust-sqlite-jobs.md)
 - [Template: Vector Search in Rust with SQLite](templates/rust-sqlite-vector-search.md)
+- [Template: Rust with SQLite](templates/rust-sqlite.md)
 - [Template: Vector Search in Rust with Postgres](templates/rust-vector-search.md)
 
 ### Go
@@ -144,6 +143,7 @@ page for the layer you are changing.
 
 ### Python
 
+- [Template: An AI Agent in Python](templates/python-agent.md)
 - [Template: Python API](templates/python-api.md)
 - [Template: Python with Postgres](templates/python-postgres.md)
 

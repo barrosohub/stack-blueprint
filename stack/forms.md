@@ -1,7 +1,7 @@
 ---
 title: "Forms & Validation"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -131,7 +131,7 @@ wrong, the email or the password: it tells a stranger who has an account.
 ## Zod Beyond Forms
 
 In TypeScript, Zod is the standard validation library for ALL external data. Rust uses
-[types and serde](rust.md). When a Rust API is in the same repository, do not write the schemas of its
+[types and serde](rust.md), Go uses [Huma](go.md), and Python uses [Pydantic](python.md). When the API is in the same repository, do not write the schemas of its
 responses by hand: Orval [generates them](api-boundaries.md#runtime-contracts).
 
 Give an array from outside a `.max()`. Zod before 4.6.6 could use all the memory with a large one

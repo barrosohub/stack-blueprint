@@ -1,7 +1,7 @@
 ---
 title: "Tauri Target"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 target: "tauri"
 ---
@@ -12,8 +12,7 @@ target: "tauri"
 
 ## When to Use
 
-- Minimal bundle size is a priority (3–10 MB vs 80–150 MB)
-- Low memory footprint matters
+- A small download is a priority. See [the sizes](../rationale/electron-vs-tauri.md#comparison-matrix)
 - Team has or is willing to learn Rust basics
 - Future mobile support is desired (Tauri v2 supports iOS/Android)
 - Security-first approach preferred (restrictive by default)
@@ -73,10 +72,10 @@ src-tauri/               # Tauri/Rust backend
 
 | Advantage           | Disadvantage                     |
 | ------------------- | -------------------------------- |
-| 3–10 MB bundle      | Rust learning curve              |
-| 30–40 MB RAM        | WebView rendering may vary       |
-| <500ms startup      | Smaller ecosystem than Electron  |
-| Mobile support (v2) | Debugging cross-platform nuances |
-| Security-first      | Less mature (stable since 2024)  |
+| A small application | Rust learning curve              |
+| Mobile support (v2) | WebView rendering may vary       |
+| Security-first      | Smaller ecosystem than Electron  |
+|                     | Debugging cross-platform nuances |
+|                     | Less mature (stable since 2024)  |
 
 See [rationale/electron-vs-tauri.md](../rationale/electron-vs-tauri.md) for full analysis.

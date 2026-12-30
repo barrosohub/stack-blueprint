@@ -1,7 +1,7 @@
 ---
 title: "Data Access in TypeScript (optional)"
 version: "4.5.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -11,11 +11,10 @@ This layer applies only when the project has a TypeScript server or Worker
 and needs ORM-backed relational data access. It is not part of the mandatory
 frontend stack.
 
-> A new backend starts in Rust ([ADR-044](../docs/adr/0018-choose-a-stack.md)), with
-> [sqlx](../templates/rust-postgres.md) instead of Prisma.
-
-This page is about TypeScript. To choose the database, read [Choose a Database](databases.md). A Rust
-backend uses sqlx: see [Rust](rust.md).
+This page is about TypeScript. To choose the database, read [Choose a Database](databases.md). A backend in
+another language uses its own library: [sqlx in Rust](rust.md), [pgx and sqlc in Go](go.md), or
+[SQLAlchemy in Python](python.md). A new backend starts in Rust, and the others have their reasons
+([ADR-054](../docs/adr/0028-go-second-backend-language.md)).
 
 ## Prisma ORM ≥7
 

@@ -1,5 +1,5 @@
 ---
-title: "Cloudflare Containers (Rust APIs)"
+title: "Cloudflare Containers (Rust, Go, and Python APIs)"
 version: "4.7.0"
 updated: "2026-12-30"
 tier: 2
@@ -7,8 +7,8 @@ tier: 2
 
 # Cloudflare Containers
 
-The next step after [your own server](own-server.md), which is the default host for a Rust API. Cloudflare
-runs Rust in two ways, and they support different crates. Limits and prices on this page were read on 2026-12-25.
+The next step after [your own server](own-server.md), which is the default host for an API in Rust, Go, or
+Python. Cloudflare runs Rust in two ways, and they support different crates. Limits and prices on this page were read on 2026-12-25.
 
 ## Choose where the API runs
 

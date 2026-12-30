@@ -1,7 +1,7 @@
 ---
 title: "Deployment Targets — Overview"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -12,7 +12,7 @@ tier: 2
 The stack (defined in `stack/`) says how to write the code. A **deployment
 target** says where it runs. A web interface runs in the browser unless the
 project says otherwise. A backend or a tool uses the
-[table for Rust projects](#backend-and-tools-where-it-runs).
+[table of the backends and tools](#backend-and-tools-where-it-runs).
 
 ## Agent Instructions
 
@@ -42,18 +42,18 @@ project says otherwise. A backend or a tool uses the
 
 ## Available Targets
 
-| Target                               | When to Use                                                    | Adds                                                                     |
-| ------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Browser** (default)                | Every web project                                              | + Baseline policy, browser matrix, preview/smoke/rollback                |
-| **Cloudflare Workers Static Assets** | ⭐ Every web frontend (mandatory #1 default)                   | + Static assets, Wrangler, optional `@cloudflare/vite-plugin` & previews |
-| **Cloudflare Platform Capabilities** | Cloudflare Workers requiring edge runtime/AI/realtime bindings | + DO SQLite, Queues, Workflows, AI, Realtime, Browser Run, Containers    |
-| **Your own server**                  | A Rust API (default host)                                      | + Dockerfile, Docker Compose, Cloudflare Tunnel                          |
-| **Cloudflare Containers**            | A Rust API, when nobody can operate a server                   | + Dockerfile, Worker in front, Wrangler                                  |
-| **Cloudflare Pages**                 | Existing Pages projects only                                   | + Pages hosting, Wrangler CLI                                            |
-| **Vercel**                           | Explicit request or recorded Cloudflare non-fit only           | + Vercel platform, optional Vercel CLI                                   |
-| **Electron**                         | Desktop, JS-only team, max compat                              | + Electron ≥45, Forge 8                                                  |
-| **Tauri**                            | Desktop lightweight, minimal bundle, Rust                      | + Tauri ≥2.11.1, Rust, Tauri plugins                                     |
-| **PWA**                              | Web with offline capability                                    | + vite-plugin-pwa ≥2.0                                                   |
+| Target                               | When to Use                                                     | Adds                                                                     |
+| ------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **Browser** (default)                | Every web project                                               | + Baseline policy, browser matrix, preview/smoke/rollback                |
+| **Cloudflare Workers Static Assets** | ⭐ Every web frontend (mandatory #1 default)                    | + Static assets, Wrangler, optional `@cloudflare/vite-plugin` & previews |
+| **Cloudflare Platform Capabilities** | Cloudflare Workers requiring edge runtime/AI/realtime bindings  | + DO SQLite, Queues, Workflows, AI, Realtime, Browser Run, Containers    |
+| **Your own server**                  | An API in Rust, Go, or Python (default host)                    | + Dockerfile, Docker Compose, Cloudflare Tunnel                          |
+| **Cloudflare Containers**            | An API in Rust, Go, or Python, when nobody can operate a server | + Dockerfile, Worker in front, Wrangler                                  |
+| **Cloudflare Pages**                 | Existing Pages projects only                                    | + Pages hosting, Wrangler CLI                                            |
+| **Vercel**                           | Explicit request or recorded Cloudflare non-fit only            | + Vercel platform, optional Vercel CLI                                   |
+| **Electron**                         | Desktop, JS-only team, max compat                               | + Electron ≥45, Forge 8                                                  |
+| **Tauri**                            | Desktop lightweight, minimal bundle, Rust                       | + Tauri ≥2.11.1, Rust, Tauri plugins                                     |
+| **PWA**                              | Web with offline capability                                     | + vite-plugin-pwa ≥2.0                                                   |
 
 ## Quick Comparison: Cloudflare Workers vs Pages vs Vercel
 
@@ -77,9 +77,6 @@ bindings unless product capabilities activate them.
 
 | Dimension   | Electron           | Tauri v2            |
 | ----------- | ------------------ | ------------------- |
-| Bundle size | 80–150 MB          | 3–10 MB             |
-| RAM idle    | 200–300 MB         | 30–40 MB            |
-| Startup     | 1–2 sec            | <500 ms             |
 | Backend     | Node.js            | Rust                |
 | UI engine   | Chromium bundled   | Native WebView      |
 | Consistency | Pixel-perfect      | May vary            |

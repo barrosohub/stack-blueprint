@@ -1,14 +1,14 @@
 ---
 title: "Frontend Build & Test"
 version: "4.12.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 ---
 
 # Frontend Build & Test
 
-> For the checks and tests of a Rust project, see [Rust](rust.md) and the CI in the
-> [API template](../templates/rust-api.md#ci).
+> For the checks and tests of a backend, see [Rust](rust.md), [Go](go.md), or [Python](python.md), and the CI of its template:
+> [Rust](../templates/rust-api.md#ci), [Go](../templates/go-api.md#ci), or [Python](../templates/python-api.md#ci).
 
 ## Vite-First Build Policy (MANDATORY, top priority)
 

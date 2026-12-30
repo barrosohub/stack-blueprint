@@ -1,7 +1,7 @@
 ---
 title: "Template: Typed Environment Contract"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -9,8 +9,8 @@ tier: 2
 
 In Vite, `VITE_*` values are client-visible configuration, never secrets.
 Validate them once and import the typed result instead of reading
-`import.meta.env` throughout features. A Rust API does the same in `src/config.rs`, in the
-[Rust API template](rust-api.md).
+`import.meta.env` throughout features. The API templates in [Rust](rust-api.md), [Go](go-api.md), and
+[Python](python-api.md) do the same on the server.
 
 ```typescript
 // src/config/env.ts

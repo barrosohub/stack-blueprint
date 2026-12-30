@@ -1,6 +1,6 @@
 ---
 title: "Why date-fns"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 3
 ---
 
@@ -14,17 +14,17 @@ date-fns ≥4.1 for all date manipulation. @date-fns/tz for timezones.
 
 1. **Tree-shakable** — Import only functions you use. Smallest final bundle.
 2. **Immutable** — Never mutates Date objects. Predictable behavior.
-3. **No prototype pollution** — Unlike Moment.js, doesn't modify `Date.prototype`.
+3. **Works on the native `Date`** — Moment.js wraps it in an object of its own, which a calculation changes.
 4. **Native timezone (v4)** — `@date-fns/tz` provides `TZDate` for timezone-aware operations. No separate library needed.
 5. **Functional API** — Pure functions, easy to compose and test.
 
 ## Alternatives Considered
 
-| Alternative | Why Not                                       |
-| ----------- | --------------------------------------------- |
-| Moment.js   | Deprecated, mutable, not tree-shakable        |
-| Luxon       | Larger bundle for typical use cases           |
-| Day.js      | date-fns tree-shakes better in most scenarios |
+| Alternative | Why Not                                         |
+| ----------- | ----------------------------------------------- |
+| Moment.js   | In maintenance mode, mutable, not tree-shakable |
+| Luxon       | Larger bundle for typical use cases             |
+| Day.js      | date-fns tree-shakes better in most scenarios   |
 
 ## Future
 

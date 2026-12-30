@@ -39,7 +39,7 @@ These invariants apply regardless of framework, language, or tooling:
 4. **Explicit temporality** — temporal claims must include concrete versions/dates;
    avoid ambiguous language about "latest/current" without context.
 5. **Traceable decision lifecycle** — decisions move explicitly through
-   active → under-evaluation → deprecated, with rationale and migration guidance.
+   under-evaluation → active → deprecated, with rationale and migration guidance.
 6. **Non-silent removals** — no silent deletion of consolidated decisions,
    technologies, or architecture principles.
 
@@ -125,8 +125,8 @@ Before editing, ALWAYS:
 3. Update stack.yaml (single source of truth for versions)
 4. Update stack/<layer>.md where the tech is documented
 5. Update CHANGELOG.md with the bump
-6. Run pnpm generate:agents, then pnpm check, which reports documents that still
-   show the old version
+6. Run pnpm generate:agents, then pnpm check. It sees only some forms of a version, so also
+   search for the old one: git grep -nF '<old version>'
 ```
 
 ### B. Add New Technology
@@ -185,11 +185,14 @@ A release is its own pull request:
 
 ```
 1. Choose the version from the entries under Unreleased and the "Versions" table
-2. Update blueprint_version and updated in stack.yaml, and the version in package.json,
-   agent-contract.json, and blueprint.config.example.json
-3. Move the entries in CHANGELOG.md to the new version, and update README.md and backlog/ROADMAP.md
-4. Run pnpm generate:agents, then pnpm check, which names each place with the old version
-5. After the merge, the owner publishes the release, or asks an agent to do it
+2. Update blueprint_version and updated in stack.yaml
+3. Move the entries in CHANGELOG.md to the new version, write its section in guides/migration-paths.md, and
+   update backlog/ROADMAP.md
+4. Find every other place with the old version, and change each one that is not history:
+   git grep -nF '<old version>' -- ':!CHANGELOG.md' ':!llms*.txt' ':!agents' ':!skills/*/references/*'
+5. Give the new version to the header of each page whose text changed since the last release
+6. Run pnpm generate:agents, then pnpm check. It knows only some of these places, so do not skip step 4
+7. After the merge, the owner publishes the release, or asks an agent to do it
 ```
 
 ---
@@ -216,7 +219,7 @@ IF technology added/removed:
 □ DECISIONS.md
 □ docs/adr/, and rationale/why-*.md if the page exists
 □ backlog/deprecated.md or backlog/under-evaluation.md
-□ README.md (stack diagram, doc structure)
+□ README.md (the tables of the stacks)
 ```
 
 ## Mandatory Drift Audit (Before Merge)
@@ -225,9 +228,8 @@ When `stack.yaml`, project profiles, or agent policy changes:
 
 1. Update the corresponding schema and `agent-contract.json`.
 2. Regenerate the agent files with `pnpm generate:agents`.
-3. Validate the consumer skill with the skill validator.
-4. Add or update a golden scenario when profile or capability selection changes.
-5. Run `pnpm check`; never edit a generated file directly.
+3. Add or update a golden scenario when profile or capability selection changes.
+4. Run `pnpm check`; never edit a generated file directly.
 
 Run the automated integrity gate first:
 

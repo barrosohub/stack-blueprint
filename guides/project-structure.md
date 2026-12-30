@@ -1,15 +1,15 @@
 ---
 title: "Frontend Project Structure"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
 # Frontend Project Structure
 
-> Feature-based structure reference. This is the ONLY accepted pattern for a React app. A Rust project follows
-> [its own layout](../stack/rust.md#structure), and both together follow the
-> [combined template](../templates/react-rust.md).
+> Feature-based structure reference. This is the ONLY accepted pattern for a React app. A backend follows its own
+> layout: [Rust](../stack/rust.md#structure), [Go](../stack/go.md#structure), or [Python](../stack/python.md#structure). A web app and
+> an API together follow the [combined template](../templates/react-rust.md).
 
 ## Full Structure
 

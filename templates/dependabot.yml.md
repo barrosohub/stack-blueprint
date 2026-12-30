@@ -1,7 +1,7 @@
 ---
 title: "Template: Dependabot Configuration"
 version: "4.10.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -49,7 +49,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
 
-  # The entries below are for a Rust project. In a repository with both, use /apps/api.
+  # The next two entries are for a Rust project. In a repository with a web app too, use /apps/api.
   - package-ecosystem: cargo
     directory: /
     schedule:

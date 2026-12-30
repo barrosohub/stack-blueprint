@@ -79,7 +79,8 @@ Never edit them by hand.
 review you need. The page also has [what an agent may not do](.github/CONTRIBUTING.md#agents-and-ai),
 the commit types, and the version of each change.
 
-- `pnpm check` fails when a document disagrees with `stack.yaml`.
+- `pnpm check` sees some forms of a version that disagrees with `stack.yaml`, such as an install command, in `stack/`, `targets/`,
+  `templates/`, and `guides/`, except `migration-paths.md`. Search for the others yourself, with `git grep`.
 - Record architecture decisions in `docs/adr/`, list them in `DECISIONS.md`, and add
   every user-visible change to `CHANGELOG.md`.
 - Use the terms defined in `CONTEXT.md`.

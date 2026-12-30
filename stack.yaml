@@ -17,7 +17,7 @@ core:
     current: "19.3.1"
     install: "react react-dom"
     types: "@types/react @types/react-dom"
-    note: "One minimum for every project (ADR-002). 19.2.9 fixes GHSA-xqc2-xf4c-x3h3 (critical) and GHSA-h3gv-c5rc-p453 in the packages react-server-dom-*, which only an application with React Server Components has. No advisory reaches react or react-dom 19."
+    note: "One minimum for every project (ADR-028). 19.2.9 fixes GHSA-xqc2-xf4c-x3h3 (critical) and GHSA-h3gv-c5rc-p453 in the packages react-server-dom-*, which only an application with React Server Components has. No advisory reaches react or react-dom 19."
   routing:
     default: "tanstack-router"
     alternative: "react-router"
@@ -217,7 +217,7 @@ api_boundaries:
     current: "8.55.0"
     evaluated: "2026-12-25"
     install: "orval"
-    note: "Generates Zod schemas from an OpenAPI file that a Rust API in the same repository commits. The project keeps its own request function."
+    note: "Generates Zod schemas from an OpenAPI file that the API in the same repository commits. The project keeps its own request function."
   note: "Do not add Axios without a concrete requirement that the platform fetch boundary cannot meet."
 
 ui:
@@ -495,7 +495,7 @@ advanced_capabilities:
       min: ">=0.188.0 <0.189.0"
       current: "0.188.0"
       install: "three@^0.188.0"
-      note: "Optional, for a real scene only. Below 1.0, and most releases break something: read the migration guide before an update. Use WebGLRenderer, and load the scene on demand."
+      note: "Optional, for a real scene only. Below 1.0, and most releases break something: read the migration guide before an update. Use WebGLRenderer, and load the scene on demand. Review it on 2027-03-31."
   agents:
     vercel_ai_sdk:
       min: ">=7.1.20 <8.0.0"

@@ -1,7 +1,7 @@
 ---
 title: "3D in the Browser (optional)"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 1
 scope: "optional-capability-gated"
 ---
@@ -26,15 +26,15 @@ Paper Shaders is below 1.0, so pin the exact version.
 
 ## three.js, the default
 
-| Attribute | Value                                                              |
-| --------- | ------------------------------------------------------------------ |
-| Role      | 3D scenes                                                          |
-| Version   | `0.188.x` only                                                     |
-| Status    | ✅ Optional                                                        |
-| Install   | `pnpm add three@^0.188.0` and `pnpm add -D @types/three@^0.188.0`  |
-| Template  | [A scene in a React page](../templates/three-scene.md)             |
+| Attribute | Value                                                             |
+| --------- | ----------------------------------------------------------------- |
+| Role      | 3D scenes                                                         |
+| Version   | `0.188.x` only                                                    |
+| Status    | ✅ Optional                                                       |
+| Install   | `pnpm add three@^0.188.0` and `pnpm add -D @types/three@^0.188.0` |
+| Template  | [A scene in a React page](../templates/three-scene.md)            |
 
-- **It is below 1.0, and most releases break something.** `^0.188.0` accepts only `0.188.x`. Read its
+- **It is below 1.0, and most releases break something.** `^0.188.0` accepts only `0.188.x`. We look at it again on 2027-03-31. Read its
   [migration guide](https://github.com/mrdoob/three.js/wiki/Migration-Guide) before each update.
 - **Use `WebGLRenderer`.** `WebGPURenderer` adds 91 kB more. Choose it only when a measurement of your scene shows a gain.
 

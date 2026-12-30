@@ -7,8 +7,9 @@ tier: 1
 
 # Authentication in TypeScript (optional)
 
-> This page is for a TypeScript server or Worker. A new backend starts in Rust
-> ([ADR-044](../docs/adr/0018-choose-a-stack.md)), and its login is [in the Rust page](rust.md#login).
+> This page is for a TypeScript server or Worker. A new backend starts in Rust, and Go and Python have their reasons
+> ([ADR-054](../docs/adr/0028-go-second-backend-language.md)). The login of Rust is [in its page](rust.md#login). For [Go](go.md#not-covered-yet) and
+> [Python](python.md#not-covered-yet), we have no tested login.
 
 ## Better Auth ≥1.7.16
 

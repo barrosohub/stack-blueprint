@@ -153,8 +153,8 @@ will operate.
 
 - **Not a record of what an AI agent did:** a span can be dropped, and sampling keeps only some of them. For an action with
   an effect, [the database of the project keeps the record](agent-records.md).
-- **Logs:** the [Rust API template](../templates/rust-api.md) writes JSON to standard output with
-  `tracing`. On Cloudflare Containers, the dashboard keeps them for
+- **Logs:** the API templates write JSON to standard output: [Rust](../templates/rust-api.md) with `tracing`,
+  [Go](../templates/go-api.md) with `log/slog`, and [Python](../templates/python-api.md) with structlog. On Cloudflare Containers, the dashboard keeps them for
   [seven days](https://developers.cloudflare.com/containers/faq/). On your own server, the log driver
   of the container runtime keeps them, so set a maximum size.
 - **Errors and traces:** the blueprint has no default crate for them yet. Sentry

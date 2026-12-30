@@ -1,7 +1,7 @@
 ---
 title: "Queues and Background Jobs (optional)"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -47,7 +47,7 @@ A project that already runs Redis, RabbitMQ, or another queue keeps it.
   [Neon Free never pauses](../guides/cost.md#free-limits-that-matter-here) and uses its month in about
   17 days.
 - **The container sleeps.** A Cloudflare Container that sleeps does not run jobs. Use Cloudflare Queues,
-  with a small Worker that calls the Rust API.
+  with a small Worker that calls the API.
 
 ## Cost
 

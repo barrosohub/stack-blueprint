@@ -1,7 +1,7 @@
 ---
 title: "Cloudflare Workers Static Assets Target"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 target: "cloudflare-workers-static-assets"
 ---
@@ -78,7 +78,7 @@ and configure it in `vite.config.ts`.
 - Keep environment-specific names, routes, and bindings out of shared baseline config
 - Enable [`profiles/cloudflare-worker-app.json`](../profiles/cloudflare-worker-app.json)
   in `blueprint.config.json` when a **React app** deploys to Cloudflare Workers.
-  The profile requires React and Vite, so a backend uses `rust-api` or `rust`
+  The profile requires React and Vite, so a backend uses the profile of its own language, such as `rust-api`
 
 ## Migration from Pages
 

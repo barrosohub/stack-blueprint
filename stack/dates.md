@@ -1,7 +1,7 @@
 ---
 title: "Dates & Time"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -29,7 +29,7 @@ tier: 1
 
 - **Tree-shakable** — import only what you use
 - **Immutable** — never mutates the original Date object
-- **No prototype pollution** — unlike Moment.js
+- **Works on the native `Date`** — Moment.js uses an object of its own, which a calculation changes
 - **v4 brought native timezone** via `@date-fns/tz`
 - **Smallest bundle** for typical usage vs Luxon and Day.js
 

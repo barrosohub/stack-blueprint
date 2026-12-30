@@ -1,13 +1,14 @@
 ---
 title: "Template: Frontend Project Structure"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
 # Frontend Project Structure Template
 
-For a Rust project, see [its layout](../stack/rust.md#structure). For both, see [React and Rust](react-rust.md).
+For a backend, see the layout of [Rust](../stack/rust.md#structure), [Go](../stack/go.md#structure), or
+[Python](../stack/python.md#structure). For a web app and an API in one repository, see [React and Rust](react-rust.md).
 
 ## Scaffold
 

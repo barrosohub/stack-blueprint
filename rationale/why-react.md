@@ -1,6 +1,6 @@
 ---
 title: "Why React"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 3
 ---
 
@@ -43,7 +43,7 @@ React ≥19.2.9 as the UI rendering framework for every new web interface.
   client, or a product it must fit into. Record the reason.
 
 The blueprint has no profile, template, or check for Angular or Vue. Follow the instructions of the
-project for the interface. The [backend rules](../agents/rust.md) still apply to a Rust API behind it.
+project for the interface. The rules for the backend still apply to an API behind it in [Rust](../agents/rust.md), [Go](../agents/go.md), or [Python](../agents/python.md).
 
 ## Status
 
