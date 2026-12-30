@@ -3877,7 +3877,7 @@ react@^19.0.0, react@^19.0.1:
     ["rm -f report || true && vitest run", may],
     ["echo start; vitest run", may],
     ["vitest run;", may],
-    ['node -e "a() || true"', may],
+    ['vitest run -t "a || true || b"', may],
     ["vitest run | tee report", may],
   ].entries()) {
     check(
@@ -3910,6 +3910,20 @@ react@^19.0.0, react@^19.0.1:
       finding("rust.clippy", status),
     );
   }
+
+  // Each line of a recipe has its own result, and the recipe stops at the first error.
+  checkRust(
+    "ci-recipe-with-a-message-at-the-end",
+    all(
+      withDecisions({ profiles: ["rust-api", "production-service"] }),
+      write(
+        "justfile",
+        `ci:\n${recipes.map((line) => `    ${line}\n`).join("")}    echo done\n`,
+      ),
+    ),
+    1,
+    finding("production.script-ci", "pass"),
+  );
 
   // A test or a comment proves nothing about the program.
   const limit = "\t\tReadHeaderTimeout: 5 * time.Second,\n";
