@@ -1,7 +1,7 @@
 ---
 title: "ADR-044: React for the Web, Rust First for the Backend"
-version: "4.4.0"
-updated: "2026-12-30"
+version: "4.15.0"
+updated: "2026-12-31"
 tier: 3
 ---
 

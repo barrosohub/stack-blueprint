@@ -1,6 +1,6 @@
 ---
 title: "ADR-064: Trust Comes Before the Code of a Project"
-version: "4.14.0"
+version: "4.15.0"
 updated: "2026-12-31"
 tier: 3
 ---

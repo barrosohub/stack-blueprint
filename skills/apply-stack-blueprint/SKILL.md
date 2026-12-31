@@ -53,7 +53,7 @@ This skill works on its own, without a clone of the blueprint:
    run a program. The new `package.json` keeps npm from looking in the folders above. When the computer cannot make the folder, nothing runs:
 
    ```sh
-   (d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 check --project "<absolute path>" --format json)
+   (d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project "<absolute path>" --format json)
    ```
 
    Exit code `0` means the project conforms, `1` that it does not, and `2` that the
@@ -68,7 +68,7 @@ This skill works on its own, without a clone of the blueprint:
    in a temporary folder too:
 
    ```sh
-   (d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 package <npm|crates|pypi|go> <name>...)
+   (d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 package <npm|crates|pypi|go> <name>...)
    ```
 
    Do not ask about a private package. Exit code 1: do not install it, and do not guess another name. Look for the package in the official documentation of the
