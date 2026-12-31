@@ -2,7 +2,7 @@
 // page teaches an exception that nobody needs. With `--released`, the checker is the one of the last release, which is what people run.
 import { deepStrictEqual as equal, ok, throws } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   failuresOf,
@@ -10,6 +10,10 @@ import {
   version,
   withChecker,
 } from "./lib/example-project.mjs";
+import { endingExamples } from "./lib/external-links.mjs";
+import { anchors, parse } from "./lib/markdown.mjs";
+import { commandsIn, missingAddresses } from "./lib/page-commands.mjs";
+import { releasePages } from "./lib/release-addresses.mjs";
 
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 // In any kind of block, so that an example in another form also needs a case.
@@ -20,13 +24,14 @@ const examplesIn = (path) =>
         ([, , code]) => code,
       )
   ).filter((code) =>
-    /"?(?:profiles|decisions|waivers)"?: \[|"(?:decided|expires)": "\d{4}|"id": "[a-z-]+\.[a-z-]+"/.test(
+    /"?(?:profiles|decisions|waivers)"?: \[|"blueprint_version"|"(?:decided|expires)": "\d{4}|"id": "[a-z-]+\.[a-z-]+"/.test(
       code,
     ),
   );
 
-// What the last release answers in another way, by the name of the case, or by `path: --option` for a command. The page says so, with
-// the version. It is empty in the pull request of a release.
+// What the last release answers in another way: the name of a case, a whole command such as `check --project . --new-option`, or the page of
+// an address with its part, such as `guides/new.md#part`. One name waits in every page. The page says it, with the version. The list is empty
+// in the pull request of a release.
 const NOT_IN_LAST_RELEASE = [];
 
 /** The decision of an example, once for each requirement. Only the one about banned packages names them. */
@@ -67,7 +72,7 @@ const withNext = (project) => {
   project.rename("vitest.config.ts", "vitest.config.mts");
 };
 
-// The table of the page about Next.js: what each row is about, and the package that the decision must also name.
+// The table of the page about Next.js: what each row is about. The page says which package the decision must also name.
 const NEXT = {
   "The unit tests do not use Vitest": {
     change(project) {
@@ -80,7 +85,6 @@ const NEXT = {
       project.manifest(({ devDependencies }) => {
         devDependencies.jest = "30.2.0";
       }),
-    names: "jest",
   },
   "The project cannot use TypeScript 7 yet": {
     change: (project) =>
@@ -89,18 +93,27 @@ const NEXT = {
       }),
   },
 };
+const nextTable = read("guides/nextjs.md")
+  .split(/^\| When .*\n\| -.*\n/m)[1]
+  .split("\n\n")[0]
+  .split("\n")
+  .map((line) => line.split("|").map((cell) => cell.trim()))
+  .map(([, when, decisions]) => [
+    when,
+    [...decisions.matchAll(/`([^`]+)`/g)].map(([, code]) => code),
+  ]);
 const nextRows = Object.fromEntries(
-  read("guides/nextjs.md")
-    .split(/^\| When .*\n\| -.*\n/m)[1]
-    .split("\n\n")[0]
-    .split("\n")
-    .map((line) => line.split("|").map((cell) => cell.trim()))
-    .map(([, when, decisions]) => [
-      when,
-      (decisions.match(/`[a-z]+\.[a-z-]+`/g) ?? []).map((id) =>
-        id.slice(1, -1),
-      ),
-    ]),
+  nextTable.map(([when, codes]) => [
+    when,
+    codes.filter((code) => code.includes(".")),
+  ]),
+);
+/** A name without a dot is a package, and `packages` is the field where it goes. */
+const nextPackages = Object.fromEntries(
+  nextTable.map(([when, codes]) => [
+    when,
+    codes.filter((code) => !code.includes(".") && code !== "packages"),
+  ]),
 );
 
 // For each example of a page, in its order: the project that it is for, the whole configuration, and what fails without the exceptions.
@@ -164,7 +177,7 @@ const EXAMPLES = {
 };
 
 // The examples of `evals/` are answers of an agent, and `pnpm eval:self-test` reads them.
-const pages = execFileSync(
+const tracked = execFileSync(
   "git",
   ["-C", root, "ls-files", "*.md", "blueprint.config.example.json"],
   {
@@ -173,12 +186,10 @@ const pages = execFileSync(
 )
   .trim()
   .split("\n")
-  .filter(
-    (path) =>
-      !/^(?:docs|evals|agents|skills\/.*\/references)\/|^CHANGELOG\.md$/.test(
-        path,
-      ),
-  );
+  .filter((path) => !/^(?:docs|evals)\/|^CHANGELOG\.md$/.test(path));
+const pages = tracked.filter(
+  (path) => !/^(?:agents|skills\/.*\/references)\//.test(path),
+);
 equal(
   Object.fromEntries(
     pages
@@ -197,7 +208,10 @@ equal(
   "each row of guides/nextjs.md",
 );
 
-/** The exceptions of an example. One with a date in the past still shows the form, so the clock does not break the test. */
+/**
+ * The exceptions of an example. One with a date in the past still shows the form, so the clock does not break a pull request. The weekly run
+ * lists the examples that end soon, and a release does not leave with one that ended.
+ */
 const exceptionsOf = ({ decisions = [], waivers = [] }) => ({
   decisions,
   waivers: waivers.map((one) =>
@@ -207,7 +221,8 @@ const exceptionsOf = ({ decisions = [], waivers = [] }) => ({
   ),
 });
 
-const isPublished = withChecker(({ checker, newProject, released, source }) => {
+const isPublished = withChecker((proof) => {
+  const { checker, newProject, released, source, folder } = proof;
   let count = 0;
   const waiting = released ? NOT_IN_LAST_RELEASE : [];
   const found = new Set();
@@ -221,9 +236,10 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
   function prove(name, { change, complete, needs }) {
     const project = newProject();
     change?.(project);
-    const { blueprint_version, profiles } = complete;
+    // All that the page shows goes to the checker, so a field that does not exist is refused.
+    const { decisions: _, waivers: __, ...rest } = complete;
     const exceptions = exceptionsOf(complete);
-    project.configure({ blueprint_version, profiles, ...exceptions });
+    project.configure({ ...rest, ...exceptions });
     equal(failuresOf(checker, project), [], name);
     equal(
       Object.values(exceptions)
@@ -233,7 +249,7 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
       needs,
       `${name}: an exception that nobody needs`,
     );
-    project.configure({ blueprint_version, profiles });
+    project.configure(rest);
     equal(failuresOf(checker, project), needs, `${name}, without exceptions`);
     count += 1;
     return project;
@@ -249,9 +265,10 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
   }
 
   const example = JSON.parse(examplesIn("guides/nextjs.md")[0]);
-  for (const [when, { change, names }] of Object.entries(NEXT)) {
+  for (const [when, { change }] of Object.entries(NEXT)) {
+    const names = nextPackages[when];
     const ids = [...new Set([...nextRows.Always, ...nextRows[when]])];
-    const packages = [...example.packages, ...(names ? [names] : [])];
+    const packages = [...example.packages, ...names];
     const name = `Next.js: ${when}`;
     const project = run(name, () =>
       prove(name, {
@@ -266,7 +283,7 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
         needs: ids.toSorted(),
       }),
     );
-    if (!names || !project) continue;
+    if (names.length === 0 || !project) continue;
     project.configure({ ...base, decisions: decisionsFor(example, ids) });
     equal(failuresOf(checker, project), [example.id], `${when}, not named`);
   }
@@ -277,35 +294,115 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
     throws(() => prove(id, { complete, needs: [] }), id);
   }
 
-  // Every command of a page has a name and options that the checker knows, and a registry that it can ask.
-  const commands = pages.flatMap((path) =>
-    [
-      ...read(path)
-        .replace(/\\\n\s*/g, "")
-        .matchAll(
-          /(?:npx|pnpm (?:exec|dlx)) [^`\n]*?stack-blueprint(?:#v\S+)? ([a-z]+)([^`\n]*)/g,
-        ),
-    ].map(([, name, rest]) => ({ path, name, rest })),
-  );
-  const helpOf = (name) => checker([name, "--help"], newProject()).stdout;
-  const help = { check: helpOf("check"), package: helpOf("package") };
-  const [, registries] = help.package.match(/<([^>]+)>/);
-  for (const { path, name, rest } of commands) {
-    ok(help[name], `${path}: the checker has no command ${name}`);
-    for (const [option] of rest.matchAll(/--[a-z][\w-]*/g))
-      run(`${path}: ${option}`, () =>
-        ok(help[name].includes(option), `${path}: ${name} has no ${option}`),
-      );
-    const [first] = rest.trim().split(" ");
-    if (name === "package" && !first.startsWith("<"))
+  // Every command of a page has a name that the checker knows. `check` runs whole, in a project that conforms. The place of the project is
+  // ours, and `--run` would run its scripts. `package` would ask a registry, so only its words are read.
+  const registries = checker(["package", "--help"], newProject())
+    .stdout.match(/<([^>]+)>/)[1]
+    .split("|");
+  function runsWell(name, args) {
+    if (name === "package") {
+      const [registry, first] = args;
       ok(
-        registries.split("|").includes(first),
-        `${path}: no registry ${first}`,
+        registry?.startsWith("<") || registries.includes(registry),
+        `no registry ${registry}`,
       );
+      ok(first, "no name of a package");
+      return;
+    }
+    equal(name, "check", `the checker has no command ${name}`);
+    const project = newProject();
+    project.configure(base);
+    const { status, stderr } = checker(
+      [name, ...args.filter((arg) => arg !== "--run")],
+      project,
+    );
+    equal(status, 0, stderr);
   }
-  equal([...found], waiting, "NOT_IN_LAST_RELEASE has a name that no case has");
+  const commands = tracked.flatMap((path) =>
+    commandsIn(read(path)).map(({ name, args }) => ({
+      path,
+      name,
+      args: args.map((arg, index) =>
+        args[index - 1] === "--project" ? "." : arg,
+      ),
+    })),
+  );
+  const wrong = [];
+  const known = new Map();
+  for (const { path, name, args } of commands) {
+    const command = [name, ...args].join(" ");
+    if (!known.has(command)) {
+      try {
+        run(command, () => runsWell(name, args));
+        known.set(command, null);
+      } catch (error) {
+        known.set(command, error.message);
+      }
+    }
+    if (known.get(command))
+      wrong.push(`${path}: ${command}: ${known.get(command)}`);
+  }
+  // Every wrong one at once, so that a run in CI is enough.
+  equal(wrong, [], "commands that a person cannot run");
+
+  // `check-blueprint` compares the addresses with this checkout, which can have a part of a page that the release does not.
+  const has = (page, anchor) => {
+    const file = resolve(folder, page);
+    return (
+      existsSync(file) &&
+      (!anchor ||
+        !page.endsWith(".md") ||
+        anchors(parse(readFileSync(file, "utf8"))).has(anchor))
+    );
+  };
+  let addresses = 0;
+  if (released) {
+    // The files of the release, and not the ones of this checkout, which has every page that it leads to.
+    ok(folder !== root, "the release is this checkout");
+    const missing = tracked.flatMap((path) => {
+      addresses += releasePages(read(path)).filter(
+        ({ version: tag }) => tag === version,
+      ).length;
+      return missingAddresses(read(path), version, has).map((place) => ({
+        path,
+        place,
+      }));
+    });
+    for (const { place } of missing)
+      if (waiting.includes(place)) found.add(place);
+    equal(
+      missing
+        .filter(({ place }) => !waiting.includes(place))
+        .map(({ path, place }) => `${path}: ${place}`),
+      [],
+      `${source} does not have these. Lead to another page, or put the page in NOT_IN_LAST_RELEASE`,
+    );
+    ok(addresses > 0, "no address of the release was compared");
+  }
+
+  // The proofs themselves refuse a wrong command and a wrong address, or a green run says nothing.
+  throws(() => runsWell("check", ["--project", ".", "--format", "yaml"]));
+  throws(() => runsWell("Check", []));
+  throws(() => runsWell("package", ["npm"]));
+  equal(
+    missingAddresses(
+      `https://github.com/barrosohub/stack-blueprint/blob/v${version}/README.md#nothing-here`,
+      version,
+      has,
+    ),
+    ["README.md#nothing-here"],
+  );
+  equal(
+    [...found].sort(),
+    waiting.toSorted(),
+    "NOT_IN_LAST_RELEASE has a name that no case has",
+  );
   console.log(
-    `Examples OK: ${count} configurations and ${commands.length} commands, with the checker of ${source}.`,
+    `Examples OK: ${count} configurations, ${commands.length} commands, and ${addresses} addresses, with the checker of ${source}.`,
   );
 });
-if (!isPublished) equal(NOT_IN_LAST_RELEASE, [], "a release has no such case");
+if (!isPublished) {
+  equal(NOT_IN_LAST_RELEASE, [], "a release has no such case");
+  for (const path of pages)
+    equal(endingExamples(read(path), 0), [], `${path}: an example that ended`);
+}

@@ -118,6 +118,7 @@ export function withChecker(prove) {
       checker: checkerOf(files),
       newProject: () => browserProject(files, folder),
       released,
+      folder: files,
       source: released ? `v${version}` : "this checkout",
     });
     return true;

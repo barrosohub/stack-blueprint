@@ -4785,7 +4785,8 @@ react@^19.0.0, react@^19.0.1:
     /"status": "pass"/,
   );
   // No line of its own, and no command in a line.
-  const noCommand = /^(?![^]*^\s*::)(?![^]*##\w*(?:\.\w+)?\[)[^]/m;
+  // `(?<![^])` is the start of the text. With `m`, `^` is the start of any line, also of one after the command.
+  const noCommand = /(?<![^])(?![^]*^\s*::)(?![^]*##\w*(?:\.\w+)?\[)[^]/m;
   for (const [name, mutate, status] of [
     ["package-json", write("package.json", "\n::error file=x::owned"), 2],
     [
