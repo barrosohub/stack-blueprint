@@ -183,6 +183,7 @@ security:
   code_scanning:
     default: "CodeQL"
     alternative: "semgrep"
+    tool: "semgrep"
     current: "1.190.0"
     evaluated: "2026-12-25"
     note: "Semgrep Community Edition, LGPL-2.1, for a private repository without GitHub Code Security. Its rules have their own license."
@@ -690,6 +691,9 @@ targets:
     min: ">=2.11.1 <3.0.0"
     current: "2.13.0"
     install: "@tauri-apps/cli"
+    api: "@tauri-apps/api"
+    api_min: ">=2.11.1 <3.0.0"
+    api_current: "2.13.0"
     note: "Requires the Rust toolchain. 2.11.1 fixes GHSA-7gmj-67g7-phm9."
   pwa:
     min: ">=2.0.0 <3.0.0"

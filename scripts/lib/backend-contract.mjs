@@ -1,4 +1,5 @@
 // Compares the profiles with stack.yaml: npm packages, and the `rust`, `go`, and `python` sections.
+import { pinnedPackages, testedPackages } from "./manifest-packages.mjs";
 
 function preReleaseFailures(section, specs) {
   return Object.entries(specs).flatMap(([name, { min, current, pre_1_0 }]) => {
@@ -80,49 +81,19 @@ export function rustContractFailures(stack, profileDocuments) {
 }
 
 /** Every version that stack.yaml installs of each npm package, and the range that it accepts. */
-export function npmPackages({ rust, go, python, watching, ...stack }) {
+export function npmPackages(stack) {
   const packages = new Map();
-  const add = (name, { current, min }) => {
+  for (const { registry, name, version, range } of [
+    ...testedPackages(stack),
+    ...pinnedPackages(stack),
+  ]) {
+    if (registry !== "npm") continue;
     const known = packages.get(name) ?? { versions: new Set() };
-    if (current) known.versions.add(current);
-    packages.set(name, { ...known, min: known.min ?? min });
-  };
-
-  (function visit(node) {
-    if (!node || typeof node !== "object") return;
-    if (typeof node.install === "string") {
-      const specs = node.install.split(" ").filter((spec) => spec[0] !== "-");
-      for (const [index, spec] of specs.entries()) {
-        const [, name, pin] = spec.match(/^(@?[^@]+)(?:@[\^~]?(.+))?$/);
-        // `current` and `min` belong to the first package of `install`.
-        if (index === 0) add(name, node);
-        if (pin) add(name, { current: pin });
-      }
-    }
-    if (node.tooling_current) {
-      add(node.tooling, {
-        current: node.tooling_current,
-        min: node.tooling_min,
-      });
-    }
-    Object.values(node).forEach(visit);
-  })(stack);
-
-  // stack.yaml has these versions under other names.
-  const { electron, tauri, cloudflare_workers_static_assets } = stack.targets;
-  const { storybook } = stack.test.component_platform;
-  add("@cloudflare/vite-plugin", {
-    current: cloudflare_workers_static_assets.vite_plugin_current,
-    min: cloudflare_workers_static_assets.vite_plugin_min,
-  });
-  add("@electron-forge/cli", {
-    current: electron.forge_current,
-    min: electron.forge_min,
-  });
-  add("@storybook/addon-a11y", storybook);
-  add("@storybook/react-vite", storybook);
-  add("@tauri-apps/api", tauri);
-  add("@tauri-apps/cli", tauri);
+    packages.set(name, {
+      versions: known.versions.add(version),
+      min: known.min ?? range,
+    });
+  }
   return packages;
 }
 

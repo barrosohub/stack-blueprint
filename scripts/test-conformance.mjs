@@ -3097,7 +3097,7 @@ react@^19.0.0, react@^19.0.1:
     "tauri-app": {
       packages: {
         "@tauri-apps/cli": targets.tauri.current,
-        "@tauri-apps/api": targets.tauri.current,
+        "@tauri-apps/api": targets.tauri.api_current,
       },
       scripts: { tauri: "tauri" },
       files: {

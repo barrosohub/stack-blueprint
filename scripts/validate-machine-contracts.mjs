@@ -56,12 +56,17 @@ const formFailures = validate("schemas/stack.schema.json", [
 const named = JSON.stringify(stack).matchAll(
   /(?<![\w/.-])(?:agents|backlog|docs|evals|guides|profiles|rationale|schemas|scripts|stack|targets|templates)\/[\w./-]*\w\.(?:json|md|mjs|yaml)\b/g,
 );
+// These rules read the values of stack.yaml, so its form comes first.
+const compared = () => [
+  ...valueFailures(stack).map((failure) => `stack.yaml: ${failure}`),
+  ...npmContractFailures(npmPackages(stack), profileDocuments),
+  ...rustContractFailures(stack, profileDocuments),
+  ...goContractFailures(stack, profileDocuments),
+  ...pythonContractFailures(stack, profileDocuments),
+];
 const failures = [
   ...formFailures,
-  // These rules read numbers and texts, so the form comes first.
-  ...(formFailures.length > 0 ? [] : valueFailures(stack)).map(
-    (failure) => `stack.yaml: ${failure}`,
-  ),
+  ...(formFailures.length > 0 ? [] : compared()),
   ...[...new Set([...named].map(([path]) => path))]
     .filter((path) => !existsSync(resolve(root, path)))
     .map((path) => `stack.yaml: ${path} does not exist`),
@@ -122,10 +127,6 @@ for (const scenario of scenarios.scenarios) {
 failures.push(
   ...profileGraphFailures(profileDocuments),
   ...requirementIdFailures(profileDocuments),
-  ...npmContractFailures(npmPackages(stack), profileDocuments),
-  ...rustContractFailures(stack, profileDocuments),
-  ...goContractFailures(stack, profileDocuments),
-  ...pythonContractFailures(stack, profileDocuments),
 );
 
 if (failures.length > 0) {

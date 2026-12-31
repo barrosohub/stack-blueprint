@@ -422,12 +422,16 @@
         "code_scanning": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["current", "evaluated"],
+          "required": ["tool", "current", "evaluated"],
           "properties": {
             "default": {
               "$ref": "#/$defs/nonEmptyString"
             },
             "alternative": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "tool": {
+              "description": "The one that `current` is about.",
               "$ref": "#/$defs/nonEmptyString"
             },
             "current": {
@@ -445,7 +449,7 @@
         "workflow_scanning": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["current", "evaluated"],
+          "required": ["tool", "current", "evaluated"],
           "properties": {
             "tool": {
               "$ref": "#/$defs/nonEmptyString"
@@ -465,7 +469,7 @@
         "skill_scanning": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["current", "evaluated"],
+          "required": ["tool", "current", "evaluated"],
           "properties": {
             "tool": {
               "$ref": "#/$defs/nonEmptyString"
@@ -1496,6 +1500,19 @@
         },
         "updater_note": {
           "$ref": "#/$defs/nonEmptyString"
+        },
+        "api": {
+          "description": "A package of the same project with its own releases.",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "api_min": {
+          "$ref": "#/$defs/range"
+        },
+        "api_lowered": {
+          "$ref": "#/$defs/lowered"
+        },
+        "api_current": {
+          "$ref": "#/$defs/version"
         },
         "priority": {
           "type": "integer",
