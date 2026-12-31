@@ -29,12 +29,15 @@ Configurations stay valid, and no project starts to fail. **If you use the bluep
 
 ### Get your file back
 
-When the old command wrote over your `package.json`, the file has only `{}`. In its folder:
+When the old command wrote over your `package.json`, the file has only `{}`. Work in its folder.
+
+If you had staged your own change, run `git show :./package.json` first. When it shows your file, `git restore package.json` brings it back, and you can stop here.
+If not:
 
 1. Find the last good commit: `git log --oneline -- package.json`.
 2. Bring the file back: `git restore --source=<commit> --staged --worktree package.json`. This also discards what you staged in that file.
 
-What you changed and never committed is not in Git: look in the history of your editor. If the project had no `package.json`, delete the new one.
+What you changed and never staged or committed is not in Git: look in the history of your editor. If the project had no `package.json`, delete the new one.
 
 ## Blueprint 4.13 → 4.14
 
