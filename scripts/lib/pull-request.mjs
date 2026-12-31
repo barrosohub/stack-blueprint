@@ -74,13 +74,32 @@ const tidy = (text) =>
 
 const isEmpty = (text) => /^\W*(?:(?:todo|tbd|wip|pending)\b.*)?$/i.test(text);
 
+const INLINE = new Set([
+  "paragraph",
+  "strong",
+  "emphasis",
+  "delete",
+  "heading",
+]);
+
+/** The text of a node with the address of each link beside its words, so a line keeps what it links. Code, images, and HTML say nothing here. */
+function withAddresses(node) {
+  if (node.type === "break") return "\n";
+  if (node.type === "link") return `${plainText(node)} <${node.url}>`;
+  if (["code", "image", "definition", "html"].includes(node.type)) return "";
+  if (!node.children) return plainText(node);
+  return node.children
+    .map(withAddresses)
+    .join(INLINE.has(node.type) ? "" : "\n");
+}
+
 function read(markdown) {
   const sections = new Map();
   let level;
   let section;
   for (const node of parse(markdown).children) {
     if (node.type === "heading" && node.depth === 2) {
-      section = { text: "", items: [], lines: [], links: [] };
+      section = { text: "", items: [], lines: [] };
       sections.set(tidy(plainText(node)).toLowerCase(), section);
       continue;
     }
@@ -91,9 +110,8 @@ function read(markdown) {
     )?.[1];
     if (!section) continue;
     section.text = tidy(`${section.text} ${text}`);
-    section.lines.push(...text.split("\n"));
+    section.lines.push(...withAddresses(node).split("\n"));
     for (const item of nodes(node)) {
-      if (item.type === "link") section.links.push(item.url);
       if (typeof item.checked !== "boolean") continue;
       section.items.push({ done: item.checked, text: tidy(plainText(item)) });
     }
@@ -108,25 +126,32 @@ export const checklist = (contributing) =>
     ({ text }) => text,
   );
 
-// The page of a pull request or of a commit is not a report. A comment has a part after the "#".
-const isReport = (url) =>
-  /^https:\/\//.test(url) && !/\/pull\/\d+\/?$|\/commit\//.test(url);
+/** What comes after a name and a colon at the start of a line, such as "Report: https://…". */
+const valuesOf = (name, { lines }) =>
+  lines
+    .map((line) => line.match(new RegExp(`^\\W*${name}\\s*:(.*)`, "i"))?.[1])
+    .filter((value) => value !== undefined);
+
+// The page of a pull request or of a commit is not a report. A comment there has a part after the "#".
+const hasReport = (value) =>
+  [...value.matchAll(/<(https:\/\/[^>]+)>/g)].some(
+    ([, url]) => !/\/(?:pull\/\d+|commit\/)[^#]*#?$/.test(url),
+  );
 
 /**
  * What the section about the review must have: a report that somebody can open, and the commit that was read, which is in the pull
- * request. Only its own line counts, because a sentence can name a commit that nobody read.
+ * request. Each one has its own line, because a sentence can name a commit that nobody read, or link something else.
  */
-function reviewProblems({ lines, links }, commits, filesAfter) {
+function reviewProblems(section, commits, filesAfter) {
   const problems = [];
-  if (!links.some(isReport)) {
+  if (!valuesOf("report", section).some(hasReport)) {
     problems.push(
-      "Independent review: link the report with its full https address. A comment in the pull request is enough, without private data.",
+      'Independent review: write a line "Report: <full https address>". A comment in the pull request is enough, without private data.',
     );
   }
-  const read = lines
-    .map((line) => line.match(/^\W*commit read\s*:\s*([0-9a-f]{7,40})\b/i)?.[1])
-    .filter(Boolean)
-    .map((name) => name.toLowerCase());
+  const read = valuesOf("commit read", section)
+    .map((value) => value.match(/^\W*([0-9a-f]{7,40})\b/i)?.[1].toLowerCase())
+    .filter(Boolean);
   const last = commits.findLast((commit) =>
     read.some((name) => commit.startsWith(name)),
   );
@@ -147,10 +172,9 @@ function reviewProblems({ lines, links }, commits, filesAfter) {
   return problems;
 }
 
-// CONTRIBUTING lets the owner merge an urgent security fix before its review. The address leads to the words of the owner.
-const isUrgent = ({ lines, links }) =>
-  lines.some((line) => /^\W*urgent security fix\s*:/i.test(line)) &&
-  links.some(isReport);
+// CONTRIBUTING lets the owner merge an urgent security fix before its review. The same line leads to the words of the owner, so "no" is no.
+const isUrgent = (section) =>
+  valuesOf("urgent security fix", section).some(hasReport);
 
 /**
  * Returns what is missing in the text, and what a person should look at. The text

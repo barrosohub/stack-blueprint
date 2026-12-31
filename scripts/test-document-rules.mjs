@@ -133,19 +133,37 @@ const link = "Report: https://example.com/report";
 const wasRead = "Commit read: 1234567";
 for (const level of [3, 4]) {
   for (const [body, ...messages] of [
-    [`${wasRead}. The report is not public.`, /link the report/],
-    [`${wasRead}\n\n![report](https://example.com/a.png)`, /link the report/],
-    [`${wasRead}\n\nReport: http://example.com/report`, /link the report/],
-    [`${wasRead}\n\n[report](../report.md)`, /link the report/],
-    [`${wasRead}\n\nhttps://github.com/a/b/pull/7`, /link the report/],
-    [`${wasRead}\n\nhttps://github.com/a/b/commit/1234567`, /link the report/],
-    [`${wasRead}\n\nNot public.\n\n[x]: https://example.com`, /link the rep/],
-    [`${wasRead}\n\n\`https://example.com/report\``, /link the report/],
+    [`${wasRead}. The report is not public.`, /Report: <full/],
+    // The commit and the report can be right in another line, and the one that counts says no.
+    [
+      `${wasRead}\nReport: not public\n\nSee https://example.com/a.`,
+      /Report: <full/,
+    ],
+    [
+      `${wasRead}\nReport: https://github.com/a/b/pull/7/files`,
+      /Report: <full/,
+    ],
+    [`${wasRead}\nReport: https://github.com/a/b/pull/7#`, /Report: <full/],
+    [`Not a commit read: 1234567\n\n${link}`, /Commit read: <commit>/],
+    [`\`\`\`\n${wasRead}\n\`\`\`\n\n${link}`, /Commit read: <commit>/],
+    [
+      `${wasRead}\n\nReport: ![report](https://example.com/a.png)`,
+      /Report: <full/,
+    ],
+    [`${wasRead}\n\nReport: http://example.com/report`, /Report: <full/],
+    [`${wasRead}\n\nReport: [report](../report.md)`, /Report: <full/],
+    [`${wasRead}\n\nReport: https://github.com/a/b/pull/7`, /Report: <full/],
+    [
+      `${wasRead}\n\nReport: https://github.com/a/b/commit/1234567`,
+      /Report: <full/,
+    ],
+    [`${wasRead}\n\nNot public.\n\n[x]: https://example.com`, /Report: <full/],
+    [`${wasRead}\n\nReport: \`https://example.com/report\``, /Report: <full/],
     [link, /Commit read: <commit>/],
     [`Commit read: 7654321\n\n${link}`, /Commit read: <commit>/],
     [`Commit read: 1234\n\n${link}`, /Commit read: <commit>/],
-    [`Nobody read 1234567. ${link}`, /Commit read: <commit>/],
-    ["All is well.", /link the report/, /Commit read: <commit>/],
+    [`Nobody read 1234567.\n\n${link}`, /Commit read: <commit>/],
+    ["All is well.", /Report: <full/, /Commit read: <commit>/],
   ]) {
     const found = ofReview(body, level);
     equal(found.length, messages.length, `${level} ${body}\n${found}`);
@@ -157,7 +175,11 @@ for (const level of [3, 4]) {
     `**Commit read:** \`${commits[1]}\`\n**Report:** [here](https://example.com/report)`,
     `- Commit read: 1234567\n- Commit read: BBBBBBB\n- ${link}`,
     `Commit read: [1234567](https://github.com/a/b/commit/1234567)\n\n${link}`,
-    `${wasRead}\n\nhttps://github.com/a/b/pull/7#issuecomment-1`,
+    `${wasRead}\n\nReport: https://github.com/a/b/pull/7#issuecomment-1`,
+    `${wasRead}\nReport: https://github.com/a/b/commit/1234567#commitcomment-1`,
+    `**Commit read:** 1234567  \n**Report:** https://example.com/report`,
+    `**Commit read:**\`1234567\`\n\n${link}`,
+    `${link}\r\n${wasRead}`,
   ])
     equal(ofReview(body, level), [], `${level} ${body}`);
 }
@@ -179,6 +201,8 @@ match(allowed.warnings[0], /before its review/);
 for (const body of [
   "Urgent security fix: the owner said so.",
   "It is not an urgent security fix: https://example.com/a",
+  "Urgent security fix: I think so.\n\nThe advisory: https://example.com/a",
+  "```\nUrgent security fix: https://example.com/a\n```",
 ])
   equal(urgent(body).failures.length > 0, true, body);
 
@@ -209,6 +233,18 @@ for (const path of [
 match(
   failures(text(3, complete), script, ["scripts/a.mjs"])[0],
   /scripts\/a\.mjs changed after 1234567,/,
+);
+// An honest "no" does not turn the check off.
+match(
+  failures(
+    text(3, {
+      ...complete,
+      "Independent review": `${wasRead}\n${link}\nUrgent security fix: no`,
+    }),
+    script,
+    ["scripts/a.mjs"],
+  )[0],
+  /scripts\/a\.mjs changed after/,
 );
 // The small levels need no review, so they need no report.
 equal(failures(text(2), page), []);

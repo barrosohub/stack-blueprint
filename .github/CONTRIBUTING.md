@@ -104,7 +104,7 @@ A build, lint, or test tool must also be measurably faster without losing correc
   break it, in a new session, from the public text only. The report says who read it: a person, or the agent and the model. Fix each finding, or
   record why not.
 - **The report is public,** without private data. A comment in the pull request is enough, so open the pull request first. Its check stays red until the
-  section has the report and the commit. If you have nobody to read it, say so there, and the owner finds a reader.
+  section has the report and the commit. If you have nobody to read it, ask the owner there.
 - **A review is of one commit** of the pull request. After it, add commits, and do not amend or rebase the one that was read. Say what changed.
 - **Nobody decides that their own change needs no other read.** A later change in the behaviour, the security, a permission, a rule of this repository, or a text
   that an agent obeys is read again, only that part. CI asks for it for the files in `READ_AGAIN` of

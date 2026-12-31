@@ -30,7 +30,7 @@ An outside reader looked at #106, which brought ADR-065, and found two problems:
 3. **The commit that was read is in the pull request,** so anybody can compare it with the last one.
 4. **CI refuses** a pull request of level 3 or 4 without the report, without a line for the commit that was read, or with a file in `READ_AGAIN` of
    `scripts/lib/pull-request.mjs` that changed after it. The text of the page alone did not work in twenty-five pull requests.
-5. **An urgent security fix** can still merge before its review, as ADR-052 says. The text links the words of the owner, and the log has a warning.
+5. **An urgent security fix** can still merge before its review, when the owner says so, as CONTRIBUTING has said since #47. The text links the words of the owner, and the log has a warning.
 
 ## Alternatives
 
@@ -43,7 +43,7 @@ An outside reader looked at #106, which brought ADR-065, and found two problems:
 - A correction in a script after a review costs one more read, of a few lines. A small change of level 3 pays the same price, because one line can be the one that
   matters. Levels 1 and 2 pay nothing.
 - The author keeps the commits of a pull request, and does not write over the one that was read.
-- CI sees an address and a commit. It cannot see if the report is honest, if the reviewer was independent, or if the owner said the words. It does not look at an ADR.
+- CI sees an address and a commit. It cannot see if the report is honest, if the reviewer was independent, or if the owner said the words. It does not ask for another read of an ADR.
 - The old pull requests stay as they are. The report of #106 is now in a comment there.
 
 ## What would change this
