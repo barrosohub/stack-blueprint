@@ -15,6 +15,7 @@ import {
   pythonContractFailures,
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
+import { valueFailures } from "./lib/manifest-values.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ajv = new Ajv2020({ allErrors: true, strict: true });
@@ -47,6 +48,7 @@ const stack = YAML.parse(readFileSync(resolve(root, "stack.yaml"), "utf8"));
 const scenarios = json("evals/scenarios.json");
 const failures = [
   ...validate("schemas/stack.schema.json", [["stack.yaml", stack]]),
+  ...valueFailures(stack).map((failure) => `stack.yaml: ${failure}`),
   ...validate("schemas/agent-contract.schema.json", [
     ["agent-contract.json", json("agent-contract.json")],
   ]),

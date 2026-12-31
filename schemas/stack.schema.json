@@ -40,8 +40,7 @@
   ],
   "properties": {
     "schema_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+$"
+      "const": "1.4"
     },
     "blueprint_version": {
       "type": "string",
@@ -791,12 +790,10 @@
           "const": "mandatory-for-agent-consumption"
         },
         "canonical": {
-          "type": "string",
-          "minLength": 1
+          "const": "agent-contract.json"
         },
         "profiles": {
-          "type": "string",
-          "minLength": 1
+          "const": "profiles/*.json"
         },
         "consumer_config": {
           "type": "string",
@@ -807,8 +804,7 @@
           "minLength": 1
         },
         "evals": {
-          "type": "string",
-          "minLength": 1
+          "const": "evals/scenarios.json"
         },
         "generated_entrypoints": {
           "type": "string",
@@ -1256,6 +1252,10 @@
             "$ref": "#/$defs/nonEmptyString"
           },
           "note": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "lowered": {
+            "description": "Why the minimum is lower than in the last release.",
             "$ref": "#/$defs/nonEmptyString"
           }
         }
