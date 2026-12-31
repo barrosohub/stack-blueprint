@@ -79,6 +79,7 @@ first 26 have no file there. ADR-060 is kept for a proposal under review.
 | ADR-062 | Scan the Workflows with zizmor                                  | 2026-12-28 | [0036-scan-workflows.md](docs/adr/0036-scan-workflows.md)                                                                                   |
 | ADR-063 | The Stage of the Project Comes First                            | 2026-12-29 | [0037-project-stage.md](docs/adr/0037-project-stage.md)                                                                                     |
 | ADR-064 | Trust Comes Before the Code of a Project                        | 2026-12-31 | [0038-trust-before-code.md](docs/adr/0038-trust-before-code.md)                                                                             |
+| ADR-065 | A Protection Needs Evidence From Outside of Itself              | 2026-12-31 | [0039-independent-evidence.md](docs/adr/0039-independent-evidence.md)                                                                       |
 
 <!-- /decisions -->
 

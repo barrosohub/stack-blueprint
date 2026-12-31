@@ -25,7 +25,7 @@
 
 ## Independent review
 
-<!-- Link the report. Say what you fixed, and what you refused and why. -->
+<!-- Name the commit that was read, and link the report. Say what you fixed, what you refused and why, and what changed after that commit. -->
 
 ## Decision of the owner and total cost
 
