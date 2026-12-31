@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **One answer to who uses the profile `frontend`:** a project with React code, with or without a screen, such as a library of hooks ([ADR-067](docs/adr/0041-frontend-profile-scope.md)). Before, the skill also sent a
+  TypeScript Worker with no page to it, with a decision for each React and Vite requirement. Such a project has no profile yet, and an agent now
+  uses the [guide for any stack](agents/any-stack.md). **The checker did not change.** If your Worker has `frontend` and its decisions, it gets the same result.
+
+### Fixed
+
+- The guide for agents of web projects says to read [Next.js: stay or leave](guides/nextjs.md) before a recommendation for a project with Next.js.
+
 ## [4.15.0] — 2026-12-31
 
 ### Added

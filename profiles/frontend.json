@@ -7,7 +7,7 @@
   "extends": ["core"],
   "activation": {
     "mode": "stack",
-    "when": "The project ships or builds a React user interface. Every UI profile extends it, so select it directly only when no UI profile applies."
+    "when": "The project has React code, with or without a screen: a library of hooks counts. Every UI profile extends it, so select it directly only when no UI profile applies. TypeScript without React, such as a Worker with no page, has no profile yet."
   },
   "capabilities": ["typescript", "react", "vite"],
   "requirements": {

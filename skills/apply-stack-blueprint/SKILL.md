@@ -43,8 +43,7 @@ This skill works on its own, without a clone of the blueprint:
    `python-api` includes `python`; list a
    stack profile only when no such profile applies. Activate an optional profile only when product requirements or
    repository evidence support it. Ask first when an ambiguous profile would change
-   the architecture or the installed capabilities. A TypeScript Worker with no page uses `frontend`, with a
-   recorded decision for each React and Vite requirement.
+   the architecture or the installed capabilities.
 4. Write the selection to `blueprint.config.json`, in the format below. Leave decisions and waivers out of the first run, because their
    IDs come from its report. If creating the
    file is not authorized yet, or nobody trusts the project, work on a copy of the project or ask.

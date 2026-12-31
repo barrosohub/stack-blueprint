@@ -17,7 +17,7 @@ it is language-neutral, so it cannot be selected alone.
 | Profile                 | Activate when                                                              |
 | ----------------------- | -------------------------------------------------------------------------- |
 | `core`                  | Always                                                                     |
-| `frontend`              | A React UI is built and no UI profile below applies                        |
+| `frontend`              | The project has React code, and no UI profile below applies                |
 | `rust`                  | A Rust command-line tool, MCP server, or library is built                  |
 | `rust-api`              | A Rust project serves an HTTP API                                          |
 | `go`                    | A Go command-line tool, operator, or library is built                      |
