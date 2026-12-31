@@ -1,7 +1,7 @@
 # Stack Blueprint
 
 > Technology decisions, rules, and checks for coding agents. Version 4.15.0
-> (2026-12-31). It covers frontends in React, and backends and tools in Rust, Go, or Python. Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents.
+> (2026-12-31). It covers frontends in React, and backends and tools in Rust, Go, Python, or TypeScript. Generated from stack.yaml, agent-contract.json, and profiles/. Do not edit; run pnpm generate:agents.
 > Copyright 2026 Barroso Filho. License: Apache-2.0, https://github.com/barrosohub/stack-blueprint/blob/main/NOTICE
 
 Using the blueprint in a project? Read only the guide for its stack first, then open the

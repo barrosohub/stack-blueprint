@@ -8,7 +8,7 @@ tier: 3
 # ADR-067: Who Uses the Frontend Profile
 
 - **Status:** Accepted (`2026-12-31`)
-- **Decided by:** the owner, on `2026-12-31`: "sim, aprovo a ADR-067, pode publicar e fazer o merge", after a proposal with the options below. Written by Claude Code with Claude Opus 5.6
+- **Decided by:** the owner, on `2026-12-31`: "sim, aprovo a ADR-067, pode publicar e fazer o merge", after the corrected proposal, with points 1 and 2 below, and its options. Written by Claude Code with Claude Opus 5.6
 - **Related:** [ADR-032](0006-stack-blueprint-rename-and-neutral-core.md), which made the profile, [ADR-044](0018-choose-a-stack.md), and [ADR-063](0037-project-stage.md)
 
 ## Context
@@ -31,8 +31,8 @@ The first proposal kept only React in the profile. Its review measured what that
 ## Decision
 
 1. **React code for the web or a desktop app uses `frontend`,** with or without a screen. A library of hooks counts.
-2. **TypeScript with no user interface uses it too, until it has its own profile:** a Worker, an API, or a command-line tool. It records a decision for `frontend.react`,
-   `frontend.vite`, and `frontend.vite-config`.
+2. **TypeScript with no user interface uses it too, until it has its own profile:** a Worker, an API, or a command-line tool. Its owner records a decision for each of
+   `frontend.react`, `frontend.vite`, and `frontend.vite-config` that it does not have.
 3. **An interface in another framework, such as Vue, stays without a profile,** also when it is in TypeScript. The scenario `existing-vue-app` already asks for this.
 4. **The answer is in one place:** `activation.when` of `profiles/frontend.json`, which the guides show. The skill sends the agent to that table and does not repeat it.
 
@@ -42,7 +42,7 @@ This chooses a profile, and not a language. A new backend still starts in Rust, 
 
 - **Only React.** The name of the profile would be exact, and a project in TypeScript would lose every check above.
 - **Only a project with a screen in React.** A library of hooks would also lose them.
-- **A profile of its own now.** It is the best end, and it is a new function. The owner decided to close first the texts and the values that contradict each other. It is the first candidate after that, as a MINOR
+- **A profile of its own now.** It is the best end, and it is a new function. This decision only makes the texts agree, so the new profile is another proposal. It can be a MINOR
   version, because it fails no project that conforms.
 
 ## Consequences
@@ -58,4 +58,4 @@ This chooses a profile, and not a language. A new backend still starts in Rust, 
 
 ## Versioning
 
-**PATCH.** It corrects texts that disagreed. The default for a new project stays the same, because the skill already gave this answer for a Worker.
+**PATCH.** No project that conforms today has to change something. A Worker already had this answer in the skill. An API or a command-line tool in TypeScript had none, and now it has a profile that exists.

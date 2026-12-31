@@ -23,7 +23,7 @@ This skill works on its own, without a clone of the blueprint:
   <https://github.com/barrosohub/stack-blueprint>, in `stack/` and `templates/`. Open
   only the page for the layer you are changing.
 
-- A repository with a web app and an API in Rust, Go, or Python has two projects. Follow the workflow for each
+- A repository with a web app, and an API or a Worker in its own folder, has two projects. Follow the workflow for each
   folder, such as `apps/web` and `apps/api`, with its own reference and configuration.
 
 ## Workflow

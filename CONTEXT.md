@@ -4,7 +4,7 @@
 
 Stack Blueprint 4.x (formerly Frontend Stack Blueprint) is a
 documentation-and-contract repository, not an application starter. It covers
-frontends in React, and backends, tools, and libraries in Rust, Go, or Python. `stack.yaml` and
+frontends in React, and backends, tools, and libraries in Rust, Go, Python, or TypeScript. `stack.yaml` and
 `agent-contract.json` are canonical machine surfaces; the generated agent files must remain
 synchronized.
 

@@ -462,7 +462,7 @@ ${generated.map(([, text]) => text).join("\n")}`,
     `# Stack Blueprint
 
 > Technology decisions, rules, and checks for coding agents. Version ${stack.blueprint_version}
-> (${stack.updated}). It covers frontends in React, and backends and tools in Rust, Go, or Python. ${notice}
+> (${stack.updated}). It covers frontends in React, and backends and tools in Rust, Go, Python, or TypeScript. ${notice}
 > ${license}
 
 Using the blueprint in a project? Read only the guide for its stack first, then open the
