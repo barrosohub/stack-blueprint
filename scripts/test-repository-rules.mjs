@@ -3,20 +3,26 @@
 import { deepStrictEqual as equal, match } from "node:assert";
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
+  symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decisionProblems, decisionRows } from "./lib/decision-records.mjs";
+import { kindProblems, pagesByKind } from "./lib/page-kinds.mjs";
 import { nameProblem, titleProblem } from "./lib/page-names.mjs";
 import { bansWithoutScope, filledGaps } from "./lib/page-claims.mjs";
 import { commandsIn, missingAddresses } from "./lib/page-commands.mjs";
 import { releasePages, startProblems } from "./lib/release-addresses.mjs";
+import { withRepositoryCopy } from "./lib/repository-copy.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
 import { repeatedVersions, versionDrift } from "./lib/version-drift.mjs";
@@ -60,6 +66,50 @@ for (const path of [
 ]) {
   equal(nameProblem(path), undefined, path);
 }
+
+// Each page of the stack and of the templates has a place in the index. An unknown one stops, and does not go to the web part.
+const kinds = { Web: ["stack/ui.md"], "Every stack": ["stack/email.md"] };
+const languages = { rust: "Rust", go: "Go" };
+const known = [
+  "stack/ui.md",
+  "stack/email.md",
+  "stack/rust.md",
+  "stack/go-x.md",
+];
+equal(kindProblems(known, kinds, languages), []);
+equal(pagesByKind(known, kinds, languages), {
+  Web: ["stack/ui.md"],
+  Rust: ["stack/rust.md"],
+  Go: ["stack/go-x.md"],
+  "Every stack": ["stack/email.md"],
+});
+for (const [pages, problem] of [
+  [[...known, "stack/kotlin.md"], /^stack\/kotlin\.md: .*for which projects/],
+  // A name that only starts with the letters of a language is another name.
+  [[...known, "stack/google.md"], /^stack\/google\.md: .*for which projects/],
+  [[...known, "stack/rusty-tools.md"], /^stack\/rusty-tools\.md: /],
+  [known.slice(1), /^stack\/ui\.md: .*Take its line out/],
+]) {
+  const found = kindProblems(pages, kinds, languages);
+  equal(found.length, 1, pages.join());
+  match(found[0], problem);
+}
+match(
+  kindProblems(known, { ...kinds, Other: ["stack/ui.md"] }, languages)[0],
+  /^stack\/ui\.md: .*Web.*Other/,
+);
+// A page with a language at the start of its name has no line in a list.
+match(
+  kindProblems(
+    known,
+    {
+      Web: ["stack/ui.md", "stack/rust.md"],
+      "Every stack": ["stack/email.md"],
+    },
+    languages,
+  )[0],
+  /^stack\/rust\.md: .*Rust.*Web/,
+);
 
 // The header and the first heading give one title.
 const page = (title, heading) =>
@@ -500,5 +550,42 @@ try {
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
+
+// The real scripts stop, say what to do, and write nothing. "unknown" is no language, so a new language does not change this test.
+await withRepositoryCopy(({ copy, run }) => {
+  const index = () => readFileSync(copy("llms.txt"), "utf8");
+  const generate = () => run("generate-agent-entrypoints.mjs", "--write");
+  writeFileSync(copy("llms.txt"), "old");
+  cpSync(copy("stack/dates.md"), copy("stack/unknown.md"));
+  const unknown = generate();
+  equal(unknown.status, 1, unknown.stderr);
+  match(unknown.stderr, /stack\/unknown\.md: say for which projects it is/);
+  equal(index(), "old");
+  // The same page with a language in its name has a place.
+  renameSync(copy("stack/unknown.md"), copy("stack/go-dates.md"));
+  equal(generate().stderr, "");
+  match(index(), /### Go\n\n[^#]*\(stack\/go-dates\.md\)/);
+
+  // A folder, and a link to one, together with what was already wrong.
+  mkdirSync(copy("stack/web"));
+  renameSync(copy("stack/go-dates.md"), copy("stack/web/dates.md"));
+  symlinkSync(copy("guides"), copy("templates/linked"));
+  writeFileSync(
+    copy("package.json"),
+    JSON.stringify({
+      ...JSON.parse(readFileSync(copy("package.json"))),
+      version: "0.0.1",
+    }),
+  );
+  const { status, stderr } = run("check-blueprint.mjs");
+  equal(status, 1, stderr);
+  for (const expected of [
+    /^- Version drift: /m,
+    /^- stack\/web: this is not a file/m,
+    /^- templates\/linked: this is not a file/m,
+  ])
+    match(stderr, expected);
+  equal(/^\s+at /m.test(stderr), false, stderr);
+});
 
 console.log("Repository rules OK.");

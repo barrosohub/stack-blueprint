@@ -6,24 +6,15 @@ import {
   ok,
   rejects,
 } from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  cpSync,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import YAML from "yaml";
 import { root, withNewestRelease } from "./lib/example-project.mjs";
 import { loweredMinimums, valueFailures } from "./lib/manifest-values.mjs";
 import "./lib/own-git.mjs";
+import { withRepositoryCopy } from "./lib/repository-copy.mjs";
 
 const read = () =>
   YAML.parse(`
@@ -289,32 +280,12 @@ equal(
 );
 
 // The validator and the generator stop, say where, and write nothing: in a copy of the repository, with one wrong value.
-const folder = mkdtempSync(resolve(tmpdir(), "blueprint-manifest-"));
-try {
-  const copy = (...path) => resolve(folder, "copy", ...path);
-  const files = execFileSync(
-    "git",
-    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    { cwd: root, encoding: "utf8" },
-  );
-  for (const file of files.split("\0").filter(Boolean)) {
-    // A link of the repository, or a file that this change removes.
-    if (!lstatSync(resolve(root, file), { throwIfNoEntry: false })?.isFile())
-      continue;
-    mkdirSync(dirname(copy(file)), { recursive: true });
-    cpSync(resolve(root, file), copy(file));
-  }
-  symlinkSync(resolve(root, "node_modules"), copy("node_modules"));
+await withRepositoryCopy(async ({ copy, run }) => {
   const source = readFileSync(resolve(root, "stack.yaml"), "utf8");
   const generated = ["agents/any-stack.md", "agents/frontend.md", "llms.txt"];
   const contents = () =>
     generated.map((file) => readFileSync(copy(file), "utf8"));
   for (const file of generated) writeFileSync(copy(file), "old");
-  const run = (script, ...args) =>
-    spawnSync(process.execPath, [copy("scripts", script), ...args], {
-      cwd: folder,
-      encoding: "utf8",
-    });
 
   for (const [values, message] of [
     [
@@ -395,9 +366,7 @@ try {
   // With the tag here, nobody needs the network.
   git("remote", "remove", "origin");
   equal(await isComparedWith("1.10.0"), "v1.10.0");
-} finally {
-  rmSync(folder, { recursive: true, force: true });
-}
+});
 
 // With `--released`, which CI runs, the minimums of this checkout against the ones that people have.
 if (process.argv.includes("--released")) {

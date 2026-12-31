@@ -19,6 +19,12 @@ import { recommendedPackages } from "./lib/watching.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
 
+function stopWithFailures() {
+  console.error("Blueprint integrity check failed:\n");
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exit(1);
+}
+
 function read(path) {
   return readFileSync(resolve(root, path), "utf8");
 }
@@ -293,6 +299,21 @@ const frontmatterDirs = [
   "rationale",
   "templates",
 ];
+// The index has only the files of these folders, and the rest of this file reads only files. So a folder, or a link to one, stops here.
+const notFiles = frontmatterDirs.flatMap((dir) =>
+  readdirSync(resolve(root, dir), { withFileTypes: true })
+    .filter((entry) => !entry.isFile())
+    .map(({ name }) => `${dir}/${name}`),
+);
+if (notFiles.length > 0) {
+  failures.push(
+    ...notFiles.map(
+      (path) =>
+        `${path}: this is not a file, so no index has its pages. Put each page in the folder above`,
+    ),
+  );
+  stopWithFailures();
+}
 for (const dir of frontmatterDirs) {
   for (const name of readdirSync(resolve(root, dir)).sort()) {
     if (!name.endsWith(".md")) continue;
@@ -637,11 +658,7 @@ for (const absolutePath of walk(root)) {
   }
 }
 
-if (failures.length > 0) {
-  console.error("Blueprint integrity check failed:\n");
-  for (const failure of failures) console.error(`- ${failure}`);
-  process.exit(1);
-}
+if (failures.length > 0) stopWithFailures();
 
 console.log(
   `Blueprint integrity OK: v${version}, ${agentFiles.length} agent files, internal links valid.`,
