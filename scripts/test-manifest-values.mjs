@@ -144,6 +144,17 @@ for (const [values, ...messages] of [
     { "python.packages.web.install": "web<0.17.0,>=0.10" },
     "python.packages.web.install: web<0.17.0,>=0.10 accepts a version below >=0.16.3 <0.17.0",
   ],
+  // Nothing above the range either: this one can install the next major version.
+  ...[
+    ["web.caret.install", "caret@>=2.4.0", ">=2.3.0 <3.0.0"],
+    ["web.caret.install", "caret@>=2.4.0,<4", ">=2.3.0 <3.0.0"],
+    ["web.caret.install", "caret@>=2.4.0,<=3.0.0", ">=2.3.0 <3.0.0"],
+    ["rust.crates.zero.install", "zero@0", ">=0.8.0 <0.9.0"],
+    ["python.packages.web.install", "web[async]>=0.16.3", ">=0.16.3 <0.17.0"],
+  ].map(([path, command, range]) => [
+    { [path]: commandWith(path, command) },
+    `${path}: ${command} accepts a version above ${range}`,
+  ]),
   // A form that says no version, or that this check does not read.
   [
     { "web.caret.install": "caret@latest" },
@@ -172,6 +183,7 @@ for (const [values, ...messages] of [
   ],
   [
     { "python.packages.web.install": "web>=0.10" },
+    "python.packages.web.install: web>=0.10 accepts a version above >=0.16.3 <0.17.0",
     "python.packages.web.install: web>=0.10 accepts a version below >=0.16.3 <0.17.0",
   ],
   // A companion that always has the version of the main package, in each form.
@@ -265,6 +277,8 @@ for (const values of [
   { "rust.crates.one.install": "one@1.5.0" },
   { "rust.crates.one.install": "one@1.6" },
   { "web.caret.install": "caret@2" },
+  { "web.caret.install": "caret@>=2.4.0,<2.9" },
+  { "web.caret.install": "caret@>=2.4.0,<=2.99.0" },
   { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
   { "web.kit.scaffold": "pnpm create started@9.9.9" },
   { "web.pair.install": "@pair/sdk-trace@^3.0.0 @pair/api@^1.0.0" },

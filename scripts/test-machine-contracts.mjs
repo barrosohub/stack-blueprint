@@ -233,7 +233,12 @@ const npmStack = {
   icons: { current: "1.0.0", install: "without-minimum" },
   i18n: { min: "1.2.3", current: "1.2.3", install: "exact-version" },
   core: { min: ">=19.2.9 <20.0.0", current: "19.3.1", install: "react" },
-  rust: { crates: { react: { current: "0.1.0", install: "react@0.1" } } },
+  rust: {
+    crates: {
+      react: { current: "0.1.0", install: "react@0.1" },
+      zod: { current: "0.1.0", install: "zod@=0.1.0" },
+    },
+  },
   security: { scanning: { tool: "semgrep", current: "1.190.0" } },
   targets: {
     electron: {
@@ -421,6 +426,7 @@ const invented = versionsOf({
     },
     storybook: { current: "11.0.5", install: "storybook" },
     lexical: { current: "0.54.0", install: "lexical" },
+    tilde: { current: "1.10.2", install: "tilde@~1.10.0" },
     manager: { default: "managed", current: "12.29.0" },
     tailwindcss: { current: "4.3.5", install: "tailwindcss @tailwindcss/vite" },
   },
@@ -476,6 +482,7 @@ assert.deepEqual(
     "@storybook/react-vite": "11.0.5",
     lexical: "0.54.0",
     "@lexical/react": "0.54.0",
+    tilde: "1.10.2,1.10.0",
     managed: "12.29.0",
     tailwindcss: "4.3.5",
     "@tailwindcss/vite": "4.3.5",
@@ -496,6 +503,7 @@ for (const text of [
   "pnpm add @pair/sdk-trace@^2.0.0",
   "pnpm add @pair/api@~1.9.0",
   "pnpm create kit@1.0.0 app",
+  "| Go | 1.20.0 | `go version` |",
   "docker run --rm semgrep/semgrep:1.100.0@sha256:7addb2",
   "pnpm add -D @host/plugin@^1.6.0",
 ])
@@ -507,7 +515,8 @@ for (const text of [
   "pnpm create form@1.0.0 app",
   // The first word of a command is not always the package.
   '| HTTP client | `uv add "db>=2.1.9,<3"` |',
-  "| Module | `go get example.com/other/v5@v5.14.1` |",
+  "| Module | 5.14.1 | `go get example.com/other/v5@v5.14.1` |",
+  "pnpm add tilde@~1.10.0",
   // As the command has it.
   "pnpm add -D @host/plugin@^1.7.0",
 ])

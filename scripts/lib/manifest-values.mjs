@@ -27,6 +27,16 @@ const minimumsOf = (entry) =>
       reasonKey: key.replace(/min$/, "lowered"),
     }));
 
+/** If something that a command accepts is above the limit of a range such as ">=2.3.0 <3.0.0". One exact version has no limit to compare. */
+function isAbove(accepted, range) {
+  if (accepted.startsWith("=")) return false;
+  const [, sign, limit] = accepted.match(/(?:^| )(<=?)(\S+)/) ?? [];
+  const last = parseSemver(range.split("<")[1]);
+  if (!limit) return true;
+  const order = compareSemver(parseSemver(limit), last);
+  return sign === "<=" ? order >= 0 : order > 0;
+}
+
 /** What a command accepts, as a range. A tag such as `latest` can be any version, so it has none, and `==26.*` is not read. */
 function rangeOf(spec, registry) {
   const clauses = spec.split(",");
@@ -149,6 +159,10 @@ function packageFailures(entries) {
         if (!isIn(tested.version, accepted))
           failures.push(
             `${path}.${key}: the command has ${text}, and ${tested.version} is the tested version`,
+          );
+        else if (tested.range && isAbove(accepted, tested.range))
+          failures.push(
+            `${path}.${key}: ${text} accepts a version above ${tested.range}`,
           );
         // A part of a version, such as `axum@0.8`, leaves the lowest one to the lock file.
         const isPart = /^[v^~]?\d+(?:\.\d+)?$/.test(spec);

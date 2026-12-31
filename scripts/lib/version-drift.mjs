@@ -130,7 +130,7 @@ export function versionDrift(content, { packages, python, minimums }) {
     const found = row.match(/(?<![\w.@^~-])\d+\.\d+\.\d+(?![\w.-])/g);
     if (!found) continue;
     for (const [, name] of row.matchAll(
-      /`(?!(?:go|pnpm|uv) )(@?[a-z][\w./-]*)(?: [^`]*)?`/g,
+      /`(?!pnpm |go (?:get|install|mod|run) |uv (?:add|pip|python|run|tool) )(@?[a-z][\w./-]*)(?: [^`]*)?`/g,
     )) {
       const allowed = packages.get(name);
       if (allowed && !found.some((version) => allowed.has(version))) {

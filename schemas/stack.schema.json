@@ -422,7 +422,7 @@
         "code_scanning": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["current", "evaluated"],
+          "required": ["tool", "current", "evaluated"],
           "properties": {
             "default": {
               "$ref": "#/$defs/nonEmptyString"
@@ -449,7 +449,7 @@
         "workflow_scanning": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["current", "evaluated"],
+          "required": ["tool", "current", "evaluated"],
           "properties": {
             "tool": {
               "$ref": "#/$defs/nonEmptyString"
@@ -469,7 +469,7 @@
         "skill_scanning": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["current", "evaluated"],
+          "required": ["tool", "current", "evaluated"],
           "properties": {
             "tool": {
               "$ref": "#/$defs/nonEmptyString"
