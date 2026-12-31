@@ -122,11 +122,13 @@ function withFolder(use) {
 /** Gives a proof the files of the newest release. In the pull request of a release, that is the one before it. */
 export function withNewestRelease(prove) {
   const tag = `v${version}`;
-  const [newest] = hasTag(tag)
-    ? [tag]
-    : publishedTags().sort((a, b) =>
-        compareSemver(parseSemver(b), parseSemver(a)),
-      );
+  const order = (a, b) => compareSemver(parseSemver(a), parseSemver(b));
+  const newest = hasTag(tag)
+    ? tag
+    : publishedTags()
+        .filter((one) => order(one, tag) <= 0)
+        .sort(order)
+        .at(-1);
   if (!newest) throw new Error("GitHub gave no release to compare with.");
   withFolder((folder) => prove(releasedFiles(folder, newest)));
 }

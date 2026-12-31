@@ -34,8 +34,9 @@ function packagesIn(command = "") {
   const words = command.split(/\s+/);
   return words.flatMap((text, index) => {
     const [, name, version, range] =
-      text.match(/^(@?\w[\w./-]*)(?:\[[^\]]*\])?(?:@([^\s@]+)|([=<>~].*))?$/) ??
-      [];
+      text.match(
+        /^(@?\w[\w./-]*)(?:\[[^\]]*\])?(?:@([^\s@]+)|([!=<>~].*))?$/,
+      ) ?? [];
     if (!name) return [];
     // "create vite@9" is the package create-vite.
     const start = words[index - 1] === "create" ? "create-" : "";
@@ -43,9 +44,11 @@ function packagesIn(command = "") {
   });
 }
 
-/** What a command accepts, as a range. A tag such as `latest` can be any version, so it has none. */
+/** What a command accepts, as a range. A tag such as `latest` can be any version, so it has none, and `==26.*` is not read. */
 function rangeOf(spec, registry) {
-  if (/^(?:==|[<>])/.test(spec)) return spec.replaceAll(",", " ");
+  const clauses = spec.split(",");
+  if (clauses.every((one) => /^(?:[<>]=?|==)\d+(?:\.\d+){0,2}$/.test(one)))
+    return clauses.join(" ");
   const [, sign, version] =
     spec.match(/^v?([\^~=]?)(\d+(?:\.\d+){0,2})$/) ?? [];
   if (!version) return null;
@@ -62,20 +65,23 @@ function rangeOf(spec, registry) {
 }
 
 /**
- * The tested packages of an entry. `current` is of the first package of the command, `tooling_current` is of the package that
- * `tooling` names, and `resolvers_current` is of the one that ends with "resolvers".
+ * The tested packages of an entry. `current` is of the first package of the command, and `resolvers_current` is of the one with
+ * "resolvers" in its name. No name means that the entry has no such package.
  */
 function testedOf(path, entry) {
-  const packages = packagesIn(entry.install);
+  // `tooling` is also the name of a group of entries.
+  const packages = ["install", "plugins", "tooling"]
+    .filter((key) => typeof entry[key] === "string")
+    .flatMap((key) => packagesIn(entry[key]));
   const started = packagesIn(entry.init).find(({ spec }) => spec);
   const first =
-    (packages[0] ?? started)?.name ??
+    (packagesIn(entry.install)[0] ?? started)?.name ??
     entry.tool ??
     entry.default ??
     path.split(".").at(-1);
-  const endingWith = (label) =>
+  const withName = (label) =>
     packages.find(({ name }) =>
-      `-${name.replaceAll("/", "-")}`.endsWith(`-${label}`),
+      `-${name.replace(/[@/]+/g, "-")}-`.includes(`-${label}-`),
     )?.name;
   return Object.keys(entry)
     .filter((key) => /(?:^|_)current$/.test(key))
@@ -90,10 +96,9 @@ function testedOf(path, entry) {
         const name = label
           ? (entry[start] ??
             packagesIn(entry[`${start}_install`])[0]?.name ??
-            endingWith(label) ??
-            `${path}.${label}`)
+            withName(label))
           : first;
-        return { key, name, version, range };
+        return { key, label, name, version, range };
       });
     });
 }
@@ -129,14 +134,14 @@ function noteFailures(path, entry) {
   ].flatMap(([, before, text, fixed]) => {
     if (others.includes(before)) return [];
     const version = parseSemver(fixed);
-    // An entry with two packages has two minimums, and the major version says which one the note is about.
-    const same = minimums.filter(
-      ({ lowest }) => lowest.major === version.major,
+    // The note is about a minimum of its major version, or one whose range still has the version without the correction.
+    const minimumsOfIt = minimums.filter(
+      ({ range, lowest }) =>
+        lowest.major === version.major || isIn(fixed, range),
     );
-    const below = (same.length > 0 ? same : minimums).filter(({ lowest }) =>
-      isBelow(lowest, version),
-    );
-    if (below.length < same.length) return [];
+    const below = minimumsOfIt.filter(({ lowest }) => isBelow(lowest, version));
+    // Two packages can have the same major version. The note is about one of them.
+    if (below.length < minimumsOfIt.length) return [];
     return below.map(
       ({ key, range }) =>
         `${path}.${key}: the note says "${text}", and the range is ${range}`,
@@ -150,7 +155,13 @@ function packageFailures(entries) {
   const known = new Map();
   const idOf = (path, name) => `${registryOf(path) ?? "npm"} ${name}`;
   for (const [path, entry] of entries)
-    for (const { key, name, version, range } of testedOf(path, entry)) {
+    for (const { key, label, name, version, range } of testedOf(path, entry)) {
+      if (!name) {
+        failures.push(
+          `${path}.${key}: no package of this entry has the name "${label}"`,
+        );
+        continue;
+      }
       const first = known.get(idOf(path, name));
       if (!first || (range && !first.range))
         known.set(idOf(path, name), {
@@ -177,16 +188,25 @@ function packageFailures(entries) {
         const tested = known.get(idOf(path, name));
         if (!spec || !tested) continue;
         const accepted = rangeOf(spec, registryOf(path));
-        if (!accepted || !isIn(tested.version, accepted))
+        if (!accepted) {
+          const form = /^[!=<>~]/.test(spec)
+            ? `${name}>=${tested.version},<${parseSemver(tested.version).major + 1}`
+            : `${name}@^${tested.version}`;
+          failures.push(
+            `${path}.${key}: ${text} has no version to compare with ${tested.version}. Use a form such as ${form}`,
+          );
+          continue;
+        }
+        if (!isIn(tested.version, accepted))
           failures.push(
             `${path}.${key}: the command has ${text}, and ${tested.version} is the tested version`,
           );
         // A part of a version, such as `axum@0.8`, leaves the lowest one to the lock file.
-        const lowest = spec.match(/\d+\.\d+\.\d+/)?.[0];
+        const isPart = /^[v^~]?\d+(?:\.\d+)?$/.test(spec);
         if (
-          lowest &&
+          !isPart &&
           tested.range &&
-          isBelow(parseSemver(lowest), lowestVersion(tested.range))
+          isBelow(lowestVersion(accepted), lowestVersion(tested.range))
         )
           failures.push(
             `${path}.${key}: ${text} accepts a version below ${tested.range}`,
@@ -196,6 +216,17 @@ function packageFailures(entries) {
   return failures;
 }
 
+/** A crate, and a package of Python, has the name of its entry, so a typing mistake does not install another one. */
+function entryNameFailures(path, { install }) {
+  const entry = path.match(/^(?:rust|python)\.\w+\.([^.]+)$/)?.[1];
+  const [first] = packagesIn(install);
+  return entry && first && first.name !== entry
+    ? [
+        `${path}.install: the command installs ${first.name}, and the entry is ${entry}`,
+      ]
+    : [];
+}
+
 /** What is wrong with the values of a stack.yaml that its schema accepts, with the path of each one. */
 export function valueFailures(stack) {
   const entries = [...entriesOf(stack)];
@@ -203,6 +234,7 @@ export function valueFailures(stack) {
     ...entries.flatMap(([path, entry]) => [
       ...rangeFailures(path, entry),
       ...noteFailures(path, entry),
+      ...entryNameFailures(path, entry),
     ]),
     ...packageFailures(entries),
   ];

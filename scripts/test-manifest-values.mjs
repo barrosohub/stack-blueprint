@@ -1,6 +1,11 @@
 // Changes one value at a time, and asks for the rule that must refuse it. Each wrong value has a neighbour that is right.
 // The packages are invented, so an ordinary update of stack.yaml never changes this file.
-import { deepStrictEqual as equal, match, ok } from "node:assert/strict";
+import {
+  deepStrictEqual as equal,
+  match,
+  ok,
+  rejects,
+} from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -14,6 +19,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import YAML from "yaml";
 import { root, withNewestRelease } from "./lib/example-project.mjs";
 import { loweredMinimums, valueFailures } from "./lib/manifest-values.mjs";
@@ -22,6 +28,8 @@ const read = () =>
   YAML.parse(`
 blueprint_version: 1.4.0
 web:
+  tooling:
+    loose: { current: 3.1.0, install: loose }
   alpha: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "alpha @alpha/types" }
   caret: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: caret@^2.4.0 }
   exact: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "--save-exact exact@2.4.1 @exact/react@1.0.0" }
@@ -114,7 +122,6 @@ for (const [values, ...messages] of [
     ["web.caret.install", "caret@^3.0.0", "2.4.1"],
     ["web.caret.install", "caret@^2.5.0", "2.4.1"],
     ["web.caret.install", "caret@3", "2.4.1"],
-    ["web.caret.install", "caret@latest", "2.4.1"],
     ["web.exact.install", "exact@2.4.2", "2.4.1"],
     ["web.pair.install", "@pair/api@~1.9.0", "1.10.0"],
     ["web.pair.install", "@pair/sdk-trace@^2.0.0", "3.2.0"],
@@ -138,6 +145,36 @@ for (const [values, ...messages] of [
   [
     { "python.packages.web.install": "web>=0.10.0,<0.17" },
     "python.packages.web.install: web>=0.10.0,<0.17 accepts a version below >=0.16.3 <0.17.0",
+  ],
+  [
+    { "python.packages.web.install": "web<0.17.0,>=0.10" },
+    "python.packages.web.install: web<0.17.0,>=0.10 accepts a version below >=0.16.3 <0.17.0",
+  ],
+  // A form that says no version, or that this check does not read.
+  [
+    { "web.caret.install": "caret@latest" },
+    "web.caret.install: caret@latest has no version to compare with 2.4.1. Use a form such as caret@^2.4.1",
+  ],
+  [
+    { "python.packages.web.install": "web==0.16.*" },
+    "python.packages.web.install: web==0.16.* has no version to compare with 0.16.4. Use a form such as web>=0.16.4,<1",
+  ],
+  [
+    { "python.packages.web.install": "web!=0.16.0,>=0.10.0,<0.11" },
+    "python.packages.web.install: web!=0.16.0,>=0.10.0,<0.11 has no version to compare with 0.16.4. Use a form such as web>=0.16.4,<1",
+  ],
+  // Each tested version is of a package that the entry names, and a crate has the name of its entry.
+  [
+    { "web.pair.current": "apy 1.10.0; sdk-trace 3.2.0" },
+    'web.pair.current: no package of this entry has the name "apy"',
+  ],
+  [
+    { "web.plugin.install": "plugin" },
+    'web.plugin.resolvers_current: no package of this entry has the name "resolvers"',
+  ],
+  [
+    { "rust.crates.zero.install": "zeroo@0.8" },
+    "rust.crates.zero.install: the command installs zeroo, and the entry is zero",
   ],
   // The same package of the same registry has one version and one range.
   [
@@ -190,10 +227,17 @@ for (const values of [
   { "web.safe.note": "6.4.0 fixes a slow type." },
   {
     "web.plugin.min": ">=1.0.0 <2.0.0",
-    "web.plugin.note": "@form/resolvers 7.0.1 fixes GHSA-aaaa-bbbb-cccc.",
+    "web.plugin.note": "@form/resolvers 1.7.1 fixes GHSA-aaaa-bbbb-cccc.",
+  },
+  // A new major version, with the note about the old one, also when the entry has another package.
+  {
+    "host.one.tooling_min": ">=5.0.0 <6.0.0",
+    "host.one.tooling_current": "5.1.0",
+    "host.two.tooling_current": "5.1.0",
   },
   // Two packages with the same major version: one of them has the correction.
   {
+    "host.one.tooling_min": ">=4.6.0 <5.0.0",
     "host.one.plugin_min": ">=4.0.0 <5.0.0",
     "host.one.plugin_current": "4.0.1",
     "host.one.plugin_install": "@host/plugin@^4.0.0",
@@ -319,8 +363,37 @@ try {
   // With the real file the same copy works and writes, so the ones above stopped because of the value.
   writeFileSync(copy("stack.yaml"), source);
   equal(run("validate-machine-contracts.mjs").stderr, "");
-  equal(run("generate-agent-entrypoints.mjs", "--write").status, 0);
+  equal(run("generate-agent-entrypoints.mjs", "--write").stderr, "");
   ok(!contents().includes("old"));
+
+  // The newest release, in a repository with three tags: this version when it is published, or the one before it. A tag above this
+  // version is not a release.
+  const git = (...args) => execFileSync("git", args, { cwd: copy() });
+  git("init", "--quiet");
+  git("remote", "add", "origin", copy());
+  const module = `${pathToFileURL(copy("scripts/lib/example-project.mjs"))}`;
+  const isComparedWith = async (version) => {
+    writeFileSync(copy("package.json"), JSON.stringify({ version }));
+    const project = await import(`${module}?${version}`);
+    let found;
+    project.withNewestRelease((path) => {
+      found = readFileSync(resolve(path, "stack.yaml"), "utf8");
+    });
+    return found;
+  };
+  await rejects(isComparedWith("1.0.0"), /no release to compare with/);
+  for (const tag of ["v1.9.0", "v1.10.0", "v9.9.9"]) {
+    writeFileSync(copy("stack.yaml"), tag);
+    git("add", "--force", "stack.yaml");
+    const author = ["-c", "user.name=test", "-c", "user.email=test@localhost"];
+    git(...author, "commit", "--quiet", "--no-verify", "--message", tag);
+    git("tag", tag);
+  }
+  equal(await isComparedWith("1.9.0"), "v1.9.0");
+  equal(await isComparedWith("1.11.0"), "v1.10.0");
+  // With the tag here, nobody needs the network.
+  git("remote", "remove", "origin");
+  equal(await isComparedWith("1.10.0"), "v1.10.0");
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
