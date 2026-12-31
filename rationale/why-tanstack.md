@@ -1,6 +1,6 @@
 ---
 title: "Why TanStack (Query) + Zustand"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 3
 ---
 
@@ -33,7 +33,7 @@ Zustand for client state. TanStack Query ≥5.60 for server state.
 ## Status
 
 ✅ Core — Zustand for client state, TanStack Query for server state.
-Redux and MobX are explicitly banned.
+Redux and MobX are banned in a new project.
 
 **Candidate tracking:** TanStack Store (`0.11.3`, pre-1.0) is tracked in
 `backlog/under-evaluation.md`. Reaching v1 GA triggers an evidence-based review

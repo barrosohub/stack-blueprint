@@ -1,8 +1,9 @@
-// Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, sibling rules, and addresses
-// of a release.
+// Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, sibling rules, addresses
+// of a release, bans, and gaps.
 import { deepStrictEqual as equal, match } from "node:assert";
 import { decisionProblems, decisionRows } from "./lib/decision-records.mjs";
 import { nameProblem, titleProblem } from "./lib/page-names.mjs";
+import { bansWithoutScope, filledGaps } from "./lib/page-claims.mjs";
 import { releasePages, startProblems } from "./lib/release-addresses.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
@@ -336,5 +337,64 @@ for (const text of [
   `${start}${npx} check`,
 ])
   equal(startProblems(text).length, 1, text);
+
+// A page that forbids a library says for which projects. These sentences were on the pages, and made an agent ask for a migration.
+const banned = [
+  { name: "redux", packages: ["redux"] },
+  { name: "mobx", packages: ["mobx"] },
+  { name: "formik", packages: ["formik"] },
+  { name: "next.js", packages: ["next"] },
+  { name: "moment", packages: ["moment"] },
+  { name: "css-in-js (any)" },
+  { name: "deep relative imports" },
+];
+const inRules = (...lines) => `# Page\n\n## Rules\n\n${lines.join("\n")}\n`;
+for (const line of [
+  "- NEVER use Formik — React Hook Form is the standard",
+  "- NO Redux, NO MobX — Zustand is the standard",
+  "- Tailwind is the ONLY styling solution — no CSS-in-JS, ever",
+  "- date-fns is the standard — no Moment.js, no Luxon",
+  "Do not scaffold with Create React App, Next.js, or webpack.",
+  "- **Never** use Formik",
+  "Do not use `redux`.",
+  "Redux is forbidden.",
+  "- No Redux.",
+  "- no Moment.js",
+  "Avoid Formik, because nobody maintains it.",
+  "Redux is not allowed.",
+  "Do not\nuse Redux.",
+  "Create a new folder in the project. NEVER use Redux.",
+])
+  equal(bansWithoutScope(inRules(line), banned).length, 1, line);
+for (const text of [
+  inRules("- NEVER use Formik in a new project"),
+  inRules(
+    "- NO Redux — Zustand is the standard",
+    "- **In a project that exists,** a library that works can stay.",
+  ),
+  inRules("- NEVER use Formik", "", "### Exceptions").replace(
+    "## Rules",
+    "## Rules for a new React app\n\nThese are for a new project.",
+  ),
+  inRules("- Redux keeps the state in one object", "- NEVER store a secret"),
+  inRules("```ts", "// NEVER use Formik", "```"),
+  inRules("- At this moment, do not use a cache"),
+  inRules("- NEVER use Formik, in any project"),
+  inRules("- NEVER use Redux in a new\nproject"),
+  inRules("- Do not use Next.js 16.5.1: 16.5.2 corrects it"),
+])
+  equal(bansWithoutScope(text, banned), [], text);
+
+// A gap leaves the list when the language gets its template.
+const gaps = `## Not covered yet\n\n| Need | What to do today |\n| --- | --- |\n| Login | Ask |\n| Background jobs | Ask |\n\n## Hosting\n\n| Agent | x |\n`;
+equal(filledGaps(gaps, "go", ["go-api", "rust-jobs", "go-postgres"]), []);
+equal(filledGaps(gaps, "go", ["go-jobs"]), [
+  '"background jobs" is not a gap: it has the template go-jobs',
+]);
+equal(filledGaps(gaps, "python", ["python-login"]).length, 1);
+equal(filledGaps("# Rust\n", "rust", ["rust-jobs"]), []);
+equal(filledGaps("# Go\n", "go", []).length, 1);
+equal(filledGaps(gaps, "go", ["go-auth", "go-queue"]).length, 2);
+equal(filledGaps(gaps.replace("Login", "Rapid tests"), "go", ["go-api"]), []);
 
 console.log("Repository rules OK.");

@@ -399,13 +399,35 @@ const generated = [
   ["any-stack", pinned(anyStackGuide())],
 ];
 
-function withDecisions(page) {
-  const rows = decisionRows(readDecisions(root));
-  const [before, after] = page.split(
-    /(?<=<!-- decisions -->\n)[\s\S]*(?=<!-- \/decisions -->)/,
+/** Replaces what is between two marks of a page. The text around them is written by hand. */
+function withPart(path, name, content) {
+  const page = read(path);
+  const parts = page.split(
+    new RegExp(`(?<=<!-- ${name} -->\\n)[^]*(?=<!-- /${name} -->)`),
   );
-  if (!after) throw new Error("DECISIONS.md lost its <!-- decisions --> marks");
-  return `${before}\n${table(["#", "Decision", "Date", "Record"], rows)}\n\n${after}`;
+  if (parts.length !== 2) throw new Error(`${path} lost its <!-- ${name} -->`);
+  return `${parts[0]}\n${content}\n\n${parts[1]}`;
+}
+
+/** One row for each requirement that asks for a text in a file. */
+function searchedTexts() {
+  const codes = (items) => items.map((item) => `\`${item}\``).join(", ");
+  const text = ({ content_any_of }) =>
+    content_any_of ? codes(content_any_of) : "no text";
+  return profiles.flatMap(({ requirements }) =>
+    [requirements.files, requirements.evidence]
+      .flatMap((items) => items ?? [])
+      .filter((item) => item.content_any_of || item.other_places)
+      .map((item) => {
+        const { id, any_of, none_of, other_places: other } = item;
+        return [
+          `\`${id}\``,
+          codes(any_of) + (none_of ? `, and not ${codes(none_of)}` : ""),
+          text(item) +
+            (other ? `. In ${codes(other.any_of)}, also ${text(other)}` : ""),
+        ];
+      }),
+  );
 }
 
 const outputs = new Map([
@@ -421,7 +443,25 @@ const outputs = new Map([
     "guides/package-versions.md",
     withVersionTables(read("guides/package-versions.md"), stack, table),
   ],
-  ["DECISIONS.md", withDecisions(read("DECISIONS.md"))],
+  [
+    "DECISIONS.md",
+    withPart(
+      "DECISIONS.md",
+      "decisions",
+      table(
+        ["#", "Decision", "Date", "Record"],
+        decisionRows(readDecisions(root)),
+      ),
+    ),
+  ],
+  [
+    "guides/agent-consumption.md",
+    withPart(
+      "guides/agent-consumption.md",
+      "texts",
+      table(["Requirement", "Files", "One of these texts"], searchedTexts()),
+    ),
+  ],
   // An installed skill leaves the repository, so the license goes with it.
   ...["LICENSE", "NOTICE"].map((name) => [
     `skills/apply-stack-blueprint/${name}`,

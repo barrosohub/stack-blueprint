@@ -1,6 +1,6 @@
 ---
 title: "Why Vitest"
-updated: "2026-12-06"
+updated: "2026-12-31"
 tier: 3
 ---
 
@@ -28,4 +28,4 @@ Vitest ≥5 (`≥5.0.5`) as the test runner.
 
 ## Status
 
-✅ Core — Jest is explicitly banned.
+✅ Core — Jest is banned in a new project.

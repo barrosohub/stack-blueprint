@@ -181,6 +181,19 @@ NEVER silently remove a technology. Always leave a trail.
 
 ### E. Release
 
+**First, ask for an outside reading** of the pages that changed. The reader is a person, or a model of another company than the one
+that wrote them, because a second session of the same model can miss the same things. The questions are always these:
+
+- Does each command and example work in the release that the page names?
+- Does the page promise something that only `main` has?
+- Does each "never", "only", and "always" say for which projects it is, and what its exceptions are?
+- Does every text for agents have the warnings that the text for people has?
+- Does each sentence about the checker agree with what it does?
+- Does a page say that something does not exist, and it does?
+
+Reproduce each finding before you correct it, and look for the same mistake in the other pages. When a rule could have found it, add the rule
+with the wrong sentence as its test.
+
 A release is its own pull request:
 
 ```
@@ -210,7 +223,7 @@ ALWAYS check:
 □ agent-contract.json           (rules, each `required` or `default`)
 
 THEN run pnpm generate:agents, which writes agents/*.md, llms.txt, llms-full.txt, the tables of
-guides/package-versions.md, and the decisions of docs/adr/ in DECISIONS.md.
+guides/package-versions.md, the texts of guides/agent-consumption.md, and the decisions of docs/adr/ in DECISIONS.md.
 
 IF version changed:
 □ CHANGELOG.md
@@ -279,7 +292,7 @@ removed previously. In this case you MUST:
    without a MAJOR version and an ADR
 3. **Never change `stack.yaml` schema** without updating this skill
 4. **Never edit a generated file** — `agents/*.md`, `llms.txt`, `llms-full.txt`,
-   and the marked tables of `guides/package-versions.md` and `DECISIONS.md` come from `pnpm generate:agents`
+   and the marked tables of `guides/package-versions.md`, `guides/agent-consumption.md`, and `DECISIONS.md` come from `pnpm generate:agents`
 5. **Never use cached/memorized versions** — always verify against
    official release pages before claiming a version number
 6. **Never merge changes that break the tiered structure** (Tier 0-4)

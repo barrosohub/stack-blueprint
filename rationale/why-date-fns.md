@@ -1,6 +1,6 @@
 ---
 title: "Why date-fns"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 3
 ---
 
@@ -34,4 +34,4 @@ Temporal earlier, with a recorded decision. See `backlog/under-evaluation.md`.
 
 ## Status
 
-✅ Core — Moment.js is explicitly banned.
+✅ Core — Moment.js is banned in a new project.

@@ -78,7 +78,7 @@ See [templates/tsconfig.json.md](../templates/tsconfig.json.md) for full config.
 
 - Product UI uses function components and Hooks
 - A class component is permitted only where React still requires it, notably an
-  Error Boundary using `getDerivedStateFromError` or `componentDidCatch`
+  Error Boundary using `getDerivedStateFromError` or `componentDidCatch`. In a project that exists, one that works can stay
 - Hooks for ALL logic reuse
 - Props with explicit interfaces
 - Error Boundaries for fault tolerance
