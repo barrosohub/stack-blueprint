@@ -52,6 +52,23 @@ const { failures, warnings } = review({
   body: pull.body ?? "",
   files,
   questions,
+  commits: git(
+    ...["rev-list", "--reverse", `${pull.base.sha}..${pull.head.sha}`],
+  )
+    .trim()
+    .split("\n"),
+  // What this pull request changed, now or when somebody read it: a protection that was taken back after the read also counts.
+  filesAfter(commit) {
+    const namesOf = (...range) =>
+      git("diff", "-z", "--no-renames", "--name-only", ...range)
+        .split("\0")
+        .slice(0, -1);
+    const own = new Set([
+      ...files.map(({ path }) => path),
+      ...namesOf(`${pull.base.sha}...${commit}`),
+    ]);
+    return namesOf(commit, pull.head.sha).filter((name) => own.has(name));
+  },
 });
 for (const warning of warnings) console.log(`::warning::${warning}.`);
 if (failures.length > 0) {

@@ -101,10 +101,16 @@ A build, lint, or test tool must also be measurably faster without losing correc
 ## Review and approval
 
 - Levels 3 and 4 need an independent review. A person or an agent that did not write the change tries to
-  break it, in a new session, from the public text only. Link the report. Fix each finding, or record why
-  not.
-- A review is of one commit. Name it, and say what changed after it. When a later change is in the behaviour, a permission, or a text that an agent
-  obeys, the same reviewer, or another one, reads only that part. A fix that does exactly what the report asked needs a test, and not another read.
+  break it, in a new session, from the public text only. The report says who read it: a person, or the agent and the model. Fix each finding, or
+  record why not.
+- **The report is public,** without private data. A comment in the pull request is enough, so open the pull request first. Its check stays red until the
+  section has the report and the commit. If you have nobody to read it, ask the owner there.
+- **A review is of one commit** of the pull request. After it, add commits, and do not amend or rebase the one that was read. Say what changed.
+- **Nobody decides that their own change needs no other read.** A later change in the behaviour, the security, a permission, a rule of this repository, or a text
+  that an agent obeys is read again, only that part. CI asks for it for the files in `READ_AGAIN` of
+  [`pull-request.mjs`](../scripts/lib/pull-request.mjs). List any other change in the section, such as a typo in a page or the words of the owner in a decision,
+  so that the owner can ask for a read too.
+- An urgent security fix that merges before its review has the line `Urgent security fix:` with a link to the words of the owner, in place of the report.
 - Only the owner approves pull requests. Nobody approves their own.
 - The owner's own pull request also needs a green CI. It is the only one that merges without an approval,
   because GitHub does not let an author approve.

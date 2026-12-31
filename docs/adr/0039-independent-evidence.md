@@ -10,6 +10,8 @@ tier: 3
 - **Status:** Accepted (`2026-12-31`)
 - **Decided by:** the owner, on `2026-12-31`: "Sim!", and "sim, pode incluir a frase, abrir o PR e fazer o merge" about point 5, after proposals with
   the points below, which came from an outside reading by a model of another company. A review made the words exact. Written by Claude Code with Claude Opus 5.6
+- **Updated by:** [ADR-066](0040-review-exemptions.md). The last sentence of point 4 entered after the review and without a decision of the owner, and is
+  not valid
 - **Related:** [ADR-052](0026-contribution-levels.md), [ADR-064](0038-trust-before-code.md)
 
 ## Context

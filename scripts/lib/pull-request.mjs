@@ -17,6 +17,21 @@ const DOUBTS = [
   ],
 ];
 
+// What protects the project, or tells somebody what to run. A change here after the last review needs another read. The generated guides
+// come from files that are here.
+const READ_AGAIN = [
+  MACHINE,
+  ...DOUBTS.map(([pattern]) => pattern),
+  // What an agent obeys, in any folder, and the settings of its tools.
+  /(?:^|\/)(?:AGENTS|CLAUDE|GEMINI)\.md$|^(?:docs\/agents|\.claude|\.agents|\.codex|\.vscode)\/|^\.mcp\.json$/,
+  /^skills\/(?![^/]+\/references\/)/,
+  // What decides which code runs, and what a test proves.
+  /^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.betterleaksignore|evals\/scenarios\.json)$|^tests\//,
+  /^\.github\/(?:actions\/|(?:dependabot\.yml|SECURITY\.md|PULL_REQUEST_TEMPLATE\.md)$)/,
+  // Pages with commands that people and agents copy.
+  /^(?:README|targets\/own-server|guides\/(?:agent-consumption|new-project-setup|security-review))\.md$/,
+];
+
 // The name of a file comes from a stranger too, and the log of a workflow reads commands.
 const shown = (path) => path.replace(/[^\p{L}\p{N} ./_@-]/gu, "?");
 
@@ -59,13 +74,32 @@ const tidy = (text) =>
 
 const isEmpty = (text) => /^\W*(?:(?:todo|tbd|wip|pending)\b.*)?$/i.test(text);
 
+const INLINE = new Set([
+  "paragraph",
+  "strong",
+  "emphasis",
+  "delete",
+  "heading",
+]);
+
+/** The text of a node with the address of each link beside its words, so a line keeps what it links. Code, images, and HTML say nothing here. */
+function withAddresses(node) {
+  if (node.type === "break") return "\n";
+  if (node.type === "link") return `${plainText(node)} <${node.url}>`;
+  if (["code", "image", "definition", "html"].includes(node.type)) return "";
+  if (!node.children) return plainText(node);
+  return node.children
+    .map(withAddresses)
+    .join(INLINE.has(node.type) ? "" : "\n");
+}
+
 function read(markdown) {
   const sections = new Map();
   let level;
   let section;
   for (const node of parse(markdown).children) {
     if (node.type === "heading" && node.depth === 2) {
-      section = { text: "", items: [] };
+      section = { text: "", items: [], lines: [] };
       sections.set(tidy(plainText(node)).toLowerCase(), section);
       continue;
     }
@@ -76,6 +110,7 @@ function read(markdown) {
     )?.[1];
     if (!section) continue;
     section.text = tidy(`${section.text} ${text}`);
+    section.lines.push(...withAddresses(node).split("\n"));
     for (const item of nodes(node)) {
       if (typeof item.checked !== "boolean") continue;
       section.items.push({ done: item.checked, text: tidy(plainText(item)) });
@@ -91,11 +126,62 @@ export const checklist = (contributing) =>
     ({ text }) => text,
   );
 
+/** What comes after a name and a colon at the start of a line, such as "Report: https://…". */
+const valuesOf = (name, { lines }) =>
+  lines
+    .map((line) => line.match(new RegExp(`^\\W*${name}\\s*:(.*)`, "i"))?.[1])
+    .filter((value) => value !== undefined);
+
+// The page of a pull request or of a commit is not a report. A comment there has a part after the "#".
+const hasReport = (value) =>
+  [...value.matchAll(/<(https:\/\/[^>]+)>/g)].some(
+    ([, url]) => !/\/(?:pull\/\d+|commit\/)[^#]*#?$/.test(url),
+  );
+
+/**
+ * What the section about the review must have: a report that somebody can open, and the commit that was read, which is in the pull
+ * request. Each one has its own line, because a sentence can name a commit that nobody read, or link something else.
+ */
+function reviewProblems(section, commits, filesAfter) {
+  const problems = [];
+  if (!valuesOf("report", section).some(hasReport)) {
+    problems.push(
+      'Independent review: write a line "Report: <full https address>". A comment in the pull request is enough, without private data.',
+    );
+  }
+  const read = valuesOf("commit read", section)
+    .map((value) => value.match(/^\W*([0-9a-f]{7,40})\b/i)?.[1].toLowerCase())
+    .filter(Boolean);
+  const last = commits.findLast((commit) =>
+    read.some((name) => commit.startsWith(name)),
+  );
+  if (!last) {
+    return [
+      ...problems,
+      'Independent review: write a line "Commit read: <commit>" for each read. The commit must be in this pull request.',
+    ];
+  }
+  const changed = filesAfter(last).filter((path) =>
+    READ_AGAIN.some((pattern) => pattern.test(path)),
+  );
+  if (changed.length > 0) {
+    problems.push(
+      `Independent review: ${changed.map(shown).join(", ")} changed after ${last.slice(0, 7)}, here or in a merge of the base. Somebody must read that part, and the section has a line for it.`,
+    );
+  }
+  return problems;
+}
+
+// CONTRIBUTING lets the owner merge an urgent security fix before its review. The same line leads to the words of the owner, so "no" is no.
+const isUrgent = (section) =>
+  valuesOf("urgent security fix", section).some(hasReport);
+
 /**
  * Returns what is missing in the text, and what a person should look at. The text
  * comes from a stranger, so no message repeats it.
+ * `commits` are the ones of the pull request, from the oldest to the newest, and `filesAfter` says what changed after one of them.
  */
-export function review({ body, files, questions }) {
+export function review({ body, files, questions, commits, filesAfter }) {
   const { level: declared, sections } = read(body);
   const { level, reason, doubts } = levelOf(files);
   if (!declared) {
@@ -120,6 +206,14 @@ export function review({ body, files, questions }) {
     if (isEmpty(sections.get(name.toLowerCase())?.text ?? "")) {
       failures.push(`Fill in the section "${name}".`);
     }
+  }
+  const report = sections.get("independent review");
+  if (report && isUrgent(report)) {
+    warnings.push(
+      "This merges before its review, because the text says that the owner allowed it. The review follows",
+    );
+  } else if (report && !isEmpty(report.text)) {
+    failures.push(...reviewProblems(report, commits, filesAfter));
   }
   const answers = sections.get(CHECKLIST)?.items ?? [];
   for (const question of questions) {
