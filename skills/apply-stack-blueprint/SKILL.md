@@ -53,7 +53,7 @@ This skill works on its own, without a clone of the blueprint:
    run a program. The new `package.json` keeps npm from looking in the folders above:
 
    ```sh
-   cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path>" --format json
+   cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 check --project "<absolute path>" --format json
    ```
 
    Exit code `0` means the project conforms, `1` that it does not, and `2` that the
@@ -66,7 +66,7 @@ This skill works on its own, without a clone of the blueprint:
    outside of the repository too:
 
    ```sh
-   cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package <npm|crates|pypi|go> <name>...
+   cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 package <npm|crates|pypi|go> <name>...
    ```
 
    Do not ask about a private package. Exit code 1: do not install it, and do not guess another name. Look for the package in the official documentation of the

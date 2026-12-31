@@ -1,6 +1,6 @@
 ---
 title: "State & Data"
-version: "4.12.1"
+version: "4.14.0"
 updated: "2026-12-31"
 tier: 1
 ---

@@ -1,6 +1,6 @@
 ---
 title: "Frontend Architecture Principles"
-version: "4.4.1"
+version: "4.14.0"
 updated: "2026-12-31"
 tier: 1
 scope: "mandatory"

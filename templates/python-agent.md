@@ -1,7 +1,7 @@
 ---
 title: "AI Agent Template in Python"
-version: "4.8.1"
-updated: "2026-12-30"
+version: "4.14.0"
+updated: "2026-12-31"
 tier: 2
 ---
 

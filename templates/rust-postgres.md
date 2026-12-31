@@ -1,7 +1,7 @@
 ---
 title: "Rust with Postgres Template"
-version: "4.11.0"
-updated: "2026-12-30"
+version: "4.14.0"
+updated: "2026-12-31"
 tier: 2
 ---
 

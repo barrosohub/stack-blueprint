@@ -1,7 +1,7 @@
 ---
 title: "Roadmap"
-version: "4.13.0"
-updated: "2026-12-30"
+version: "4.14.0"
+updated: "2026-12-31"
 tier: 4
 ---
 
@@ -9,7 +9,15 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.13.0 (2026-12-30)
+## Current: v4.14.0 (2026-12-31)
+
+- [x] **An agent checks a project without running its programs:** the [safe command](../guides/agent-consumption.md#check-a-project-that-you-do-not-trust), in the skill and in each guide
+- [x] **Safer APIs:** private answers stay out of shared caches, and the [Rust template](../templates/rust-api.md#srcguardrs) has the protections of Go and Python
+- [x] **[Your own server](../targets/own-server.md):** a deploy that can go back, a backup, and a restore, with a test
+- [x] **The checker approves only what it can prove:** [what can start to fail](../guides/migration-paths.md#blueprint-413--414), and the documents that a person must read
+- [x] **A [README](../README.md) that shows a problem first,** and rules that keep names, versions, and decisions in agreement
+
+## Previous: v4.13.0 (2026-12-30)
 
 - [x] **The checker is safe with a project that nobody knows:** it reads only normal files inside the repository
 - [x] **Fewer healthy projects refused:** other places for tests and configurations, tools in the root of a monorepo, and [checks outside GitHub Actions](../guides/agent-consumption.md)
