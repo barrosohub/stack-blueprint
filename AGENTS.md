@@ -41,8 +41,9 @@ Never edit them by hand.
 
 - `pnpm check` runs everything that works offline. Run it before every commit.
 - `pnpm test:readme --released` and `pnpm test:examples --released` run the examples of the pages with the last release, which is what
-  people have. They need the network when the checkout does not have the tag. When the last release answers an
-  example in another way, the page says so, and the case enters `NOT_IN_LAST_RELEASE` until the next release.
+  people have, and look for each address of that release in it. They need the network when the checkout does not have the tag. When the last release
+  answers in another way, or does not have a page yet, the page says so, and the case, the command, or the `page#part` enters `NOT_IN_LAST_RELEASE`
+  until the next release. A release does not leave with an example that ended.
 - `pnpm test:templates` runs the commands of the guide for a new project in an empty folder, copies the files that it
   shows or links, and adds the other frontend templates. It opens a browser. It needs the network, and port 4173 free.
 - `pnpm test:animation-templates` opens a page from the animation and 3D templates in Chromium. It needs
@@ -69,7 +70,7 @@ Never edit them by hand.
 - `pnpm test:security-template` runs the scripts of the security review workflow against the
   pinned skill, with a stand-in for the agent. It needs the network.
 - `pnpm check:external-links` looks for pages that no longer exist, and for dates such as "Read on
-  2026-12-26" that are older than 90 days. It needs the network. `weekly.yml` runs it each Monday, with every test above.
+  2026-12-26" that are older than 90 days. It lists the examples of an exception that end in less than 90 days. It needs the network. `weekly.yml` runs it each Monday, with every test above.
 - `node scripts/check-watching.mjs` compares `watching` in `stack.yaml` with the registries. It needs the network, and the
   weekly run has it. After you read a change, update `sources` and `checked`.
 - Add a conformance case in `scripts/test-conformance.mjs` for every checker change,

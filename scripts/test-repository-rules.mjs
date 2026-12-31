@@ -4,6 +4,7 @@ import { deepStrictEqual as equal, match } from "node:assert";
 import { decisionProblems, decisionRows } from "./lib/decision-records.mjs";
 import { nameProblem, titleProblem } from "./lib/page-names.mjs";
 import { bansWithoutScope, filledGaps } from "./lib/page-claims.mjs";
+import { commandsIn, missingAddresses } from "./lib/page-commands.mjs";
 import { releasePages, startProblems } from "./lib/release-addresses.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
@@ -312,6 +313,54 @@ for (const [text, ...expected] of [
   );
   equal(pages, expected, text);
 }
+
+// The words that a shell gives to the checker, from each form that a page can have.
+const tool = "npx --yes github:barrosohub/stack-blueprint#v4.13.0";
+for (const [page, ...found] of [
+  [`${tool} check --project .`, ["check", "--project", "."]],
+  [`${tool} check \\\n  --format json`, ["check", "--format", "json"]],
+  [
+    `(cd "$d" && ${tool} check --project "a b") # why`,
+    ["check", "--project", "a b"],
+  ],
+  [
+    `${tool} check --format 'json' > report.json`,
+    ["check", "--format", "json"],
+  ],
+  [`${tool} check --project . || true`, ["check", "--project", "."]],
+  [`${tool} check --project . && pnpm build`, ["check", "--project", "."]],
+  [`| \`${tool} check --format json\` | why |`, ["check", "--format", "json"]],
+  [`${tool} check --project <project>`, ["check", "--project", "<project>"]],
+  [
+    `${tool} package <npm|go> <name>...`,
+    ["package", "<npm|go>", "<name>", "..."],
+  ],
+  [`npm exec -- github:barrosohub/stack-blueprint Check`, ["Check"]],
+  [`pnpm exec stack-blueprint check   # Compare`, ["check"]],
+  ["The checker of stack-blueprint reads files."],
+])
+  equal(
+    commandsIn(page).map(({ name, args }) => [name, ...args]),
+    found,
+    page,
+  );
+const inRelease = (page, part) => page === "README.md" && part !== "new";
+for (const [address, missing] of [
+  ["v4.13.0/README.md", []],
+  ["v4.13.0/README.md#old", []],
+  ["v4.13.0/README.md#new", ["README.md#new"]],
+  ["v4.13.0/guides/new.md", ["guides/new.md"]],
+  ["v4.12.0/guides/new.md", []],
+])
+  equal(
+    missingAddresses(
+      `See https://github.com/barrosohub/stack-blueprint/blob/${address}`,
+      "4.13.0",
+      inRelease,
+    ),
+    missing,
+    address,
+  );
 
 // The command of an agent is safe as it is, because the agent can lose a `cd` of an earlier call, or forget a sentence.
 const start = `(d=$(mktemp -d) && echo '{}' > "\${d:?}/package.json" && cd "$d" && `;

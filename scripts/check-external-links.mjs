@@ -6,6 +6,7 @@ import {
   endingExamples,
   externalLinks,
   isOffline,
+  linkReport,
   oldDates,
   verdict,
 } from "./lib/external-links.mjs";
@@ -87,16 +88,7 @@ console.log(
   `${results.ok.length} links work, ${results.unknown.length} gave no clear answer, and ${results.gone.length} are gone.`,
 );
 
-const report = [
-  ...(offline
-    ? ["- Most links gave no answer. Look at the network of the run."]
-    : []),
-  ...gone.map((line) => `- Broken link in ${line}`),
-  ...old.map((line) => `- Older than ${MAX_DAYS} days in ${line}`),
-  ...ending.map(
-    (line) => `- An example ends in less than ${EXAMPLE_DAYS} days in ${line}`,
-  ),
-].join("\n");
+const report = linkReport({ offline, gone, old, ending, maxDays: MAX_DAYS });
 if (report) console.log(report);
 if (process.env.GITHUB_OUTPUT) {
   const end = `end-${crypto.randomUUID()}`;

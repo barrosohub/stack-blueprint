@@ -35,7 +35,22 @@ export function oldDates(text, maxDays, now = Date.now()) {
 export function endingExamples(text, days, now = Date.now()) {
   return [...text.matchAll(/"expires": "(\d{4}-\d{2}-\d{2})"/g)]
     .map(([, date]) => date)
-    .filter((date) => Date.parse(date) - now < days * 86_400_000);
+    .filter(
+      (date) =>
+        date < new Date(now + days * 86_400_000).toISOString().slice(0, 10),
+    );
+}
+
+/** The text of the weekly report. Without one, the workflow opens no issue. */
+export function linkReport({ offline, gone, old, ending, maxDays }) {
+  return [
+    ...(offline
+      ? ["- Most links gave no answer. Look at the network of the run."]
+      : []),
+    ...gone.map((line) => `- Broken link in ${line}`),
+    ...old.map((line) => `- Older than ${maxDays} days in ${line}`),
+    ...ending.map((line) => `- An example ends soon, or ended, in ${line}`),
+  ].join("\n");
 }
 
 /** What an answer or an error proves about the page. Many sites refuse a script with 403 or 429. */

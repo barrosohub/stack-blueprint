@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import {
   externalLinks,
   isOffline,
+  linkReport,
   endingExamples,
   oldDates,
   verdict,
@@ -471,12 +472,23 @@ equal(
   ),
   ["https://docs.sentry.io/a", "https://www.anthropic.com/b"],
 );
+// The weekly report has a line for each kind of news, and is empty without any.
+const nothing = { offline: false, gone: [], old: [], ending: [], maxDays: 90 };
+equal(linkReport(nothing), "");
+for (const [news, line] of [
+  [{ offline: true }, /network/],
+  [{ gone: ["a.md: https://a.dev"] }, /Broken link in a\.md/],
+  [{ old: ["a.md: 2026-01-01"] }, /Older than 90 days in a\.md/],
+  [{ ending: ["a.md: 2027-06-30"] }, /example ends soon.* in a\.md/],
+])
+  match(linkReport({ ...nothing, ...news }), line);
 // An example that somebody copies has a date that still helps. The day of the limit is still good.
 const example = `{ "expires": "2027-06-30" }, { "decided": "2020-01-01" }`;
 for (const [now, days, count] of [
   ["2026-12-31", 90, 0],
   ["2027-05-01", 90, 1],
   ["2027-06-29", 0, 0],
+  ["2027-06-30T12:00Z", 0, 0],
   ["2027-07-01", 0, 1],
 ]) {
   equal(endingExamples(example, days, Date.parse(now)).length, count, now);
