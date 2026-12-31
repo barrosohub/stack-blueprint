@@ -5,11 +5,11 @@
   <img alt="Stack Blueprint" src="assets/brand/logo-light.svg" height="72">
 </picture>
 
-<h3>One tested stack that your coding agent can read, apply, and check.</h3>
+<h3>Engineering decisions that agents can apply and one command can check.</h3>
 
 <p>
-  Decisions, versions, and rules for <strong>frontends in React</strong> and <strong>backends in Rust, Go, or Python</strong>.<br>
-  Your agent follows them, and one command shows whether the project does.
+  Defaults, tested templates, and a checker for <strong>React, Rust, Go, and Python</strong>.<br>
+  For a new project, and for the one that you already have.
 </p>
 
 <p>
@@ -21,30 +21,84 @@
 
 <p>
   <a href="#quick-start"><strong>Quick start</strong></a> &nbsp;·&nbsp;
+  <a href="#your-project-already-works-keep-it">Existing projects</a> &nbsp;·&nbsp;
+  <a href="#what-happens-to-your-code">Your code</a> &nbsp;·&nbsp;
   <a href="#the-stacks">The stacks</a> &nbsp;·&nbsp;
-  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
-  <a href="#profiles">Profiles</a> &nbsp;·&nbsp;
-  <a href="#documentation">Documentation</a> &nbsp;·&nbsp;
-  <a href="#contributing">Contributing</a>
+  <a href="#for-coding-agents">For agents</a> &nbsp;·&nbsp;
+  <a href="#documentation">Documentation</a>
 </p>
 
 </div>
 
 ---
 
-Ask a coding agent to start a project and it picks libraries from memory: some old, some abandoned, and different each time. Stack Blueprint gives it one set of choices that were already made and tested together.
+Ask a coding agent to start a project and it picks libraries from memory: some old, some abandoned, and different each time. Stack Blueprint is a set of choices that were already made and tested together, and a command that compares your project with them.
 
-- **Decided.** One default for each job, with [the reason written down](DECISIONS.md) and a list of what not to use.
-- **Current.** Versions live in one file, [`stack.yaml`](stack.yaml), with the range that is supported and the version that was tested.
-- **Checkable.** A command compares your project with the rules and points to the evidence for each one.
-- **Light on cost.** The whole stack [starts at $0](guides/cost.md#complete-stacks-at-zero), and each next step shows its price. [The manifesto](MANIFESTO.md) says what comes first: safe, then free, then light.
-- **Flexible.** Your project's own instructions come first. You can record a permanent decision or a temporary exception.
+We put three problems in an example project in React. Its files are all there, and its test command is green. [The command](#check-a-project) finds them. This is a part of its report:
 
-It is not a boilerplate: there is no app to clone. It works in new projects and in ones you already have.
+```text
+- Status: FAIL
+- Findings: 16 passed, 3 failed, 0 waived, 0 decided, 0 warnings
+
+What to correct
+
+- frontend.vitest: Vitest is installed. Found: vitest@5.0.0 (expected >=5.0.5 <6.0.0).
+- frontend.script-unit: Unit tests have a stable command. Found: test:unit: echo ok. Expected: test:unit or test.
+- core.no-banned-packages: No banned technologies are installed. Found: moment@2.30.1. Expected: no banned packages.
+```
+
+- **A version with a known vulnerability.** The limits of each version are in one file, [`stack.yaml`](stack.yaml), often with the reason.
+- **A test that cannot fail.** `echo ok` always ends well, so the green light said nothing.
+- **A library that we do not recommend.** The project can replace it, or [record why it stays](guides/agent-consumption.md#decisions).
+
+Without them, the same project ends with `PASS`.
+
+## What you get
+
+- **One default for each job,** with [the reason written down](DECISIONS.md) and what not to use.
+- **Code that runs.** CI builds projects from the [templates](templates/), and runs their checks.
+- **A total cost.** A whole stack [starts at $0](guides/cost.md#complete-stacks-at-zero), and each next step shows its price.
+- **Clear priorities.** When two goals conflict, [the manifesto](MANIFESTO.md) decides: safe, then free, then light.
+
+It is not a boilerplate: there is no app to clone.
 
 ## Quick start
 
-### 1. Give it to your agent
+| You have                                                    | Start with                                                                                                                              |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| A project that works                                        | [Check it](#check-a-project). Its stack [stays](#your-project-already-works-keep-it)                                                    |
+| An idea for a new one                                       | [Give the blueprint to your agent](#give-it-to-your-agent), or follow [the steps for a React app](guides/new-project-setup.md) yourself |
+| A question about one part, such as login or background jobs | [The page about it](#the-stacks)                                                                                                        |
+| Another technology, such as C# or Ruby on Rails             | [The practices for any stack](agents/any-stack.md), without a score                                                                     |
+
+### Check a project
+
+It needs Git and a [version of Node.js with support](guides/package-versions.md). It needs no agent, no account, and no clone.
+
+**1.** Create `blueprint.config.json` in the project, with the [profiles](#profiles) that describe it. Each one is a list of what a kind of project needs. This is for a React app:
+
+```json
+{
+  "blueprint_version": "4.13.0",
+  "profiles": ["browser-app"]
+}
+```
+
+For an API, use `rust-api`, `go-api`, or `python-api`.
+
+**2.** Run the checker in the folder of the project. If you do not trust the project, read [what happens before the checker](#what-happens-to-your-code) first. npm 12 needs `--allow-git=root` to download it from GitHub, and older versions accept it:
+
+```sh
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project .
+```
+
+It ends with `0` when the project conforms, with `1` when it does not, and with `2` when it could not check, so the same command works in CI. For a program, add `--format json`. [The guide of the checker](guides/agent-consumption.md) has the other options, and what to do in a monorepo.
+
+**An older project gets many findings the first time.** They are not an order to migrate. Correct first what is a risk, such as a version with a known vulnerability. The owner can [record what stays](#your-project-already-works-keep-it). For Next.js, start with [its page](guides/nextjs.md).
+
+**When the project has real users,** add `production-service`. It asks for more, such as a plan to go back to the previous version.
+
+### Give it to your agent
 
 Install the skill. The installer asks which agents you use:
 
@@ -52,9 +106,13 @@ Install the skill. The installer asks which agents you use:
 npx skills add 'barrosohub/stack-blueprint#v4.13.0' --skill apply-stack-blueprint
 ```
 
-Then ask for what you want, for example:
+Then ask for what you want. To start a project:
 
-> Use the Stack Blueprint to start a small web application with a login and a database, on a small server that I already have. Show me the plan before you change anything.
+> Use the Stack Blueprint to start a small web application with a login and a database, on a small server that I already have. Show me the plan and the monthly cost before you change anything.
+
+To look at one that exists:
+
+> Check this project with the Stack Blueprint, and change no files. Keep the stack that we have. Show me the three problems with the most risk, the evidence for each one, and the smallest correction.
 
 <details>
 <summary><strong>Prefer not to install a skill?</strong> Add one line to your project's <code>AGENTS.md</code></summary>
@@ -72,166 +130,112 @@ Codex, Cursor, Copilot, opencode, and Claude Code (v2.1.277 or later) read `AGEN
 
 </details>
 
-### 2. Choose what applies to your project
+<details>
+<summary><strong>An agent wants to install a package that you do not know?</strong> Ask if it exists</summary>
 
-Create `blueprint.config.json` in the project, with the [profiles](#profiles) that describe it. The skill can do this for you:
+<br>
 
-```json
-{
-  "blueprint_version": "4.13.0",
-  "profiles": ["browser-app"]
-}
-```
-
-For a Rust API, use `"profiles": ["rust-api"]`. For an API in Go or Python, use `go-api` or `python-api`.
-
-When the project has real users, add `production-service`. It asks for more, such as a plan to go back to the previous version, so a new project
-does not pass at first.
-
-### 3. Check the project
-
-You need Node.js, but no clone. npm 12 needs `--allow-git=root`, and older versions accept it:
+A model can invent the name of a package, and somebody can publish a malicious one with that name. This command asks the public registry of npm, crates.io, PyPI, or Go. Do not use it with the name of a private package:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project .
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package npm zod
 ```
 
-This is part of the result for [Remote Jobs for Devs](https://github.com/barrosohub/remote-jobs-for-devs), on 2026-12-25:
+A package that exists [can still be bad](stack/security.md#packages-that-nobody-published).
 
-```text
-- Status: PASS
-- Evidence score: 100% (files, versions, and scripts that exist)
-- Profiles: core, frontend, browser-app, cloudflare-worker-app, production-service, design-system
-- Findings: 33 passed, 0 failed, 0 waived, 2 decided, 1 warnings
-```
+</details>
 
-The score shows that files, versions, and scripts exist, not that they work or that the project is secure. Add `--run` to also run the project's own checks, only in projects you trust.
+## Your project already works? Keep it
+
+We do not ask for a rewrite. [The stage of the project](guides/project-stage.md) comes before the recommendation:
+
+- **New:** it starts with the tested defaults.
+- **Small:** security and tests come first. A replacement needs a problem that it solves.
+- **Established:** its stack stays. The help is better security, tests, and accessibility, in small steps that can go back.
+
+An agent follows the instructions of your project first. When a requirement does not fit, the owner of the project can record a [decision](guides/agent-consumption.md#decisions), which is permanent, or a [waiver](guides/agent-consumption.md#waivers), an exception with an end date. An agent asks the owner first.
+
+## What happens to your code
+
+| Question                       | Answer                                                                                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Does the checker send it?      | No. `check` reads files on your computer, and opens no connection. Before that, `npx` downloads the checker from GitHub and npm                                                                                                                  |
+| Does the checker change it?    | No. It writes nothing in the project                                                                                                                                                                                                             |
+| Does it run my project?        | The checker does so only with `--run`: the typecheck, lint, unit tests, and build of a React app, or the checks of a Rust, Go, or Python project. Those tools can write files and use the network                                                |
+| And before the checker?        | `npx` obeys the `.npmrc` of the project where it starts, also from a subfolder, and one line there can run a program. If you do not trust the project, [start it outside, in an empty folder](guides/agent-consumption.md#apply-to-a-repository) |
+| Does it need a language model? | No. The skill is for an agent that you already use, and that agent sends to its provider what it always sends                                                                                                                                    |
+
+## What the result means
+
+| `PASS` says that                                                                           | It does not say that                            |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| The files that the profiles ask for exist                                                  | What a document says is true                    |
+| The versions that they name are inside their limits, and no package is banned              | The project has no other vulnerability          |
+| The commands are written, and are not only a text such as `echo ok`                        | The tests are good, or the business rules right |
+| With `--run`: the checks in the table above ran, and ended well. Browser tests did not run | It works in production                          |
+
+A requirement with a [decision or an active waiver](guides/agent-consumption.md#decisions) also counts for `PASS`, so read how many the report has.
 
 ## The stacks
 
-You install only what your project needs. Optional items stay out until something asks for them.
+You install only what your project needs.
 
-Starting from nothing? Use **React** for the interface and **[Rust first](rationale/why-rust.md)** for the backend. [Python](stack/python.md#when-to-use-it) is for work that depends on its libraries, such as machine learning. If your project already has a stack, [keep it](guides/project-stage.md). In a technology that we do not cover yet, such as C# or Ruby on Rails, an agent can still use [the practices for any stack](agents/any-stack.md), without a profile or a score.
+| For                                                                                | Use                                                              | Main choices                                        | Start with                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Web, desktop, and component libraries                                              | [React and TypeScript](stack/STACK.md)                           | Vite, TanStack, Tailwind CSS, shadcn/ui, Vitest     | [A new project](guides/new-project-setup.md)                                                                                            |
+| APIs, tools, MCP servers, and libraries                                            | [Rust](stack/rust.md), the [first choice](rationale/why-rust.md) | axum, sqlx, utoipa                                  | [An API](templates/rust-api.md), or [an MCP server](templates/rust-mcp.md)                                                              |
+| APIs, tools, and operators, with a [reason that you can name](rationale/why-go.md) | [Go](stack/go.md)                                                | `net/http` with Huma, pgx, sqlc                     | [An API](templates/go-api.md)                                                                                                           |
+| Models, data, and [work that needs its libraries](stack/python.md#when-to-use-it)  | [Python](stack/python.md)                                        | uv, Ruff, FastAPI, SQLAlchemy                       | [An API](templates/python-api.md)                                                                                                       |
+| A web app and its API in one repository                                            | React with one of the others                                     | The app gets its types from the contract of the API | With [Rust](templates/react-rust.md), [Go](templates/go-api.md#with-a-react-app), or [Python](templates/python-api.md#with-a-react-app) |
 
-### Frontend: React and TypeScript
+There are also pages for [login in TypeScript](stack/auth.md), [databases](stack/databases.md), [background jobs](stack/messaging.md), [email](stack/email.md), [AI agents](stack/agents.md), [monitoring](stack/observability.md), [security](stack/security.md), and [hosting](targets/TARGETS.md). The [index](llms.txt) has all of them, and [Package Versions](guides/package-versions.md) has the minimum and the tested version of each npm package.
 
-[Package Versions](guides/package-versions.md) has the minimum and the tested version of each one.
-
-| Job             | Default                                                                                     | Also supported                           |
-| --------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Language and UI | [TypeScript and React](stack/core.md)                                                       |                                          |
-| Build and tests | [Vite, Vitest, and Playwright](stack/build-and-test.md)                                     |                                          |
-| Packages        | [pnpm on Node.js LTS](stack/tooling.md)                                                     | Bun runtime                              |
-| Routing         | [TanStack Router](stack/core.md)                                                            | React Router                             |
-| Components      | [shadcn/ui on Base UI](stack/ui.md)                                                         | Radix, React Aria                        |
-| Styling         | [Tailwind CSS; CSS and React before Motion](stack/styling.md)                               | [three.js](stack/graphics-3d.md), for 3D |
-| Data and state  | [TanStack Query, Zustand](stack/state-and-data.md)                                          |                                          |
-| Forms           | [React Hook Form, Zod](stack/forms.md)                                                      |                                          |
-| Hosting         | [Cloudflare Workers Static Assets](targets/cloudflare-workers-static-assets.md)             | [Vercel, on request](targets/vercel.md)  |
-| Desktop and PWA | Optional: [Electron](targets/electron.md), [Tauri](targets/tauri.md), [PWA](targets/pwa.md) |                                          |
-
-Also covered: [login](stack/auth.md), [databases](stack/databases.md), [database access](stack/data-access.md), [translations](stack/i18n.md), [dates](stack/dates.md), [icons](stack/icons.md), [rich text](stack/content.md), [charts, tables, and editors](stack/advanced-capabilities.md), [email](stack/email.md), [background jobs](stack/messaging.md), [AI agents](stack/agents.md) and the [records of what they did](stack/agent-records.md), and [monitoring](stack/observability.md). See [the full frontend stack](stack/STACK.md).
-
-### Backend and tools: Rust
-
-For APIs, command-line tools, MCP servers, and libraries.
-
-| Job           | Default                                                                    | Also supported                 |
-| ------------- | -------------------------------------------------------------------------- | ------------------------------ |
-| HTTP          | axum with tower-http, on tokio                                             | actix-web, Loco                |
-| Database      | [sqlx with SQLite or Postgres](stack/databases.md)                         | SeaORM                         |
-| API contract  | OpenAPI generated with utoipa                                              |                                |
-| Login         | axum-login with tower-sessions                                             |                                |
-| Dates         | jiff                                                                       |                                |
-| Vector search | [pgvector, or exact search in SQLite](stack/vector-search.md)              | Vectorize, Qdrant              |
-| Jobs          | [apalis with Postgres or SQLite, or Cloudflare Queues](stack/messaging.md) |                                |
-| MCP servers   | [rmcp](templates/rust-mcp.md)                                              |                                |
-| AI agents     | [No framework, and a tested template](stack/agents.md)                     |                                |
-| Checks        | rustfmt, clippy, cargo-nextest, cargo-deny                                 |                                |
-| Hosting       | [Your own server](targets/own-server.md), with Cloudflare Tunnel           | Cloudflare Containers, Workers |
-
-See [the Rust stack](stack/rust.md), or start from [a complete API](templates/rust-api.md) or [an MCP server](templates/rust-mcp.md).
-
-### Backend and tools: Go, the second choice
-
-Rust comes first for a new backend. Go is for a [reason that you can name](rationale/why-go.md), such as a Kubernetes operator, or a team that knows Go and not Rust.
-
-| Job                   | Default                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| HTTP and API contract | `net/http` with Huma, which writes OpenAPI                                                      |
-| Database              | [Postgres with pgx, sqlc, and goose](templates/go-postgres.md)                                  |
-| Checks                | golangci-lint, the race detector, govulncheck                                                   |
-| Hosting               | Your server, for free, or [Cloudflare Containers](targets/cloudflare-containers.md) (paid plan) |
-
-See [the Go stack](stack/go.md), which also says what it does not cover yet, or start from [a complete API](templates/go-api.md).
-
-### Models, data, and APIs: Python, when its libraries are the reason
-
-| Job                   | Default                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| Packages and checks   | uv, Ruff, ty, pytest, pip-audit                                                                 |
-| HTTP and API contract | FastAPI, which writes OpenAPI                                                                   |
-| Database              | [Postgres with SQLAlchemy, asyncpg, and Alembic](templates/python-postgres.md)                  |
-| Hosting               | Your server, for free, or [Cloudflare Containers](targets/cloudflare-containers.md) (paid plan) |
-
-See [the Python stack](stack/python.md), which also says what it does not cover yet, or start from [a complete API](templates/python-api.md).
-
-### Web app and API in one repository
-
-`apps/web` has the React frontend, and `apps/api` has the backend. The API publishes its contract, the web app gets validated types from it, and CI fails when a change in the API would break a screen. Start from [the template with Rust](templates/react-rust.md); [Go](templates/go-api.md#with-a-react-app) and [Python](templates/python-api.md#with-a-react-app) change two files.
-
-## How it works
-
-| Step           | What happens                                                                                                                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. Read**    | The agent reads a short guide: [React frontend](agents/frontend.md), [Rust](agents/rust.md), [Go](agents/go.md), or [Python](agents/python.md). Each rule is marked as required or a default. |
-| **2. Inspect** | It looks at your project and picks only the profiles that the project shows it needs.                                                                                                         |
-| **3. Plan**    | It lists the files it will change and the risks, and asks you first when the impact is not trivial.                                                                                           |
-| **4. Check**   | It runs your project's checks and the blueprint's checker, and reports what passed and what did not.                                                                                          |
-
-The guides and the checker take the versions and the names of packages from the same data. The checker proves that a file exists, that a version is inside its limits, and that a command is written in the project. With `--run`, it also runs the checks of the project. It [lists the documents](guides/agent-consumption.md) that a person must read, because it cannot say if they are true. We also [test the blueprint in real agents](evals/README.md#results) and publish the answers, including the ones that went wrong.
-
-For code rules that a linter can prove, the [Oxlint configuration](templates/oxlint.config.md) rejects banned packages, deep relative imports, class components, and environment variables that nobody validated.
+In TypeScript, the [Oxlint configuration](templates/oxlint.config.md) also reads the code. It rejects banned packages, deep relative imports, class components, and environment variables that nobody validated.
 
 ## Profiles
 
-A profile is a set of requirements for one kind of project. `core` always applies, and the others add to it. `production-service` does not work alone: add it to one of the others.
+A profile is a set of requirements for one kind of project. The [list of profiles](profiles/README.md) says when to use each one.
 
-| Your project                               | Profile                     |
-| ------------------------------------------ | --------------------------- |
-| Runs in the browser                        | `browser-app`               |
-| Is a React app that calls an API           | `networked-app`             |
-| Is a React app on Cloudflare Workers       | `cloudflare-worker-app`     |
-| Works offline or can be installed          | `pwa`                       |
-| Is a desktop app                           | `electron-app`, `tauri-app` |
-| Is a component library                     | `component-platform`        |
-| Has a visual contract in `DESIGN.md`       | `design-system`             |
-| Is a Rust API                              | `rust-api`                  |
-| Is a Rust tool, MCP server, or library     | `rust`                      |
-| Is a Go API                                | `go-api`                    |
-| Is a Go tool, operator, or library         | `go`                        |
-| Is an API in Python                        | `python-api`                |
-| Is a model, data work, or a Python library | `python`                    |
-| Is another kind of React and Vite project  | `frontend`                  |
-| Has real users, in any stack               | `production-service`        |
+| Choose                   | Profiles                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One for the project      | React: `browser-app`, `electron-app`, `tauri-app`, or `frontend` for another kind. API: `rust-api`, `go-api`, or `python-api`. Tool or library: `rust`, `go`, or `python` |
+| More for a React project | `networked-app` when it calls an API, `cloudflare-worker-app`, `pwa`, `component-platform`, `design-system`                                                               |
+| More for any project     | `production-service` when it has real users. It does not work alone                                                                                                       |
 
-If a requirement does not fit, record a decision (permanent) or a waiver (with an expiry date). See [how to use both](guides/agent-consumption.md#decisions).
+`core` always applies, and you do not write it.
+
+## For coding agents
+
+1. **Read little.** Start with [`llms.txt`](llms.txt), then read only the guide of the stack of the project: [React](agents/frontend.md), [Rust](agents/rust.md), [Go](agents/go.md), [Python](agents/python.md), or [any other](agents/any-stack.md). For a model that cannot open more files, [`llms-full.txt`](llms-full.txt) has these five guides in one file.
+2. **Inspect first.** Say the [stage](guides/project-stage.md) of the project, and choose only the profiles that it shows it needs.
+3. **Show the plan.** List the files that change, the risks, and how to go back. Ask when the impact is not trivial.
+4. **Check, and say what is missing.** Run the checks of the project and, in a stack that we cover, the checker with `--format json`. Report what you did not verify.
+5. **Stay inside the limits.** Change only what the person authorized. Do not record a decision on your own, and do not propose a migration that nobody asked for.
+
+The data is in [`stack.yaml`](stack.yaml) (versions and bans), [`agent-contract.json`](agent-contract.json) (rules), and [`profiles/`](profiles/) (requirements), each with [its schema](schemas/). The guides and the checker take the versions and the names of packages from there.
+
+## How we test what we recommend
+
+| What           | How                                                                                                                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Templates      | [CI](.github/workflows/blueprint-integrity.yml) builds projects from the code of the pages, starts them, and runs their checks. The same tests run again each week                                  |
+| Checker        | [Projects that must pass, and projects that must fail](scripts/test-conformance.mjs), for each requirement                                                                                          |
+| Real agents    | They answer [the same scenarios](evals/README.md#results). We publish the answers, also the wrong ones. More than half of the scenarios have none yet                                               |
+| A real product | [Remote Jobs for Devs](https://github.com/barrosohub/remote-jobs-for-devs) uses it. On 2026-12-25, 33 requirements counted as passed, 2 of them by a decision. None failed, and there was 1 warning |
+| Decisions      | Each one has [its reason and its date](DECISIONS.md)                                                                                                                                                |
+| This page      | CI [runs its first check](scripts/test-readme.mjs) with the newest code, and compares the report at the top with the real one                                                                       |
+
+We have not measured yet how much better an agent works with the blueprint than without it.
 
 ## Documentation
 
-| I want to                           | Read                                                                                                                                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Start a project                     | [React app](guides/new-project-setup.md), [Rust API](templates/rust-api.md), [Go API](templates/go-api.md), [Python API](templates/python-api.md), or [web and API](templates/react-rust.md) |
-| Copy a configuration that works     | [Templates](templates/)                                                                                                                                                                      |
-| Know why something was chosen       | [Decisions](DECISIONS.md) and [rationale](rationale/)                                                                                                                                        |
-| Use the checker in CI or a monorepo | [Agent-native consumption](guides/agent-consumption.md)                                                                                                                                      |
-| Review a change for security        | [Security review](guides/security-review.md)                                                                                                                                                 |
-| I installed a malicious package     | [What to do, in order](guides/malicious-package.md)                                                                                                                                          |
-| Upgrade from an older version       | [Migration paths](guides/migration-paths.md)                                                                                                                                                 |
-| Load everything into a model        | [`llms.txt`](llms.txt) (index) or [`llms-full.txt`](llms-full.txt) (all guides)                                                                                                              |
-| See what comes next                 | [Roadmap](backlog/ROADMAP.md) and [technologies under evaluation](backlog/under-evaluation.md)                                                                                               |
-
-This project was formerly `frontend-stack-blueprint`. If you use 3.x, see [how to upgrade to 4.0](guides/migration-paths.md#blueprint-34--40).
+| I want to                       | Read                                                                                           |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Know why something was chosen   | [Decisions](DECISIONS.md) and [rationale](rationale/)                                          |
+| Review a change for security    | [Security review](guides/security-review.md)                                                   |
+| I installed a malicious package | [What to do, in order](guides/malicious-package.md)                                            |
+| Upgrade from an older version   | [Migration paths](guides/migration-paths.md)                                                   |
+| See what comes next             | [Roadmap](backlog/ROADMAP.md) and [technologies under evaluation](backlog/under-evaluation.md) |
 
 ## Contributing
 

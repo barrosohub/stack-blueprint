@@ -219,7 +219,7 @@ IF version changed:
 IF technology added/removed:
 □ docs/adr/ (pnpm generate:agents writes DECISIONS.md), and rationale/why-*.md if the page exists
 □ backlog/deprecated.md or backlog/under-evaluation.md
-□ README.md (the tables of the stacks)
+□ README.md (the table of the stacks)
 ```
 
 ## Mandatory Drift Audit (Before Merge)

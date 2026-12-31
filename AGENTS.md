@@ -82,7 +82,8 @@ the commit types, and the version of each change.
 
 - `pnpm check` sees some forms of a version that disagrees with `stack.yaml`, such as an install command or `Vite ≥8.3.7`, in `stack/`,
   `targets/`, `templates/`, and `guides/`, except `migration-paths.md`. Search for the others yourself, with `git grep`.
-- The README and `CONTEXT.md` name only the major version of a package, as in "Vite 8", and lead to `guides/package-versions.md`.
+- The README and `CONTEXT.md` name only the major version of a package, as in "Vite 8", and lead to `guides/package-versions.md`. Only the
+  report at the start of the README has more, and `pnpm test:readme` compares it with the checker.
 - `pnpm check` also refuses:
   - a page name with a position or a version, such as `why-go-second.md`. A page of `rationale/` is `why-<subject>.md` or `<one>-vs-<other>.md`
   - a title in the header that is not the first heading
