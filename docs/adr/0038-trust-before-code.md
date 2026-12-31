@@ -1,6 +1,6 @@
 ---
 title: "ADR-064: Trust Comes Before the Code of a Project"
-version: "4.14.0"
+version: "4.15.0"
 updated: "2026-12-31"
 tier: 3
 ---
@@ -42,8 +42,7 @@ finish the idea:
 
 ## Consequences
 
-- An owner sees no new question in their own project. An agent with nobody to ask, as in CI, only reads when nobody told it that the project
-  is trusted.
+- An owner who said that they work on the project sees no new question. When nobody can answer, as in CI, an agent only reads the files, unless the request of the person names the code that they trust. That is never every pull request, and a stranger cannot say it in a title or in a comment.
 - A text is not a barrier: an agent can ignore it. Isolation, the least permissions, and a machine without secrets still matter, also with trust.
 - The command changes no file that the project has. npm writes in its own cache, and new files in `TMPDIR`, also when that is inside of the project.
 

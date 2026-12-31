@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.14.0"
+version: "4.15.0"
 updated: "2026-12-31"
 tier: 2
 ---
@@ -11,6 +11,33 @@ tier: 2
 
 **First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
 already decided to move.
+
+## Blueprint 4.14 → 4.15
+
+Configurations stay valid, and no project starts to fail. **If you use the blueprint with an agent, do the first two steps today.**
+
+1. **The skill:** in each project that has it, [install it again](../README.md#give-it-to-your-agent), and commit the change when the skill is in your
+   repository. When the computer cannot make a temporary folder, the command of 4.14.0 replaces the `package.json` of the project with `{}`.
+2. **The address of a guide in your `AGENTS.md`:** raise its number to `v4.15.0`. The guides of 4.14.0 have the same command.
+3. **A copy of the command,** for example in a script: [copy it again](agent-consumption.md#check-a-project-that-you-do-not-trust).
+4. **A CI that runs the checker:** raise `#v4.14.0` there before you raise `blueprint_version` in the configuration, because an older checker refuses a newer number.
+   For the pull requests of people that you do not know, use [the command for a project that you do not trust](agent-consumption.md#check-a-project-that-you-do-not-trust).
+5. **An agent that works with nobody to ask,** as in CI: it only reads the files, unless your request names the code that you trust. You can name the code that
+   your team already merged, as in a run on the main branch. **Never name every pull request.** The one of a stranger
+   [needs its own trust](../docs/adr/0038-trust-before-code.md), and a person gives it after they read the change. The rule is a text, and not a barrier: for these
+   pull requests, give the job no secrets and only read permissions, and give the agent no shell.
+
+### Get your file back
+
+When the old command wrote over your `package.json`, the file has only `{}`. Work in its folder.
+
+If you had staged your own change, run `git show :./package.json` first. When it shows your file, `git restore package.json` brings it back, and you can stop here.
+If not:
+
+1. Find the last good commit: `git log --oneline -- package.json`.
+2. Bring the file back: `git restore --source=<commit> --staged --worktree package.json`. This also discards what you staged in that file.
+
+What you changed and never staged or committed is not in Git: look in the history of your editor. If the project had no `package.json`, delete the new one.
 
 ## Blueprint 4.13 → 4.14
 
@@ -338,7 +365,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

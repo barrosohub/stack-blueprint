@@ -1,6 +1,6 @@
 ---
 title: "Frontend Core: TypeScript, React, Routing"
-version: "4.14.0"
+version: "4.15.0"
 updated: "2026-12-31"
 tier: 1
 ---

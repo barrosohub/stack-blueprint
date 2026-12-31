@@ -1,6 +1,6 @@
 ---
 title: "Roadmap"
-version: "4.14.0"
+version: "4.15.0"
 updated: "2026-12-31"
 tier: 4
 ---
@@ -9,7 +9,13 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.14.0 (2026-12-31)
+## Current: v4.15.0 (2026-12-31)
+
+- [x] **The command for agents cannot touch the files of a project,** also without a temporary folder. A test [runs it](../scripts/test-agent-commands.mjs) in each shell
+- [x] **[Trust comes before the code of a project](../docs/adr/0038-trust-before-code.md):** an agent installs and runs only what the person trusts
+- [x] **The examples of the pages run against the checker,** with this version and with the last release
+
+## Previous: v4.14.0 (2026-12-31)
 
 - [x] **An agent checks a project without running its programs:** the [safe command](../guides/agent-consumption.md#check-a-project-that-you-do-not-trust), in the skill and in each guide
 - [x] **Safer APIs:** private answers stay out of shared caches, and the [Rust template](../templates/rust-api.md#srcguardrs) has the protections of Go and Python
