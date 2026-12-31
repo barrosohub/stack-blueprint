@@ -1,8 +1,8 @@
 // Runs the command that each page gives to an agent, with a false `npx`, in a project that somebody works on. It looks at what
 // happens and not at the text, also when the computer cannot make a temporary folder.
 //
-// A wrong command must not reach this computer. It gets a home folder of its own, and a PATH that has only what the
-// command needs, so the real `npx` does not start.
+// A wrong command gets a home folder of its own, and a PATH that has only what the command needs, so the real `npx` does not
+// start. One with an absolute path can still write there: read a new command before you run this.
 import { deepStrictEqual as equal, notEqual, ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -158,6 +158,7 @@ try {
   }
 
   // The real npm, without the network, in a temporary folder inside of a project that wants to run a program.
+  ok(placeOf("npx"), "this test needs npm, which comes with Node.js");
   const hostile = inside("hostile");
   mkdirSync(resolve(hostile, "temporary"), { recursive: true });
   writeFileSync(
@@ -177,6 +178,7 @@ try {
       // Some managers of versions need the home folder to find npm. The commands already proved that they write nothing there.
       env: {
         ...process.env,
+        npm_config_script_shell: undefined,
         TMPDIR: resolve(hostile, "temporary"),
         npm_config_cache: inside("cache"),
         npm_config_userconfig: inside("npmrc"),

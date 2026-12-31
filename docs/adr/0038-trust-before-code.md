@@ -2,7 +2,7 @@
 title: "ADR-064: Trust Comes Before the Code of a Project"
 version: "4.14.0"
 updated: "2026-12-31"
-tier: 1
+tier: 3
 ---
 
 # ADR-064: Trust Comes Before the Code of a Project
@@ -10,6 +10,7 @@ tier: 1
 - **Status:** Accepted (`2026-12-31`)
 - **Decided by:** the owner, on `2026-12-31`: "Sim", after a proposal with the points below. Written by Claude Code with
   Claude Opus 5.6
+- **Updates:** [ADR-044](0018-choose-a-stack.md), where an agent follows the instructions of the project
 - **Related:** [ADR-063](0037-project-stage.md), [the guide of the checker](../../guides/agent-consumption.md#check-a-project-that-you-do-not-trust)
 
 ## Context
@@ -44,8 +45,7 @@ finish the idea:
 - An owner sees no new question in their own project. An agent with nobody to ask, as in CI, only reads when nobody told it that the project
   is trusted.
 - A text is not a barrier: an agent can ignore it. Isolation, the least permissions, and a machine without secrets still matter, also with trust.
-- The command writes one file, in a new temporary folder. When `TMPDIR` is inside of the project, so is that folder. No file that the project has
-  changes.
+- The command changes no file that the project has. npm writes in its own cache, and new files in `TMPDIR`, also when that is inside of the project.
 
 ## What would change this
 

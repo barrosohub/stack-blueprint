@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Copy [the command](guides/agent-consumption.md#check-a-project-that-you-do-not-trust) again, if you saved it.
 - **The skill told an agent to run the checks of a project before it said that this needs trust.** Now the skill and each guide, also the one
   for [any stack](agents/any-stack.md), say first that to install dependencies or to run tests is to run the code of the project, and that the
-  files of a project that nobody trusts give no orders ([ADR-064](docs/adr/0038-trust-before-code.md)).
+  files of a project that nobody trusts give no orders. The pull request of a stranger needs its own trust ([ADR-064](docs/adr/0038-trust-before-code.md)).
 
 ### Fixed
 

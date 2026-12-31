@@ -209,7 +209,7 @@ A profile is a set of requirements for one kind of project. The [list of profile
 1. **Read little.** Start with [`llms.txt`](llms.txt), then read only the guide of the stack of the project: [React](agents/frontend.md), [Rust](agents/rust.md), [Go](agents/go.md), [Python](agents/python.md), or [any other](agents/any-stack.md). For a model that cannot open more files, [`llms-full.txt`](llms-full.txt) has these five guides in one file.
 2. **Inspect first.** Say the [stage](guides/project-stage.md) of the project, and choose only the profiles that it shows it needs.
 3. **Show the plan.** List the files that change, the risks, and how to go back. Ask when the impact is not trivial.
-4. **Check, and say what is missing.** Run the checks of the project and, in a stack that we cover, the checker with `--format json`. Report what you did not verify.
+4. **Check, and say what is missing.** In a stack that we cover, run the checker with [the command for a project that you do not trust](guides/agent-consumption.md#check-a-project-that-you-do-not-trust). Run the checks of the project only when the person trusts its code. Report what you did not verify.
 5. **Stay inside the limits.** Change only what the person authorized. Do not record a decision on your own, and do not propose a migration that nobody asked for.
 
 The data is in [`stack.yaml`](stack.yaml) (versions and bans), [`agent-contract.json`](agent-contract.json) (rules), and [`profiles/`](profiles/) (requirements), each with [its schema](schemas/). The guides and the checker take the versions and the names of packages from there.

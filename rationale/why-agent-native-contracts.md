@@ -43,7 +43,7 @@ must resolve to at least one stack profile. The skill is now
 `apply-stack-blueprint` (formerly `apply-frontend-blueprint`).
 
 `core` always applies. Every other profile and dependency remains capability-gated.
-Project-local user instructions retain precedence; conflicts are surfaced rather
+The instructions of a project that the user trusts retain precedence; conflicts are surfaced rather
 than silently overwritten.
 
 ## Alternatives Considered

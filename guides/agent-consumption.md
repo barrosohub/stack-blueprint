@@ -51,7 +51,7 @@ stack profile, `rust-api` inherits `rust`, `go-api` inherits `go`, and `python-a
 npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 check --project <project>
 ```
 
-An agent always starts it [outside of the repository](#check-a-project-that-you-do-not-trust). npm 12 blocks packages from Git unless you allow them; older versions accept the same option. No clone is needed. Pin a release tag or a commit in CI, for example
+An agent always starts it [in a temporary folder](#check-a-project-that-you-do-not-trust). npm 12 blocks packages from Git unless you allow them; older versions accept the same option. No clone is needed. Pin a release tag or a commit in CI, for example
 `github:barrosohub/stack-blueprint#<tag>`, so a blueprint update cannot change your
 result without a review.
 
@@ -78,7 +78,7 @@ Use `--run` only on projects you trust, because it executes their code.
 
 ### Check a project that you do not trust
 
-Start `npx` in a new temporary folder, and the first time without `--run`. Inside of the repository, npm obeys its `.npmrc`, and one line there can
+Start `npx` in a new temporary folder, and never with `--run` while you do not trust the code. Inside of the repository, npm obeys its `.npmrc`, and one line there can
 run a program before the checker starts. In a monorepo, a folder beside the project is still inside. npm also looks in the folders above, until it finds a
 `package.json`, so the new folder gets its own.
 
