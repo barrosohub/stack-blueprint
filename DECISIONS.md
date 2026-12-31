@@ -78,6 +78,7 @@ first 26 have no file there. ADR-060 is kept for a proposal under review.
 | ADR-061 | Apache 2.0, and Also MIT for What You Copy                      | 2026-12-28 | [0035-license.md](docs/adr/0035-license.md)                                                                                                 |
 | ADR-062 | Scan the Workflows with zizmor                                  | 2026-12-28 | [0036-scan-workflows.md](docs/adr/0036-scan-workflows.md)                                                                                   |
 | ADR-063 | The Stage of the Project Comes First                            | 2026-12-29 | [0037-project-stage.md](docs/adr/0037-project-stage.md)                                                                                     |
+| ADR-064 | Trust Comes Before the Code of a Project                        | 2026-12-31 | [0038-trust-before-code.md](docs/adr/0038-trust-before-code.md)                                                                             |
 
 <!-- /decisions -->
 

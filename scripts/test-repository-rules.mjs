@@ -314,13 +314,14 @@ for (const [text, ...expected] of [
 }
 
 // The command of an agent is safe as it is, because the agent can lose a `cd` of an earlier call, or forget a sentence.
-const start = `cd "$(mktemp -d)" && echo '{}' > package.json && `;
-const npx = "npx --yes github:barrosohub/stack-blueprint#v4.13.0";
+const start = `(d=$(mktemp -d) && echo '{}' > "\${d:?}/package.json" && cd "$d" && `;
+const npx =
+  "npx --workspaces=false --yes github:barrosohub/stack-blueprint#v4.13.0";
 const check = `${npx} check --project "<absolute path>" --format json`;
 for (const text of [
   start + check,
   `   ${start}${npx} package npm <name>`,
-  `${start}npx --yes \\\n  github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path>"`,
+  `${start}npx --workspaces=false --yes \\\n  github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path>"`,
   "The checker of the Stack Blueprint reads files.",
 ])
   equal(startProblems(text), [], text);
@@ -335,6 +336,11 @@ for (const text of [
   `${start}${npx} check --project .`,
   `${start}${npx} check --format json --project=.`,
   `${start}${npx} check`,
+  `${start}${check} --run`,
+  // Inside of a workspace, this one obeys the project.
+  start + check.replace(" --workspaces=false", ""),
+  // Without a temporary folder, this one writes in the project.
+  `cd "$(mktemp -d)" && echo '{}' > package.json && ${check}`,
 ])
   equal(startProblems(text).length, 1, text);
 

@@ -95,7 +95,8 @@ the commit types, and the version of each change.
   - a rule that only one of Rust, Go, and Python has, without a reason in `scripts/lib/sibling-rules.mjs`
   - some forms of a ban of an npm library in a page that does not say for which projects, and a gap of a language that already has a template
   - an example of `blueprint.config.json` without a case in `scripts/test-examples.mjs`
-  - an address of a release that leads to a page that is not here, and a text for agents that starts the checker without saying where
+  - an address of a release that leads to a page that is not here, and a text for agents that starts the checker without saying where, or
+    with `--run`
 - When you rename a page, keep a short one at the old address until the next major version, and add it to `scripts/lib/page-names.mjs`.
 - Record architecture decisions in `docs/adr/`, with who decided. When a decision changes another, that one says so. The index in
   `DECISIONS.md` is generated.

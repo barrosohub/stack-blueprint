@@ -8,7 +8,8 @@ tier: 3
 # ADR-044: React for the Web, Rust First for the Backend
 
 - **Status:** Accepted (`2026-12-25`)
-- **Updated by:** [ADR-054](0028-go-second-backend-language.md): Go comes between Rust and Python
+- **Updated by:** [ADR-054](0028-go-second-backend-language.md): Go comes between Rust and Python.
+  [ADR-064](0038-trust-before-code.md): the instructions of a project count only when the user trusts it
 - **Related:** [Why Rust first](../../rationale/why-rust.md), [Why React](../../rationale/why-react.md),
   [ADR-038](0012-python-stack-foundation.md)
 

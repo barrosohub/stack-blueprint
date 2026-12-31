@@ -1398,7 +1398,7 @@ try {
       .filter(({ activation }) => activation.mode === "stack")
       .map(({ id }) => id);
     throw new Error(
-      `No stack profile selected; add one of: ${stackIds.join(", ")}. If the project uses none of these stacks, do not add a profile: follow the project's own instructions.`,
+      `No stack profile selected; add one of: ${stackIds.join(", ")}. If the project uses none of these stacks, do not add a profile: see ${blueprintPage("agents/any-stack.md")}`,
     );
   }
   const waivers = withCurrentIds(config.waivers ?? [], profileCatalog);
