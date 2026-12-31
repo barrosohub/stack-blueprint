@@ -1,6 +1,6 @@
 ---
 title: "ADR-065: A Protection Needs Evidence From Outside of Itself"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 3
 ---

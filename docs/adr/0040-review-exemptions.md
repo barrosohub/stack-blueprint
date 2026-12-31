@@ -1,6 +1,6 @@
 ---
 title: "ADR-066: Nobody Exempts Their Own Change From Review"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 3
 ---

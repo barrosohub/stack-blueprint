@@ -1,6 +1,6 @@
 ---
 title: "ADR-067: Who Uses the Frontend Profile"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 3
 ---

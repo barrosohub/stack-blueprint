@@ -1,6 +1,6 @@
 ---
 title: "Migration Paths"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 2
 ---
@@ -11,6 +11,14 @@ tier: 2
 
 **First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
 already decided to move.
+
+## Blueprint 4.15.0 → 4.15.1
+
+Nothing to change. Configurations stay valid, and the checker did not change.
+
+- **If you use the skill,** [install it again](../README.md#give-it-to-your-agent) when you can. It now says who uses the profile `frontend` in one place.
+- **A project in TypeScript with no user interface,** such as an API or a command-line tool, can now use `frontend`, with [a decision](agent-consumption.md#decisions) for each of `frontend.react`,
+  `frontend.vite`, and `frontend.vite-config` that it does not have ([ADR-067](../docs/adr/0041-frontend-profile-scope.md)).
 
 ## Blueprint 4.14 → 4.15
 
@@ -365,7 +373,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.1 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 

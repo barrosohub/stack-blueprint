@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.15.1] — 2026-12-31
+
 ### Fixed
 
 - **One answer to who uses the profile `frontend`** ([ADR-067](docs/adr/0041-frontend-profile-scope.md)): React code for the web or a desktop app, with or without a screen, and also TypeScript with no user interface, such as

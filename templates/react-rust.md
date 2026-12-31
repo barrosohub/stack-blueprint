@@ -1,6 +1,6 @@
 ---
 title: "React and Rust in One Repository"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 2
 ---
@@ -458,8 +458,8 @@ Each app has its own `blueprint.config.json`, because each has its own stack:
 | `apps/api` | `rust-api` and `production-service`                      |
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project apps/web
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project apps/api
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.1 check --project apps/web
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.1 check --project apps/api
 ```
 
 The checker finds the lockfile and the workflow in the root. Select `cloudflare-worker-app` for `apps/web`

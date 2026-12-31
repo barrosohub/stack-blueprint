@@ -1,6 +1,6 @@
 ---
 title: "Roadmap"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 4
 ---
@@ -9,7 +9,11 @@ tier: 4
 
 The [manifesto](../MANIFESTO.md) decides what comes first.
 
-## Current: v4.15.0 (2026-12-31)
+## Current: v4.15.1 (2026-12-31)
+
+- [x] **[One answer to who uses the profile `frontend`](../docs/adr/0041-frontend-profile-scope.md):** React, and TypeScript with no user interface
+
+## Previous: v4.15.0 (2026-12-31)
 
 - [x] **The command for agents cannot touch the files of a project,** also without a temporary folder. A test [runs it](../scripts/test-agent-commands.mjs) in each shell
 - [x] **[Trust comes before the code of a project](../docs/adr/0038-trust-before-code.md):** an agent installs and runs only what the person trusts

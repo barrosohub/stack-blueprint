@@ -1,6 +1,6 @@
 ---
 title: "Security & Supply Chain"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 1
 scope: "mandatory"
@@ -94,7 +94,7 @@ repository, because `npx` [obeys its `.npmrc`](../guides/agent-consumption.md#ch
 [the skill](../skills/apply-stack-blueprint/SKILL.md). This one is for a person:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 package npm zod react-hook-form
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.1 package npm zod react-hook-form
 ```
 
 It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost. The exit code is the answer:
