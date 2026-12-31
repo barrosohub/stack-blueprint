@@ -19,6 +19,12 @@ import { recommendedPackages } from "./lib/watching.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
 
+function stopWithFailures() {
+  console.error("Blueprint integrity check failed:\n");
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exit(1);
+}
+
 function read(path) {
   return readFileSync(resolve(root, path), "utf8");
 }
@@ -293,17 +299,20 @@ const frontmatterDirs = [
   "rationale",
   "templates",
 ];
-// No index and no check looks below these folders, so a page there would be in none. The rest of this file reads only files.
-const foldersOfPages = frontmatterDirs.flatMap((dir) =>
+// The index has only the files of these folders, and the rest of this file reads only files. So a folder, or a link to one, stops here.
+const notFiles = frontmatterDirs.flatMap((dir) =>
   readdirSync(resolve(root, dir), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => !entry.isFile())
     .map(({ name }) => `${dir}/${name}`),
 );
-if (foldersOfPages.length > 0) {
-  console.error(
-    `Blueprint integrity check failed:\n\n${foldersOfPages.map((path) => `- ${path}: this is a folder. Put its pages in the folder above`).join("\n")}`,
+if (notFiles.length > 0) {
+  failures.push(
+    ...notFiles.map(
+      (path) =>
+        `${path}: this is not a file, so no index has its pages. Put each page in the folder above`,
+    ),
   );
-  process.exit(1);
+  stopWithFailures();
 }
 for (const dir of frontmatterDirs) {
   for (const name of readdirSync(resolve(root, dir)).sort()) {
@@ -649,11 +658,7 @@ for (const absolutePath of walk(root)) {
   }
 }
 
-if (failures.length > 0) {
-  console.error("Blueprint integrity check failed:\n");
-  for (const failure of failures) console.error(`- ${failure}`);
-  process.exit(1);
-}
+if (failures.length > 0) stopWithFailures();
 
 console.log(
   `Blueprint integrity OK: v${version}, ${agentFiles.length} agent files, internal links valid.`,

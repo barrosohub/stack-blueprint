@@ -87,7 +87,7 @@ export function kindProblems(pages, lists = kinds, names = languages) {
       if (places.length === 1) return [];
       return places.length === 0
         ? [
-            `${path}: say for which projects it is, with a line in scripts/lib/page-kinds.mjs`,
+            `${path}: say for which projects it is. Start its name with a language, such as rust-, or add a line in scripts/lib/page-kinds.mjs`,
           ]
         : [`${path}: it has more than one place: ${places.join(", ")}`];
     }),
@@ -95,7 +95,7 @@ export function kindProblems(pages, lists = kinds, names = languages) {
       .filter((path) => !pages.includes(path))
       .map(
         (path) =>
-          `${path}: scripts/lib/page-kinds.mjs has it, and it is missing`,
+          `${path}: this page has no place in the index any more. Take its line out of scripts/lib/page-kinds.mjs`,
       ),
   ];
 }

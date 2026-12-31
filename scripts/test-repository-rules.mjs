@@ -11,6 +11,8 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -86,7 +88,7 @@ for (const [pages, problem] of [
   // A name that only starts with the letters of a language is another name.
   [[...known, "stack/google.md"], /^stack\/google\.md: .*for which projects/],
   [[...known, "stack/rusty-tools.md"], /^stack\/rusty-tools\.md: /],
-  [known.slice(1), /^stack\/ui\.md: .* missing/],
+  [known.slice(1), /^stack\/ui\.md: .*Take its line out/],
 ]) {
   const found = kindProblems(pages, kinds, languages);
   equal(found.length, 1, pages.join());
@@ -96,7 +98,7 @@ match(
   kindProblems(known, { ...kinds, Other: ["stack/ui.md"] }, languages)[0],
   /^stack\/ui\.md: .*Web.*Other/,
 );
-// A page of a language that also has a line in a list, as templates/react-rust.md could, has one place.
+// A page with a language at the start of its name has no line in a list.
 match(
   kindProblems(
     known,
@@ -549,26 +551,41 @@ try {
   rmSync(folder, { recursive: true, force: true });
 }
 
-// The real scripts stop, say what to do, and write nothing.
+// The real scripts stop, say what to do, and write nothing. "unknown" is no language, so a new language does not change this test.
 await withRepositoryCopy(({ copy, run }) => {
   const index = () => readFileSync(copy("llms.txt"), "utf8");
-  const before = index();
   const generate = () => run("generate-agent-entrypoints.mjs", "--write");
-  cpSync(copy("stack/dates.md"), copy("stack/kotlin.md"));
+  writeFileSync(copy("llms.txt"), "old");
+  cpSync(copy("stack/dates.md"), copy("stack/unknown.md"));
   const unknown = generate();
-  equal(unknown.status, 1);
-  match(unknown.stderr, /stack\/kotlin\.md: say for which projects it is/);
-  equal(index(), before);
+  equal(unknown.status, 1, unknown.stderr);
+  match(unknown.stderr, /stack\/unknown\.md: say for which projects it is/);
+  equal(index(), "old");
   // The same page with a language in its name has a place.
-  renameSync(copy("stack/kotlin.md"), copy("stack/go-dates.md"));
+  renameSync(copy("stack/unknown.md"), copy("stack/go-dates.md"));
   equal(generate().stderr, "");
   match(index(), /### Go\n\n[^#]*\(stack\/go-dates\.md\)/);
 
+  // A folder, and a link to one, together with what was already wrong.
   mkdirSync(copy("stack/web"));
   renameSync(copy("stack/go-dates.md"), copy("stack/web/dates.md"));
+  symlinkSync(copy("guides"), copy("templates/linked"));
+  writeFileSync(
+    copy("package.json"),
+    JSON.stringify({
+      ...JSON.parse(readFileSync(copy("package.json"))),
+      version: "0.0.1",
+    }),
+  );
   const { status, stderr } = run("check-blueprint.mjs");
-  equal(status, 1);
-  match(stderr, /stack\/web: this is a folder/);
+  equal(status, 1, stderr);
+  for (const expected of [
+    /^- Version drift: /m,
+    /^- stack\/web: this is not a file/m,
+    /^- templates\/linked: this is not a file/m,
+  ])
+    match(stderr, expected);
+  equal(/^\s+at /m.test(stderr), false, stderr);
 });
 
 console.log("Repository rules OK.");

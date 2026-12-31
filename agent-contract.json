@@ -154,7 +154,7 @@
       "id": "frontend.vite-first",
       "stack": "frontend",
       "level": "required",
-      "rule": "Use Vite 8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler or the framework that it has, such as webpack or Next.js, when its owner records the decisions. For a project with Next.js, read this first: https://github.com/barrosohub/stack-blueprint/blob/main/guides/nextjs.md.",
+      "rule": "Use Vite 8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler or the framework that it has, such as webpack or Next.js, when its owner records the decisions.",
       "verified_by": ["checker"]
     },
     {

@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- The guide for agents of a web project leads to [Next.js: stay or leave](guides/nextjs.md). Before, only the pages for people did.
-
 ## [4.15.0] — 2026-12-31
 
 ### Added
