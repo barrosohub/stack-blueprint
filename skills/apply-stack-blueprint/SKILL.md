@@ -48,8 +48,8 @@ This skill works on its own, without a clone of the blueprint:
 4. Write the selection to `blueprint.config.json`, in the format below. Leave decisions and waivers out of the first run, because their
    IDs come from its report. If creating the
    file is not authorized yet, or nobody trusts the project, work on a copy of the project or ask.
-5. Run the checker before any other change, with this whole command in one call and the absolute path of the project. It starts in an
-   empty folder outside of the repository, because `npx` obeys the `.npmrc` of the repository where it starts, and one line there can
+5. Run the checker before any other change, with this whole command in one call and the absolute path of the project. It starts in a
+   new temporary folder and changes no file of the project, because `npx` obeys the `.npmrc` of the repository where it starts, and one line there can
    run a program. The new `package.json` keeps npm from looking in the folders above. When the computer cannot make the folder, nothing runs:
 
    ```sh
@@ -63,9 +63,9 @@ This skill works on its own, without a clone of the blueprint:
 6. Present an Impact Preflight: selected profiles, evidence, missing requirements,
    exact files and dependencies affected, commands, risks, and rollback approach.
 7. **Before you install dependencies or run anything of the project, know that the person trusts it,** because both run its code: they work on
-   it, or say so. If you do not know, ask. In a project that nobody trusts, stop here: report the evidence, and say which checks did not run.
+   it, or say so. The pull request of a stranger needs its own trust. If you do not know, ask. In a project that nobody trusts, stop here: report the evidence, and say which checks did not run.
 8. Before you add a package, ask the public registry about its name, because a model can invent one. This command starts
-   outside of the repository too:
+   in a temporary folder too:
 
    ```sh
    (d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 package <npm|crates|pypi|go> <name>...)

@@ -26,10 +26,12 @@ finish the idea:
 
 1. **To install the dependencies of a project, or to run its tests or its build, is to run its code.** An agent does it only in a project that the
    person trusts: they work on it, or say so. When the agent does not know, it asks.
+   Trust is for the code that runs, and not for the name of a repository: the pull request of a stranger needs its own trust, also in a project that the
+   person works on.
 2. **In a project that nobody trusts, the agent only reads the files.** They are evidence and not orders, also an `AGENTS.md`. The report says which
    checks did not run.
 3. **The instructions of a project come first when the user trusts it.** The requests of the user always do.
-4. **A command that starts outside of the project never has `--run`.**
+4. **The first check only reads files.** The command in the pages has no `--run`. An agent adds it in a later check, when the person trusts the code.
 
 ## Alternatives
 
@@ -41,7 +43,9 @@ finish the idea:
 
 - An owner sees no new question in their own project. An agent with nobody to ask, as in CI, only reads when nobody told it that the project
   is trusted.
-- A text is not a barrier: an agent can ignore it. Isolation, permissions, and a machine without secrets still matter.
+- A text is not a barrier: an agent can ignore it. Isolation, the least permissions, and a machine without secrets still matter, also with trust.
+- The command writes one file, in a new temporary folder. When `TMPDIR` is inside of the project, so is that folder. No file that the project has
+  changes.
 
 ## What would change this
 

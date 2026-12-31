@@ -37,9 +37,7 @@ export function startProblems(text) {
         ? ['the command needs --project "<absolute path>"']
         : []),
       ...(/ --run\b/.test(line)
-        ? [
-            "a command that starts outside of the project runs none of its code: take --run out",
-          ]
+        ? ["the first check only reads files: take --run out"]
         : []),
     ]);
 }

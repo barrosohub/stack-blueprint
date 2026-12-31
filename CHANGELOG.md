@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **The command of 4.14.0 for agents could replace the `package.json` of a project with `{}`.** It happened when the computer could not make a temporary
-  folder, for example on a full disk. Now nothing runs in that case. When the temporary folder was inside of the project, `npx` could also still
-  run a program of the project. **If you use the blueprint with an agent:**
+  folder, for example on a full disk. Now nothing runs in that case, and the command changes no file that the project has. When the temporary folder was inside of
+  the project, `npx` could also still run a program of it, and now it does not. **If you use the blueprint with an agent:**
   - Install the [skill](README.md#give-it-to-your-agent) again.
   - Raise the number in the address of the guide, if your `AGENTS.md` has `v4.14.0`.
   - Copy [the command](guides/agent-consumption.md#check-a-project-that-you-do-not-trust) again, if you saved it.

@@ -190,8 +190,14 @@ try {
       return `${start} -c 'echo only this')`;
     }),
   );
+  const files = ["package.json", ".npmrc", "program"];
+  const contents = () =>
+    files.map((name) => readFileSync(resolve(hostile, name), "utf8"));
+  const before = contents();
   for (const command of withoutChecker) {
     equal(answerOf(command), "only this", command);
+    equal(contents(), before, command);
+    equal(readdirSync(hostile).sort(), [...files, "temporary"].sort(), command);
   }
   // Without the option, the program runs. If not, this case proves nothing.
   equal(

@@ -264,7 +264,7 @@ ${table(
 
 ## Check the project
 
-Use this whole command in one call. It starts in an empty folder outside of the repository, because \`npx\` obeys the \`.npmrc\` of the
+Use this whole command in one call. It starts in a new temporary folder and changes no file of the project, because \`npx\` obeys the \`.npmrc\` of the
 repository where it starts, and one line there can run a program. The new \`package.json\` keeps npm from looking in the folders above. When the computer cannot make the folder, nothing runs.
 
 \`\`\`sh

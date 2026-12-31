@@ -78,10 +78,12 @@ Use `--run` only on projects you trust, because it executes their code.
 
 ### Check a project that you do not trust
 
-Start `npx` outside of its repository, in an empty folder, also without `--run`. Inside, npm obeys the `.npmrc` of the repository, and one
-line there can run a program before the checker starts. In a monorepo, a folder beside the project is still inside. npm also looks in the folders above, until it finds a
-`package.json`, so the empty folder gets its own. `--workspaces=false` is for a temporary folder that is inside of the project. When the computer cannot
-make the folder, nothing runs:
+Start `npx` in a new temporary folder, and the first time without `--run`. Inside of the repository, npm obeys its `.npmrc`, and one line there can
+run a program before the checker starts. In a monorepo, a folder beside the project is still inside. npm also looks in the folders above, until it finds a
+`package.json`, so the new folder gets its own.
+
+The command changes no file that the project has. When the computer cannot make the folder, nothing runs. When `TMPDIR` is inside of the project, the new
+folder is there too, and `--workspaces=false` keeps npm from obeying the project:
 
 ```sh
 (d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 check --project "<absolute path of the project>")
