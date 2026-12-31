@@ -92,7 +92,7 @@ the commit types, and the version of each change.
   report at the start of the README has more, and `pnpm test:readme` compares it with the checker.
 - `pnpm check` also refuses:
   - a page name with a position or a version, such as `why-go-second.md`. A page of `rationale/` is `why-<subject>.md` or `<one>-vs-<other>.md`
-  - a title in the header that is not the first heading
+  - a title in the header that is not the first heading, and a folder inside of a folder of pages
   - a decision without a date, without who decided, or that changes another one that does not say so
   - in `stack.yaml`: a new word of `status`, a field that `schemas/stack.schema.json` does not have, a tested version outside of its range, a command that
     installs another version, two versions of the same package, a minimum below the correction that its note names, and a file that does not exist. CI also
@@ -103,6 +103,8 @@ the commit types, and the version of each change.
   - an example of `blueprint.config.json` without a case in `scripts/test-examples.mjs`
   - an address of a release that leads to a page that is not here, and a text for agents that starts the checker without saying where, or
     with `--run`
+- A new page of `stack/` or `templates/` says for which projects it is: a language at the start of its name, such as `rust-api.md`, or a line in
+  `scripts/lib/page-kinds.mjs`. Without it, `pnpm generate:agents` stops.
 - When you rename a page, keep a short one at the old address until the next major version, and add it to `scripts/lib/page-names.mjs`.
 - Record architecture decisions in `docs/adr/`, with who decided. When a decision changes another, that one says so. The index in
   `DECISIONS.md` is generated.

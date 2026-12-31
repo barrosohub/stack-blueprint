@@ -31,7 +31,7 @@ vulnerabilities and a supported version are security, and not a choice of tool.
 - Organize code by feature in `src/features/`, not by file type.
 - Import across folders with the `@/*` alias, never with deep relative paths.
 - Keep business logic in hooks and plain functions, not in components.
-- Use Vite 8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler or the framework that it has, such as webpack or Next.js, when its owner records the decisions.
+- Use Vite 8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler or the framework that it has, such as webpack or Next.js, when its owner records the decisions. For a project with Next.js, read this first: https://github.com/barrosohub/stack-blueprint/blob/v4.15.0/guides/nextjs.md.
 - Prefer GA Rust/native-compiled tooling on the build and test critical path; keep pre-1.0 or beta tools under evaluation until their promotion gates pass.
 - Deploy every web front-end to Cloudflare first: Workers Static Assets with Wrangler, plus @cloudflare/vite-plugin when a Worker runtime is needed, is the mandatory top-priority default target; use Cloudflare Pages only for existing projects, and Vercel, Netlify, or any other host only on explicit developer request or a recorded constraint that rules Cloudflare out.
 - Write tests for hooks and utilities, and make CI run typecheck, lint, unit tests, and the production build.

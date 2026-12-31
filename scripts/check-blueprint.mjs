@@ -293,6 +293,18 @@ const frontmatterDirs = [
   "rationale",
   "templates",
 ];
+// No index and no check looks below these folders, so a page there would be in none. The rest of this file reads only files.
+const foldersOfPages = frontmatterDirs.flatMap((dir) =>
+  readdirSync(resolve(root, dir), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map(({ name }) => `${dir}/${name}`),
+);
+if (foldersOfPages.length > 0) {
+  console.error(
+    `Blueprint integrity check failed:\n\n${foldersOfPages.map((path) => `- ${path}: this is a folder. Put its pages in the folder above`).join("\n")}`,
+  );
+  process.exit(1);
+}
 for (const dir of frontmatterDirs) {
   for (const name of readdirSync(resolve(root, dir)).sort()) {
     if (!name.endsWith(".md")) continue;

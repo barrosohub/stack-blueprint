@@ -8,6 +8,7 @@ import YAML from "yaml";
 import { SAFE_START } from "./lib/release-addresses.mjs";
 import { decisionRows, readDecisions } from "./lib/decision-records.mjs";
 import { titleInHeader } from "./lib/markdown.mjs";
+import { kindProblems, pagesByKind } from "./lib/page-kinds.mjs";
 import { oldAddresses } from "./lib/page-names.mjs";
 import { withVersionTables } from "./lib/version-tables.mjs";
 
@@ -342,63 +343,28 @@ function titleOf(path) {
   }
 }
 
-function titles(directory) {
-  return readdirSync(resolve(root, directory))
-    .filter(
-      (name) =>
-        name.endsWith(".md") && !oldAddresses.includes(`${directory}/${name}`),
-    )
-    .sort()
-    .map((name) => {
-      const path = `${directory}/${name}`;
-      const title = titleOf(path) ?? read(path).match(/^# (.+)$/m)?.[1];
-      return `- [${title}](${path})`;
-    })
-    .join("\n");
+const pagesOf = (directory) =>
+  readdirSync(resolve(root, directory))
+    .map((name) => `${directory}/${name}`)
+    .filter((path) => path.endsWith(".md") && !oldAddresses.includes(path))
+    .sort();
+
+function linkTo(path) {
+  const title = titleOf(path) ?? read(path).match(/^# (.+)$/m)?.[1];
+  return `- [${title}](${path})`;
 }
 
-// The name of a file says its language, as in `rust-api.md`. These pages are for more than one stack, and the others are for React.
-const everyStack = new Set([
-  "stack/agent-records.md",
-  "stack/agents.md",
-  "stack/databases.md",
-  "stack/email.md",
-  "stack/managed-services.md",
-  "stack/messaging.md",
-  "stack/observability.md",
-  "stack/reliability.md",
-  "stack/security.md",
-  "stack/vector-search.md",
-  "templates/dependabot.yml.md",
-  "templates/performance-budgets.md",
-  "templates/react-rust.md",
-  "templates/security-review-ci.md",
-  "templates/threat-model.md",
-]);
-const languages = { rust: "Rust", go: "Go", python: "Python" };
+const titles = (directory) => pagesOf(directory).map(linkTo).join("\n");
+
+const misplaced = kindProblems([...pagesOf("stack"), ...pagesOf("templates")]);
+if (misplaced.length > 0) {
+  console.error(misplaced.map((problem) => `- ${problem}`).join("\n"));
+  process.exit(1);
+}
 
 function titlesByStack(directory) {
-  const groups = Object.fromEntries(
-    ["React and TypeScript", ...Object.values(languages), "Every stack"].map(
-      (name) => [name, []],
-    ),
-  );
-  const links = titles(directory).split("\n");
-  for (const path of everyStack) {
-    if (
-      path.startsWith(`${directory}/`) &&
-      !links.some((link) => link.endsWith(`(${path})`))
-    ) {
-      throw new Error(`llms.txt lists ${path}, which is missing`);
-    }
-  }
-  for (const link of links) {
-    const [, path, prefix] = link.match(/\(([^()]*\/(\w+)[^()]*)\)$/);
-    const group = everyStack.has(path) ? "Every stack" : languages[prefix];
-    groups[group ?? "React and TypeScript"].push(link);
-  }
-  return Object.entries(groups)
-    .map(([name, group]) => `### ${name}\n\n${group.join("\n")}`)
+  return Object.entries(pagesByKind(pagesOf(directory)))
+    .map(([kind, pages]) => `### ${kind}\n\n${pages.map(linkTo).join("\n")}`)
     .join("\n\n");
 }
 

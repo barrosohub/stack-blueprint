@@ -3,20 +3,24 @@
 import { deepStrictEqual as equal, match } from "node:assert";
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decisionProblems, decisionRows } from "./lib/decision-records.mjs";
+import { kindProblems, pagesByKind } from "./lib/page-kinds.mjs";
 import { nameProblem, titleProblem } from "./lib/page-names.mjs";
 import { bansWithoutScope, filledGaps } from "./lib/page-claims.mjs";
 import { commandsIn, missingAddresses } from "./lib/page-commands.mjs";
 import { releasePages, startProblems } from "./lib/release-addresses.mjs";
+import { withRepositoryCopy } from "./lib/repository-copy.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
 import { repeatedVersions, versionDrift } from "./lib/version-drift.mjs";
@@ -60,6 +64,50 @@ for (const path of [
 ]) {
   equal(nameProblem(path), undefined, path);
 }
+
+// Each page of the stack and of the templates has a place in the index. An unknown one stops, and does not go to the web part.
+const kinds = { Web: ["stack/ui.md"], "Every stack": ["stack/email.md"] };
+const languages = { rust: "Rust", go: "Go" };
+const known = [
+  "stack/ui.md",
+  "stack/email.md",
+  "stack/rust.md",
+  "stack/go-x.md",
+];
+equal(kindProblems(known, kinds, languages), []);
+equal(pagesByKind(known, kinds, languages), {
+  Web: ["stack/ui.md"],
+  Rust: ["stack/rust.md"],
+  Go: ["stack/go-x.md"],
+  "Every stack": ["stack/email.md"],
+});
+for (const [pages, problem] of [
+  [[...known, "stack/kotlin.md"], /^stack\/kotlin\.md: .*for which projects/],
+  // A name that only starts with the letters of a language is another name.
+  [[...known, "stack/google.md"], /^stack\/google\.md: .*for which projects/],
+  [[...known, "stack/rusty-tools.md"], /^stack\/rusty-tools\.md: /],
+  [known.slice(1), /^stack\/ui\.md: .* missing/],
+]) {
+  const found = kindProblems(pages, kinds, languages);
+  equal(found.length, 1, pages.join());
+  match(found[0], problem);
+}
+match(
+  kindProblems(known, { ...kinds, Other: ["stack/ui.md"] }, languages)[0],
+  /^stack\/ui\.md: .*Web.*Other/,
+);
+// A page of a language that also has a line in a list, as templates/react-rust.md could, has one place.
+match(
+  kindProblems(
+    known,
+    {
+      Web: ["stack/ui.md", "stack/rust.md"],
+      "Every stack": ["stack/email.md"],
+    },
+    languages,
+  )[0],
+  /^stack\/rust\.md: .*Rust.*Web/,
+);
 
 // The header and the first heading give one title.
 const page = (title, heading) =>
@@ -500,5 +548,27 @@ try {
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
+
+// The real scripts stop, say what to do, and write nothing.
+await withRepositoryCopy(({ copy, run }) => {
+  const index = () => readFileSync(copy("llms.txt"), "utf8");
+  const before = index();
+  const generate = () => run("generate-agent-entrypoints.mjs", "--write");
+  cpSync(copy("stack/dates.md"), copy("stack/kotlin.md"));
+  const unknown = generate();
+  equal(unknown.status, 1);
+  match(unknown.stderr, /stack\/kotlin\.md: say for which projects it is/);
+  equal(index(), before);
+  // The same page with a language in its name has a place.
+  renameSync(copy("stack/kotlin.md"), copy("stack/go-dates.md"));
+  equal(generate().stderr, "");
+  match(index(), /### Go\n\n[^#]*\(stack\/go-dates\.md\)/);
+
+  mkdirSync(copy("stack/web"));
+  renameSync(copy("stack/go-dates.md"), copy("stack/web/dates.md"));
+  const { status, stderr } = run("check-blueprint.mjs");
+  equal(status, 1);
+  match(stderr, /stack\/web: this is a folder/);
+});
 
 console.log("Repository rules OK.");
