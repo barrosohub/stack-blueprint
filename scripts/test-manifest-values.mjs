@@ -33,6 +33,8 @@ const humaAt = (version) =>
   read().go.modules.huma.install.replace(/@v[\d.]+/, `@v${version}`);
 const manager = "tooling.package_manager";
 const worker = "targets.cloudflare_workers_static_assets";
+const agent = "advanced_capabilities.agents.vercel_ai_sdk.install";
+const traces = "observability.opentelemetry.install";
 for (const [values, ...messages] of [
   // The tested version is inside of its range, at both ends.
   [
@@ -45,9 +47,58 @@ for (const [values, ...messages] of [
     /huma: 3\.0\.0 is not in/,
     /installs 3\.0\.0/,
   ],
-  [{ [`${huma}.install`]: humaAt("2.40.9") }, /huma: .*installs 2\.40\.9/],
+  [
+    { [`${huma}.install`]: humaAt("2.40.9") },
+    /huma: .*installs 2\.40\.9/,
+    /huma: .*huma\/v2@v2\.40\.9.*2\.41\.0 is the tested/,
+  ],
+  // A tested version is a version, with a range or without one.
+  [{ "core.react.current": "latest" }, /react: "latest" is not a version/],
+  [{ "styling.clsx.current": "latest" }, /clsx: "latest" is not a version/],
+  // The command can install the tested version. Each form: a part of a version, a caret, a whole one, an option before the package, a second package, `dlx`.
+  [
+    { "rust.crates.axum.install": "axum@0.7" },
+    /axum: .*axum@0\.7.* is the tested/,
+  ],
+  [
+    { "rust.crates.serde.install": "serde@2 --features derive" },
+    /serde: .*serde@2.* is the tested/,
+  ],
+  [
+    { "i18n.formatjs.install": "react-intl@^13.0.0" },
+    /formatjs: .*installs 13\.0\.0/,
+    /formatjs: .*react-intl@\^13\.0\.0.* is the tested/,
+  ],
+  [
+    { [`${huma}.install`]: humaAt("2.41.5") },
+    /huma: .*huma\/v2@v2\.41\.5.*2\.41\.0 is the tested/,
+  ],
+  [
+    {
+      [agent]:
+        read().advanced_capabilities.agents.vercel_ai_sdk.install.replace(
+          "ai@7.1.20",
+          "ai@6.0.0",
+        ),
+    },
+    /vercel_ai_sdk: .*installs 6\.0\.0/,
+    /vercel_ai_sdk: .*ai@6\.0\.0.*7\.1\.20 is the tested/,
+  ],
+  [
+    { [traces]: "@opentelemetry/api@~1.10.0 @opentelemetry/sdk-trace@^2.0.0" },
+    /opentelemetry: .*sdk-trace@\^2\.0\.0.*3\.2\.0 is the tested/,
+  ],
+  [
+    { [traces]: "@opentelemetry/api@~1.9.0 @opentelemetry/sdk-trace@^3.2.0" },
+    /opentelemetry: .*api@~1\.9\.0.*1\.10\.0 is the tested/,
+  ],
+  [
+    { "ui.shadcn_ui.init": "pnpm dlx shadcn@3.0.0 init" },
+    /shadcn has the version 3\.0\.0.*ui\.shadcn_ui has 4\.24\.1/,
+  ],
   [
     { [`${worker}.vite_plugin_current`]: "1.5.9" },
+    /vite_plugin_current: .*vite-plugin@\^1\.72\.0.*1\.5\.9 is the tested/,
     /vite_plugin.*1\.5\.9 is not in/,
   ],
   // A range that nothing can satisfy, or that nobody can read.
@@ -110,6 +161,12 @@ for (const values of [
   { [`${huma}.current`]: "2.99.9", [`${huma}.install`]: humaAt("2.99.9") },
   { [`${huma}.min`]: ">=2.40.0 <3.0.0" },
   { "rust.crates.tokio.min": ">=1.54.2 <2.0.0" },
+  // Cargo reads a version as a caret, and `~` lets only the last number grow.
+  { "rust.crates.axum.install": "axum@0.8.1" },
+  { "rust.crates.serde.install": "serde@1.0 --features derive" },
+  { "i18n.formatjs.install": "react-intl@^12.0.0" },
+  { [traces]: "@opentelemetry/api@~1.10.0 @opentelemetry/sdk-trace@^3.0.0" },
+  { "styling.clsx.current": "2.1.2" },
   { "reliability.core_web_vitals.lcp_good_ms": 2000 },
   { "core.react.note": "A text about nothing." },
 ])

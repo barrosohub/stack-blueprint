@@ -2,6 +2,9 @@
 import { compareSemver, parseSemver, satisfiesRange } from "./semver.mjs";
 
 const RANGE = /^>=(\d+\.\d+\.\d+) <(\d+\.\d+\.\d+)$/;
+// One version, or one of each package: "api 1.10.0; sdk-trace 3.2.0".
+const TESTED =
+  /^(?:\d+\.\d+\.\d+|[\w-]+ \d+\.\d+\.\d+(?:; [\w-]+ \d+\.\d+\.\d+)+)$/;
 // The names that an entry with a version can have. A typing mistake would be a new name, and nothing would read it.
 const FIELDS = new Set(
   `add add_dev alternative alternatives binary bundler canonical choose_existing_when choose_new_when commit css_minifier current
@@ -47,11 +50,55 @@ function isRange(range) {
   );
 }
 
-/** The version that a command installs of its first package, when it names a whole one: `github.com/a/b/v2@v2.41.0`, `vite@^8.3.7`. */
-const installedBy = (install) =>
-  String(install ?? "")
-    .split(" ")[0]
-    .match(/.@v?[\^~]?(\d+\.\d+\.\d+)$/)?.[1];
+/** The packages that a command names with a version, in its order: `axum@0.8`, `vite@^8.3.7`, `github.com/a/b/v2@v2.41.0`. */
+const namedBy = (command) =>
+  [
+    ...String(command ?? "").matchAll(
+      /(?<!\S)(@?[^\s@]+)@v?([\^~]?)(\d+(?:\.\d+){0,2})(?!\S)/g,
+    ),
+  ].map(([text, name, sign, version]) => ({ text, name, sign, version }));
+
+/** If a command that names `axum@0.8` can install this version. Cargo reads a version without a sign as a caret. */
+function accepts({ sign, version }, tested, isCargo) {
+  const parts = version.split(".");
+  const firstOfCaret = parts.findIndex((part) => part !== "0") + 1;
+  const held =
+    sign === "~"
+      ? 2
+      : sign === "^" || isCargo
+        ? firstOfCaret || parts.length
+        : parts.length;
+  return (
+    parts
+      .slice(0, held)
+      .every((part, index) => part === tested.split(".")[index]) &&
+    compareSemver(parseSemver(tested), parseSemver(version)) >= 0
+  );
+}
+
+/** Each tested version is a version, and the command beside it installs that one. */
+function testedFailures(path, entry) {
+  return Object.keys(entry)
+    .filter((key) => /(?:^|_)current$/.test(key))
+    .flatMap((key) => {
+      const current = String(entry[key]);
+      const place = key === "current" ? path : `${path}.${key}`;
+      if (!TESTED.test(current))
+        return [`${place}: "${current}" is not a version, such as "1.2.0"`];
+      const named = namedBy(entry[key.replace(/current$/, "install")]);
+      return current
+        .match(/\d+\.\d+\.\d+/g)
+        .map((tested, index) => ({ tested, one: named[index] }))
+        .filter(
+          ({ tested, one }) =>
+            one && !accepts(one, tested, path.startsWith("rust.")),
+        )
+        .map(
+          ({ tested, one }) =>
+            `${place}: the command has ${one.text}, and ${tested} is the tested version`,
+        );
+    });
+}
 
 function rangeFailures(path, entry) {
   return minimumsOf(entry).flatMap(({ key, range, current, install }) => {
@@ -59,9 +106,12 @@ function rangeFailures(path, entry) {
     if (!isRange(range)) {
       return [`${place}: "${range}" is not a range, such as ">=1.2.0 <2.0.0"`];
     }
-    const pinned = installedBy(install);
+    // A part of a version, such as `axum@0.8`, installs the newest one of it.
+    const pinned = namedBy(install)
+      .slice(0, 1)
+      .find(({ version }) => version.split(".").length === 3)?.version;
     return [
-      ...(current && !satisfiesRange(parseSemver(current), range)
+      ...(TESTED.test(current) && !satisfiesRange(parseSemver(current), range)
         ? [`${place}: ${current} is not in ${range}`]
         : []),
       ...(pinned && !satisfiesRange(parseSemver(pinned), range)
@@ -102,9 +152,12 @@ function* packagesOf(path, entry) {
   if (!entry.current) return;
   // The entries of pnpm have no command that installs it. They say its name in another way. A toolchain is of its language.
   const last = path.split(".").at(-1);
-  const name = entry.install
-    ? entry.install.split(" ")[0].replace(/(.)@v?[\^~]?\d.*$/, "$1")
-    : (entry.default ?? (last === "toolchain" ? path : last));
+  const command = entry.install ?? entry.init;
+  const name =
+    namedBy(command)[0]?.name ??
+    entry.install?.split(" ").find((word) => !word.startsWith("-")) ??
+    entry.default ??
+    (last === "toolchain" ? path : last);
   yield [name, entry.current, entry.min];
 }
 
@@ -159,6 +212,7 @@ export function valueFailures(stack) {
   return [
     ...entries.flatMap(([path, entry]) => [
       ...shapeFailures(path, entry),
+      ...testedFailures(path, entry),
       ...rangeFailures(path, entry),
       ...noteFailures(path, entry),
     ]),
