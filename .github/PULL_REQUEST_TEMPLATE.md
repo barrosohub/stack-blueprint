@@ -25,7 +25,7 @@
 
 ## Independent review
 
-<!-- Name the commit that was read, and link the report. Say what you fixed, what you refused and why, and what changed after that commit. -->
+<!-- Name the commit of this pull request that was read, and link the public report. Say what you fixed, what you refused and why, and what changed after that commit. -->
 
 ## Decision of the owner and total cost
 

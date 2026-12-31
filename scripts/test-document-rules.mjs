@@ -37,9 +37,12 @@ const answered = questions.map((line) => `- [x] ${line}`).join("\n");
 const complete = {
   "Not verified": "Nothing",
   "Failure checklist": answered,
-  "Independent review": "https://example.com/report",
+  "Independent review":
+    "It read `1234567`: https://example.com/report. After it, only a typo.",
 };
-const failures = (body, files) => review({ body, files, questions }).failures;
+const commits = [`1234567${"a".repeat(33)}`, "b".repeat(40)];
+const failures = (body, files, after = []) =>
+  review({ body, files, questions, commits, filesAfter: () => after }).failures;
 
 // The form without an answer never passes, and a small change needs one line.
 equal(failures(form, page).length, 1);
@@ -94,8 +97,12 @@ equal(
 
 // What only a person can tell is a warning, until the author chooses that level.
 const warnings = (level, path, status) =>
-  review({ body: text(level), files: changed(path, status), questions })
-    .warnings.length;
+  review({
+    body: text(level),
+    files: changed(path, status),
+    questions,
+    commits,
+  }).warnings.length;
 equal(warnings(1, "stack/tooling.md"), 0);
 for (const [path, level] of [
   ["templates/ci.md", 3],
@@ -110,6 +117,57 @@ for (const [path, level] of [
 }
 equal(warnings(3, "stack/rust.md", "D"), 1);
 equal(warnings(3, "agents/rust.md", "D"), 0);
+
+// Somebody can open the report, and see what was read. A commit that is only on the computer of the author proves nothing.
+const ofReview = (body, level = 3) =>
+  failures(
+    text(level, {
+      ...complete,
+      "Independent review": body,
+      "Decision of the owner and total cost": "$0",
+    }),
+    script,
+  );
+for (const [body, message] of [
+  ["A session read `1234567`. The report is not public.", /link the report/i],
+  ["The [report](https://example.com/report) says yes.", /name the commit/i],
+  ["It read `7654321`: https://example.com/report", /name the commit/i],
+  ["It read 1234: https://example.com/report", /name the commit/i],
+]) {
+  equal(ofReview(body).length, 1, body);
+  match(ofReview(body)[0], message, body);
+}
+for (const body of [
+  "It read `1234567`: https://example.com/report",
+  `It read ${commits[1]}. [The report](https://example.com/report).`,
+  "- First read of 1234567: <https://example.com/report>\n- Second read of `bbbbbbb`: https://example.com/2",
+]) {
+  equal(ofReview(body), [], body);
+  equal(ofReview(body, 4), [], body);
+}
+// Nobody decides that their own change to a protection needs no other read.
+for (const [after, count] of [
+  [["scripts/check-blueprint.mjs"], 1],
+  [["agent-contract.json", "agents/rust.md"], 1],
+  [["skills/apply-stack-blueprint/SKILL.md"], 1],
+  [[".github/CONTRIBUTING.md"], 1],
+  [["templates/rust-api.md"], 1],
+  [["guides/nextjs.md", "docs/adr/0040-a.md", "DECISIONS.md"], 0],
+  [["llms.txt", "agents/rust.md"], 0],
+  [[], 0],
+]) {
+  equal(
+    failures(text(3, complete), script, after).length,
+    count,
+    after.join(", "),
+  );
+}
+match(
+  failures(text(3, complete), script, ["scripts/a.mjs"])[0],
+  /scripts\/a\.mjs changed after 1234567\./,
+);
+// The small levels need no review, so they need no report.
+equal(failures(text(2), page), []);
 
 // Any form of the list counts. An empty answer, a promise, and a comment do not.
 const [first] = questions;
@@ -230,6 +288,25 @@ try {
   git("mv", "stack/a.md", "scripts-a.md");
   equal(run(text(1), base, commit({})).match(/::warning::/g).length, 1);
   git("switch", "--quiet", "work");
+
+  // The review is of a commit of this pull request, and a script that changed after it needs another read.
+  const reviewed = (sha) =>
+    text(3, {
+      ...complete,
+      "Independent review": `It read ${sha}: https://example.com/report`,
+    });
+  match(run(reviewed(accent), base, accent), /^0 [^]*Pull request text OK/);
+  match(run(reviewed(five), base, accent), /^1 [^]*scripts\/ação\.mjs changed/);
+  match(run(reviewed(base), base, accent), /^1 [^]*name the commit/);
+  match(run(reviewed("f".repeat(40)), base, accent), /^1 [^]*name the commit/);
+  const words = commit({ "stack/d.md": "words\n" });
+  match(run(reviewed(accent), base, words), /^0 [^]*Pull request text OK/);
+  git("switch", "--quiet", "main");
+  const ahead = commit({ "scripts/of-main.mjs": "" });
+  git("switch", "--quiet", "work");
+  git("merge", "--quiet", "--no-gpg-sign", "--message", "test", "main");
+  const merged = git("rev-parse", "HEAD");
+  match(run(reviewed(accent), ahead, merged), /^0 [^]*Pull request text OK/);
 
   // The questions come from the base, and a change on the base is not of this pull request.
   const easy = commit({ ".github/CONTRIBUTING.md": "# Contributing\n" });

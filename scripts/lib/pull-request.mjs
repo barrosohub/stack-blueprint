@@ -17,6 +17,13 @@ const DOUBTS = [
   ],
 ];
 
+// What protects the project, or tells somebody what to run. A change here after the last review needs another read.
+const READ_AGAIN = [
+  MACHINE,
+  ...DOUBTS.map(([pattern]) => pattern),
+  /^(?:AGENTS\.md|\.github\/PULL_REQUEST_TEMPLATE\.md)$|^\.claude\/|^skills\/[^/]+\/SKILL\.md$/,
+];
+
 // The name of a file comes from a stranger too, and the log of a workflow reads commands.
 const shown = (path) => path.replace(/[^\p{L}\p{N} ./_@-]/gu, "?");
 
@@ -65,7 +72,7 @@ function read(markdown) {
   let section;
   for (const node of parse(markdown).children) {
     if (node.type === "heading" && node.depth === 2) {
-      section = { text: "", items: [] };
+      section = { text: "", items: [], links: 0 };
       sections.set(tidy(plainText(node)).toLowerCase(), section);
       continue;
     }
@@ -77,6 +84,7 @@ function read(markdown) {
     if (!section) continue;
     section.text = tidy(`${section.text} ${text}`);
     for (const item of nodes(node)) {
+      if (/^https:\/\//.test(item.url ?? "")) section.links += 1;
       if (typeof item.checked !== "boolean") continue;
       section.items.push({ done: item.checked, text: tidy(plainText(item)) });
     }
@@ -91,11 +99,38 @@ export const checklist = (contributing) =>
     ({ text }) => text,
   );
 
+/** What the section about the review must have: a report that somebody can open, and a commit that is in the pull request. */
+function reviewProblems({ text, links }, commits, filesAfter) {
+  if (links === 0) {
+    return [
+      "Independent review: link the report. A comment in the pull request is enough, without private data.",
+    ];
+  }
+  const names = text.match(/\b[0-9a-f]{7,40}\b/g) ?? [];
+  const last = commits.findLast((commit) =>
+    names.some((name) => commit.startsWith(name)),
+  );
+  if (!last) {
+    return [
+      "Independent review: name the commit that was read. It must be in this pull request.",
+    ];
+  }
+  const changed = filesAfter(last).filter((path) =>
+    READ_AGAIN.some((pattern) => pattern.test(path)),
+  );
+  return changed.length === 0
+    ? []
+    : [
+        `Independent review: ${changed.map(shown).join(", ")} changed after ${last.slice(0, 7)}. Somebody must read that part, and the section names the new commit.`,
+      ];
+}
+
 /**
  * Returns what is missing in the text, and what a person should look at. The text
  * comes from a stranger, so no message repeats it.
+ * `commits` are the ones of the pull request, from the oldest to the newest, and `filesAfter` says what changed after one of them.
  */
-export function review({ body, files, questions }) {
+export function review({ body, files, questions, commits, filesAfter }) {
   const { level: declared, sections } = read(body);
   const { level, reason, doubts } = levelOf(files);
   if (!declared) {
@@ -120,6 +155,10 @@ export function review({ body, files, questions }) {
     if (isEmpty(sections.get(name.toLowerCase())?.text ?? "")) {
       failures.push(`Fill in the section "${name}".`);
     }
+  }
+  const report = sections.get("independent review");
+  if (report && !isEmpty(report.text)) {
+    failures.push(...reviewProblems(report, commits, filesAfter));
   }
   const answers = sections.get(CHECKLIST)?.items ?? [];
   for (const question of questions) {

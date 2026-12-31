@@ -52,6 +52,16 @@ const { failures, warnings } = review({
   body: pull.body ?? "",
   files,
   questions,
+  commits: git(
+    ...["rev-list", "--reverse", `${pull.base.sha}..${pull.head.sha}`],
+  )
+    .trim()
+    .split("\n"),
+  filesAfter: (commit) =>
+    git("diff", "-z", "--no-renames", "--name-only", commit, pull.head.sha)
+      .split("\0")
+      // What came with a merge of the base is not of this pull request.
+      .filter((name) => files.some(({ path }) => path === name)),
 });
 for (const warning of warnings) console.log(`::warning::${warning}.`);
 if (failures.length > 0) {

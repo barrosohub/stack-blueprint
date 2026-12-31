@@ -101,10 +101,12 @@ A build, lint, or test tool must also be measurably faster without losing correc
 ## Review and approval
 
 - Levels 3 and 4 need an independent review. A person or an agent that did not write the change tries to
-  break it, in a new session, from the public text only. Link the report. Fix each finding, or record why
-  not.
-- A review is of one commit. Name it, and say what changed after it. When a later change is in the behaviour, a permission, or a text that an agent
-  obeys, the same reviewer, or another one, reads only that part. A fix that does exactly what the report asked needs a test, and not another read.
+  break it, in a new session, from the public text only. The report is public, without private data: a comment in the pull request is enough. Link
+  it. Fix each finding, or record why not.
+- A review is of one commit of the pull request. Name it, and say what changed after it. A later change in the behaviour, the security, a permission, a rule
+  of this repository, or a text that an agent obeys needs another read, only of that part.
+- Nobody decides that their own change needs no other read. CI asks for one when a script, a workflow, a template, a profile, a rule, or a skill changed
+  after the commit that was read.
 - Only the owner approves pull requests. Nobody approves their own.
 - The owner's own pull request also needs a green CI. It is the only one that merges without an approval,
   because GitHub does not let an author approve.
