@@ -53,7 +53,7 @@ npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --pro
 
 An agent always starts it [in a temporary folder](#check-a-project-that-you-do-not-trust). npm 12 blocks packages from Git unless you allow them; older versions accept the same option. No clone is needed. Pin a release tag or a commit in CI, for example
 `github:barrosohub/stack-blueprint#<tag>`, so a blueprint update cannot change your
-result without a review.
+result without a review. For the pull requests of people that you do not know, CI also needs [the command for a project that you do not trust](#check-a-project-that-you-do-not-trust).
 
 The report keeps three things apart:
 
@@ -83,7 +83,7 @@ run a program before the checker starts. In a monorepo, a folder beside the proj
 `package.json`, so the new folder gets its own.
 
 The command changes no file that the project has. When the computer cannot make the folder, nothing runs. When `TMPDIR` is inside of the project, the new
-folder is there too, and `--workspaces=false` keeps npm from obeying the project:
+folder is there too, and `--workspaces=false` keeps npm from obeying the project. It needs a POSIX shell, such as Git Bash on Windows:
 
 ```sh
 (d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project "<absolute path of the project>")

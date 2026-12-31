@@ -92,7 +92,7 @@ For an API, use `rust-api`, `go-api`, or `python-api`.
 npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project .
 ```
 
-It ends with `0` when the project conforms, with `1` when it does not, and with `2` when it could not check, so the same command works in CI. For a program, add `--format json`. [The guide of the checker](guides/agent-consumption.md) has the other options, and what to do in a monorepo.
+It ends with `0` when the project conforms, with `1` when it does not, and with `2` when it could not check, so it also works in CI. For the pull requests of people that you do not know, use [the command for a project that you do not trust](guides/agent-consumption.md#check-a-project-that-you-do-not-trust), because `npx` obeys the `.npmrc` of the pull request. For a program, add `--format json`. [The guide of the checker](guides/agent-consumption.md) has the other options, and what to do in a monorepo.
 
 **An older project gets many findings the first time.** They are not an order to migrate. Correct first what is a risk, such as a version with a known vulnerability. The owner can [record what stays](#your-project-already-works-keep-it). For Next.js, start with [its page](guides/nextjs.md).
 
