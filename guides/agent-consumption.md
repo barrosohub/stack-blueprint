@@ -1,6 +1,6 @@
 ---
 title: "Agent-Native Consumption"
-version: "4.15.0"
+version: "4.15.1"
 updated: "2026-12-31"
 tier: 2
 ---
@@ -34,7 +34,7 @@ Create `blueprint.config.json` in the root of the project. For a React app:
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/barrosohub/stack-blueprint/main/schemas/consumer-config.schema.json",
-  "blueprint_version": "4.15.0",
+  "blueprint_version": "4.15.1",
   "profiles": ["browser-app"]
 }
 ```
@@ -48,7 +48,7 @@ stack profile, `rust-api` inherits `rust`, `go-api` inherits `go`, and `python-a
 `electron-app`, `pwa`, `tauri-app`, and `design-system`). Then run:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project <project>
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.1 check --project <project>
 ```
 
 An agent always starts it [in a temporary folder](#check-a-project-that-you-do-not-trust). npm 12 blocks packages from Git unless you allow them; older versions accept the same option. No clone is needed. Pin a release tag or a commit in CI, for example
@@ -86,7 +86,7 @@ The command changes no file that the project has. When the computer cannot make 
 folder is there too, and `--workspaces=false` keeps npm from obeying the project. It needs a POSIX shell, such as Git Bash on Windows:
 
 ```sh
-(d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.0 check --project "<absolute path of the project>")
+(d=$(mktemp -d) && echo '{}' > "${d:?}/package.json" && cd "$d" && npx --workspaces=false --yes --allow-git=root github:barrosohub/stack-blueprint#v4.15.1 check --project "<absolute path of the project>")
 ```
 
 ### Read the result
@@ -275,7 +275,7 @@ data, or other secrets in a waiver or report.
 When the client supports skills, install the consumer skill in the project:
 
 ```sh
-npx skills add 'barrosohub/stack-blueprint#v4.15.0' --skill apply-stack-blueprint
+npx skills add 'barrosohub/stack-blueprint#v4.15.1' --skill apply-stack-blueprint
 ```
 
 It includes a copy of the guide and needs no clone. Otherwise give the agent

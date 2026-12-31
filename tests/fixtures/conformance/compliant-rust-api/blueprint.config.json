@@ -1,5 +1,5 @@
 {
-  "blueprint_version": "4.15.0",
+  "blueprint_version": "4.15.1",
   "profiles": ["rust-api"],
   "waivers": []
 }
