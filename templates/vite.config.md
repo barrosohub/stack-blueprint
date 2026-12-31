@@ -1,11 +1,11 @@
 ---
-title: "Template: Vite 8 configuration"
+title: "vite.config.ts Template"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
-# `vite.config.ts`
+# `vite.config.ts` Template
 
 ```typescript
 import tailwindcss from "@tailwindcss/vite";

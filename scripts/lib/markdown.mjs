@@ -1,8 +1,19 @@
 import { parsers } from "prettier/plugins/markdown";
+import YAML from "yaml";
 
 /** The document as a tree, read by the parser that also formats it. */
 export const parse = (text) =>
   parsers.markdown.parse(text, { originalText: text });
+
+/** The page without the header between its two "---" lines. */
+export const withoutHeader = (text) =>
+  text.replace(/^---\r?\n[^]*?\r?\n---\r?\n/, "");
+
+/** The title that the header gives, or undefined. */
+export function titleInHeader(text) {
+  const header = text.match(/^---\r?\n([^]*?)\r?\n---\r?\n/)?.[1];
+  return header && YAML.parse(header).title;
+}
 
 export function* nodes(node) {
   yield node;

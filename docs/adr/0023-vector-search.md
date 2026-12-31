@@ -1,13 +1,14 @@
 ---
 title: "ADR-049: Vector Search"
 version: "4.5.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-049: Vector Search
 
 - **Status:** Accepted (`2026-12-26`)
+- **Updated by:** [ADR-053](0027-five-vector-databases.md): five databases, and an exact search in SQLite
 - **Related:** [Vector Search](../../stack/vector-search.md),
   [research](../research/2026-12-vector-and-agent-candidates.md#vector-search),
   [ADR-048](0022-choose-a-database.md)

@@ -1,5 +1,5 @@
 ---
-title: "Template: Rust API"
+title: "Rust API Template"
 version: "4.10.0"
 updated: "2026-12-30"
 tier: 2

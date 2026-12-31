@@ -1,11 +1,11 @@
 ---
-title: "Template: TypeScript 7 project references"
+title: "TypeScript Configuration Template"
 version: "4.12.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 
-# TypeScript 7 configuration templates
+# TypeScript Configuration Template
 
 Use separate browser and tooling configurations so Node.js globals do not leak
 into application code.

@@ -1,11 +1,11 @@
 ---
-title: "Template: Records of an Agent in Postgres"
+title: "Agent Records Template in Rust with Postgres"
 version: "4.8.0"
 updated: "2026-12-30"
 tier: 2
 ---
 
-# Records of an Agent in Postgres Template
+# Agent Records Template in Rust with Postgres
 
 Saves what an AI agent asked for, who decided, and what came out, in the Postgres that the project already
 has. Read [What an agent did](../stack/agent-records.md) first: it says when a project needs this, and what it

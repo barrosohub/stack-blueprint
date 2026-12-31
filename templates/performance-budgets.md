@@ -1,7 +1,7 @@
 ---
-title: "Template: Performance Budgets"
+title: "Performance Budget Template"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 

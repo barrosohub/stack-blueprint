@@ -1,11 +1,11 @@
 ---
-title: "Template: An AI Agent in Python"
+title: "AI Agent Template in Python"
 version: "4.8.1"
 updated: "2026-12-30"
 tier: 2
 ---
 
-# An AI Agent in Python Template
+# AI Agent Template in Python
 
 A language model answers a customer, reads their data with tools, and asks an employee for what it may not do alone.
 Read [AI agents](../stack/agents.md) first: it says when a project needs one.

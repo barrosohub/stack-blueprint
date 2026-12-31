@@ -1,13 +1,14 @@
 ---
-title: "ADR-032: Stack Blueprint Rename and Language-Neutral Core (v4.0.0)"
+title: "ADR-032: Stack Blueprint Rename and Language-Neutral Core"
 version: "4.0.0"
-updated: "2026-12-24"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-032: Stack Blueprint Rename and Language-Neutral Core
 
 - **Status:** Accepted (`2026-12-24`)
+- **Updated by:** [ADR-035](0009-rust-stack.md): Rust is the second stack profile
 - **Supersedes / Updates:** Updates the profile model of
   [ADR-026](../../rationale/why-agent-native-contracts.md). No technology decision
   changes.

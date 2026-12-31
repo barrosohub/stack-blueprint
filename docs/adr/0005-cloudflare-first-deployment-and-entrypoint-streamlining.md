@@ -1,13 +1,15 @@
 ---
-title: "ADR-031: Cloudflare-First Deployment Policy and Entry-Point Streamlining (v3.4.0)"
+title: "ADR-031: Cloudflare-First Deployment Policy and Entry-Point Streamlining"
 version: "3.4.0"
-updated: "2026-12-11"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-031: Cloudflare-First Deployment Policy and Entry-Point Streamlining
 
 - **Status:** Accepted (`2026-12-11`)
+- **Updated by:** [ADR-033](0007-generated-guides-and-rule-levels.md) and [ADR-037](0011-agents-md-only.md): the agent files are generated, and
+  `AGENTS.md` is the only entry point in the root
 - **Supersedes / Updates:** Extends [ADR-029](0003-cloudflare-2026-ecosystem-expansion.md)
   and [ADR-030](0004-vite-first-native-speed-tooling.md) within Blueprint `3.4.0`.
 

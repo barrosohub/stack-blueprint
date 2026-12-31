@@ -1,7 +1,7 @@
 ---
-title: "ADR-039: React and Rust in One Repository (v4.3.0)"
+title: "ADR-039: React and Rust in One Repository"
 version: "4.3.0"
-updated: "2026-12-25"
+updated: "2026-12-30"
 tier: 3
 ---
 

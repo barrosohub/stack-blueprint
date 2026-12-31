@@ -1,5 +1,7 @@
 /** Names that RFC 2606 and RFC 6761 reserve, and that nobody can register. */
 const RESERVED = /(^|\.)(example(\.(com|net|org))?|test|invalid|localhost)$/;
+/** The code of a template calls these. They have no page to open. */
+const NOT_PAGES = /^(api\.anthropic\.com|.*\.ingest\.(\w+\.)?sentry\.io)$/;
 
 /** The addresses in a text, without examples and placeholders. */
 export function externalLinks(text) {
@@ -13,7 +15,8 @@ export function externalLinks(text) {
       return (
         hostname.includes(".") &&
         !/^[\d.]+$/.test(hostname) &&
-        !RESERVED.test(hostname)
+        !RESERVED.test(hostname) &&
+        !NOT_PAGES.test(hostname)
       );
     });
 }

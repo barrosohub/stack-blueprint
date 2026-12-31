@@ -11,16 +11,16 @@ tier: 2
 
 ## Which project?
 
-| You are building                                                    | Start here                                                     |
-| ------------------------------------------------------------------- | -------------------------------------------------------------- |
-| A web interface                                                     | This page                                                      |
-| An API, or a job worker                                             | [Rust API template](../templates/rust-api.md)                  |
-| A React app and its Rust API, in one project                        | [React and Rust template](../templates/react-rust.md)          |
-| An MCP server                                                       | [Rust MCP template](../templates/rust-mcp.md)                  |
-| A command-line tool or a library                                    | [Rust guide](../agents/rust.md), with the `rust` profile       |
-| A backend that has a [reason for Go](../rationale/why-go-second.md) | [Go API template](../templates/go-api.md)                      |
-| A model or a data pipeline in Python                                | [Python guide](../agents/python.md), with the `python` profile |
-| An API around a library that exists only in Python                  | [Python API template](../templates/python-api.md)              |
+| You are building                                             | Start here                                                     |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| A web interface                                              | This page                                                      |
+| An API, or a job worker                                      | [Rust API template](../templates/rust-api.md)                  |
+| A React app and its Rust API, in one project                 | [React and Rust template](../templates/react-rust.md)          |
+| An MCP server                                                | [Rust MCP template](../templates/rust-mcp.md)                  |
+| A command-line tool or a library                             | [Rust guide](../agents/rust.md), with the `rust` profile       |
+| A backend that has a [reason for Go](../rationale/why-go.md) | [Go API template](../templates/go-api.md)                      |
+| A model or a data pipeline in Python                         | [Python guide](../agents/python.md), with the `python` profile |
+| An API around a library that exists only in Python           | [Python API template](../templates/python-api.md)              |
 
 ## Prerequisites
 
@@ -75,7 +75,7 @@ rm .oxlintrc.json # Vite created it, and Oxlint accepts only one configuration
 # Husky + lint-staged. Husky needs the `git init` of step 1.
 pnpm add -D husky@^9.1.7 lint-staged@^17.7.0
 pnpm exec husky init
-printf "pnpm exec lint-staged\n" > .husky/pre-commit
+printf "pnpm exec lint-staged --concurrent false\n" > .husky/pre-commit
 ```
 
 Add to `package.json`:

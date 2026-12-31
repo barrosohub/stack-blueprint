@@ -1,7 +1,7 @@
 ---
-title: "Template: Security Review of Pull Requests"
+title: "Security Review Template"
 version: "4.2.0"
-updated: "2026-12-25"
+updated: "2026-12-30"
 tier: 2
 ---
 

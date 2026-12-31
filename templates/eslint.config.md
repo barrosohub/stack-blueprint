@@ -1,7 +1,7 @@
 ---
-title: "Template: ESLint Flat Config"
+title: "eslint.config.js Template"
 version: "4.12.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 

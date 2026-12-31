@@ -2,7 +2,7 @@
 
 const isVersion = (value) => /^\d+\.\d+\.\d+$/.test(value);
 
-// Names used in prose, such as "Vite ≥8", and their stack.yaml path.
+// Names used in prose, such as "Vite ≥8.3.7", and their stack.yaml path.
 const proseNames = {
   TypeScript: "core.typescript",
   React: "core.react",
@@ -160,15 +160,51 @@ export function versionDrift(content, { packages, python, minimums }) {
   const names = [...minimums.keys()].sort((a, b) => b.length - a.length);
   for (const [, name, version] of content.matchAll(
     new RegExp(
-      `(?<![\\w-] ?)(${names.join("|")})\\s*(?:≥|>=)\\s*(\\d+(?:\\.\\d+)*)`,
+      `(?<![\\w-])(?<!\\b(?:require|need)s? )(${names.join("|")})\\s*(?:≥|>=)\\s*(\\d+(?:\\.\\d+)*)`,
       "g",
     ),
   )) {
     const minimum = minimums.get(name);
-    if (minimum !== version && !minimum.startsWith(`${version}.`)) {
+    // "≥5" is enough for 5.0.0, and not for 5.0.5: the difference can be a published vulnerability.
+    if (minimum.replace(/(\.0)+$/, "") !== version.replace(/(\.0)+$/, "")) {
       drift.push(`${name} ≥${version} disagrees with stack.yaml (≥${minimum})`);
     }
   }
 
   return drift;
+}
+
+/**
+ * The lines that repeat the version of a package, for a page that leads to `guides/package-versions.md` instead.
+ * `tables` is the text of that page, which has the name and the versions of each package.
+ */
+export function repeatedVersions(content, tables) {
+  const majors = new Map(
+    [...tables.matchAll(/^\| ([^|]+?) +\| ≥(\d+)[^|]*\| (\d+)/gm)].map(
+      ([, name, minimum, tested]) => [name, [Number(minimum), Number(tested)]],
+    ),
+  );
+  const names = [...majors.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const number = "\\d+(?:\\.\\w+)*";
+  const named = new RegExp(
+    `(?<![\\w-])(${names.join("|")})([\\s|(]+)(≥|>=)?\\s*v?(${number})(?: \\((≥|>=)?\\s*(${number}))?`,
+    "g",
+  );
+  // Node.js has more than one major version that is supported.
+  const isBetween = (one, [minimum, tested]) => one >= minimum && one <= tested;
+  const isOld = ([, name, between, sign, first, secondSign, second = ""]) =>
+    [sign, secondSign].some(Boolean) ||
+    [first, second].some((one) => one.includes(".")) ||
+    (!between.includes("|") && !isBetween(first, majors.get(name)));
+  return content.split("\n").flatMap((line) => {
+    const text = line.replace(/[*`]/g, "");
+    const found =
+      text.match(/[\w/-]+@[\^~]?\d+(?:\.\w+)*/)?.[0] ??
+      [...text.matchAll(named)].find(isOld)?.[0];
+    return found
+      ? `"${found.trim()}" can get old here: name only the major version, and link guides/package-versions.md`
+      : [];
+  });
 }

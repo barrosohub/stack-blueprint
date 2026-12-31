@@ -2,8 +2,16 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { decisionProblems, readDecisions } from "./lib/decision-records.mjs";
 import { anchors, links, parse } from "./lib/markdown.mjs";
-import { documentedVersions, versionDrift } from "./lib/version-drift.mjs";
+import { nameProblem, oldAddresses, titleProblem } from "./lib/page-names.mjs";
+import { siblingProblems } from "./lib/sibling-rules.mjs";
+import { statusProblems } from "./lib/status-words.mjs";
+import {
+  documentedVersions,
+  repeatedVersions,
+  versionDrift,
+} from "./lib/version-drift.mjs";
 import { recommendedPackages } from "./lib/watching.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -227,7 +235,7 @@ const requiredFiles = [
   "templates/python-postgres.md",
   "templates/go-api.md",
   "templates/go-postgres.md",
-  "rationale/why-go-second.md",
+  "rationale/why-go.md",
   "stack/databases.md",
   "stack/vector-search.md",
   "templates/rust-sqlite.md",
@@ -242,7 +250,7 @@ const requiredFiles = [
   "templates/rust-mcp.md",
   "scripts/test-queue-templates.mjs",
   "guides/cost.md",
-  "rationale/why-rust-first.md",
+  "rationale/why-rust.md",
   "templates/react-rust.md",
   "docs/research/2026-12-vite-ecosystem-and-2027-horizon.md",
 ];
@@ -302,6 +310,33 @@ for (const dir of frontmatterDirs) {
     }
   }
 }
+
+for (const dir of [...frontmatterDirs, "docs/adr", "docs/research"]) {
+  for (const name of readdirSync(resolve(root, dir)).sort()) {
+    if (!name.endsWith(".md")) continue;
+    const path = `${dir}/${name}`;
+    const title = titleProblem(read(path));
+    if (title) failures.push(`${path}: ${title}`);
+    // A record keeps the name of its day, and decisionProblems reads it.
+    if (dir.startsWith("docs/") || oldAddresses.includes(path)) continue;
+    const problem = nameProblem(path);
+    if (problem) failures.push(problem);
+  }
+}
+
+for (const path of oldAddresses) {
+  if (!existsSync(resolve(root, path))) {
+    failures.push(
+      `${path}: releases lead here, so the page stays until the next major version`,
+    );
+  }
+}
+
+failures.push(
+  ...siblingProblems(JSON.parse(read("agent-contract.json")).rules),
+  ...statusProblems(YAML.parse(stackYaml)),
+  ...decisionProblems(readDecisions(root)),
+);
 
 // A test skips the deeper headings of a page unless it names them, so code there could have no test.
 const templateTests = readdirSync(resolve(root, "scripts"))
@@ -381,6 +416,15 @@ const stalePatterns = [
 ];
 
 const versions = documentedVersions(YAML.parse(stackYaml));
+
+for (const path of ["README.md", "CONTEXT.md"]) {
+  for (const repeated of repeatedVersions(
+    read(path),
+    read("guides/package-versions.md"),
+  )) {
+    failures.push(`${path}: ${repeated}`);
+  }
+}
 
 for (const relPath of staleScanFiles) {
   const content = read(relPath);
@@ -538,6 +582,9 @@ for (const absolutePath of walk(root)) {
       (anchor && resolved.endsWith(".md") && !hasAnchor(resolved, anchor))
     ) {
       failures.push(`${path}: broken link ${target}`);
+    }
+    if (oldAddresses.includes(resolved.slice(root.length + 1))) {
+      failures.push(`${path}: ${target} is an old address. Link the new page`);
     }
   }
 }

@@ -18,6 +18,7 @@ rules in `agents/` describe consuming projects, not this one.
 | A technology that we only watch           | `watching` in `stack.yaml`                                                                      | `pnpm generate:agents`          |
 | A TypeScript rule that a linter can prove | `eslint/index.js`, `oxlint/index.js`                                                            | `pnpm test:eslint`              |
 | A Rust lint or a banned crate             | `[lints]`, `clippy.toml`, and `deny.toml` in `templates/rust-api.md`; bans also in `stack.yaml` | `pnpm test:rust-templates`      |
+| A decision                                | `docs/adr/`, with the next number and who decided                                               | `pnpm generate:agents`          |
 | The explanation of a layer or a decision  | `stack/`, `targets/`, `guides/`, `rationale/`                                                   | `pnpm check`                    |
 | The guide for a new project               | `guides/new-project-setup.md`                                                                   | `pnpm test:templates`           |
 | A frontend template                       | `templates/`                                                                                    | `pnpm test:templates`           |
@@ -32,7 +33,7 @@ rules in `agents/` describe consuming projects, not this one.
 | The Worker for Cloudflare Containers      | `worker/index.ts` in `templates/rust-api.md`                                                    | `pnpm test:container-worker`    |
 | A queue template in TypeScript            | `templates/cloudflare-queues.md`, `templates/postgres-jobs.md`                                  | `pnpm test:queue-templates`     |
 
-`agents/*.md`, `llms.txt`, `llms-full.txt`, the tables of `guides/package-versions.md`, and the `references/`, `LICENSE`, and
+`agents/*.md`, `llms.txt`, `llms-full.txt`, the tables of `guides/package-versions.md`, the decisions of `docs/adr/` in `DECISIONS.md`, and the `references/`, `LICENSE`, and
 `NOTICE` of the skill are generated.
 Never edit them by hand.
 
@@ -79,10 +80,19 @@ Never edit them by hand.
 review you need. The page also has [what an agent may not do](.github/CONTRIBUTING.md#agents-and-ai),
 the commit types, and the version of each change.
 
-- `pnpm check` sees some forms of a version that disagrees with `stack.yaml`, such as an install command, in `stack/`, `targets/`,
-  `templates/`, and `guides/`, except `migration-paths.md`. Search for the others yourself, with `git grep`.
-- Record architecture decisions in `docs/adr/`, list them in `DECISIONS.md`, and add
-  every user-visible change to `CHANGELOG.md`.
+- `pnpm check` sees some forms of a version that disagrees with `stack.yaml`, such as an install command or `Vite ≥8.3.7`, in `stack/`,
+  `targets/`, `templates/`, and `guides/`, except `migration-paths.md`. Search for the others yourself, with `git grep`.
+- The README and `CONTEXT.md` name only the major version of a package, as in "Vite 8", and lead to `guides/package-versions.md`.
+- `pnpm check` also refuses:
+  - a page name with a position or a version, such as `why-go-second.md`. A page of `rationale/` is `why-<subject>.md` or `<one>-vs-<other>.md`
+  - a title in the header that is not the first heading
+  - a decision without a date, without who decided, or that changes another one that does not say so
+  - a new word of `status` in `stack.yaml`
+  - a rule that only one of Rust, Go, and Python has, without a reason in `scripts/lib/sibling-rules.mjs`
+- When you rename a page, keep a short one at the old address until the next major version, and add it to `scripts/lib/page-names.mjs`.
+- Record architecture decisions in `docs/adr/`, with who decided. When a decision changes another, that one says so. The index in
+  `DECISIONS.md` is generated.
+- Add every user-visible change to `CHANGELOG.md`.
 - Use the terms defined in `CONTEXT.md`.
 - When you rename a profile requirement, keep the old ID in `former_ids`.
 - If the context is ambiguous or conflicting, ask before you change a decision.

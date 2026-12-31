@@ -1,7 +1,7 @@
 ---
-title: "Template: MCP Server in Rust"
+title: "MCP Server in Rust Template"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 

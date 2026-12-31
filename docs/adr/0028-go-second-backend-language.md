@@ -1,7 +1,7 @@
 ---
 title: "ADR-054: Go as the Second Backend Language"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 3
 ---
 
@@ -10,7 +10,7 @@ tier: 3
 - **Status:** Accepted (`2026-12-26`)
 - **Decided by:** the owner, on 2026-12-25: "Incluir Go. A prioridade de backend passa a ser 1º Rust, 2º Go, 3º Python."
 - **Changes:** [ADR-044](0018-choose-a-stack.md), which went from Rust straight to Python
-- **Related:** [Why Go second](../../rationale/why-go-second.md), [Go](../../stack/go.md)
+- **Related:** [Why Go second](../../rationale/why-go.md), [Go](../../stack/go.md)
 
 ## Context
 
@@ -55,7 +55,7 @@ A project built from the [API template](../../templates/go-api.md) and the
 - **The complete stack stays at $0** on a machine that you have, the same as with Rust. The next step is Cloudflare
   Containers, from $5 a month.
 - **One free host less:** a small API in Rust or TypeScript can also run on Workers, and one in Go cannot.
-- **Memory and processor time:** see [the measurement](../../rationale/why-go-second.md#what-we-measured).
+- **Memory and processor time:** see [the measurement](../../rationale/why-go.md#what-we-measured).
 
 ## How to leave
 

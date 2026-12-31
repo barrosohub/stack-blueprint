@@ -1,7 +1,7 @@
 ---
-title: "ADR-035: Rust Stack (v4.2.0)"
+title: "ADR-035: Rust Stack"
 version: "4.2.0"
-updated: "2026-12-25"
+updated: "2026-12-30"
 tier: 3
 ---
 

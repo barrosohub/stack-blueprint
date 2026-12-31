@@ -147,7 +147,7 @@ Before editing, ALWAYS:
 
 3. Record it:
    - Add it to CHANGELOG.md, under Unreleased
-   - Update DECISIONS.md
+   - Run pnpm generate:agents, which adds the decision to DECISIONS.md
 ```
 
 ### C. Remove Technology
@@ -209,15 +209,15 @@ ALWAYS check:
 
 □ agent-contract.json           (rules, each `required` or `default`)
 
-THEN run pnpm generate:agents, which writes agents/*.md, llms.txt, and llms-full.txt.
+THEN run pnpm generate:agents, which writes agents/*.md, llms.txt, llms-full.txt, the tables of
+guides/package-versions.md, and the decisions of docs/adr/ in DECISIONS.md.
 
 IF version changed:
 □ CHANGELOG.md
 □ stack.yaml blueprint_version
 
 IF technology added/removed:
-□ DECISIONS.md
-□ docs/adr/, and rationale/why-*.md if the page exists
+□ docs/adr/ (pnpm generate:agents writes DECISIONS.md), and rationale/why-*.md if the page exists
 □ backlog/deprecated.md or backlog/under-evaluation.md
 □ README.md (the tables of the stacks)
 ```
@@ -278,8 +278,8 @@ removed previously. In this case you MUST:
 2. **Never remove a banned technology** from `backlog/deprecated.md`
    without a MAJOR version and an ADR
 3. **Never change `stack.yaml` schema** without updating this skill
-4. **Never edit a generated file** — `agents/*.md`, `llms.txt`, and
-   `llms-full.txt` come from `pnpm generate:agents`
+4. **Never edit a generated file** — `agents/*.md`, `llms.txt`, `llms-full.txt`,
+   and the marked tables of `guides/package-versions.md` and `DECISIONS.md` come from `pnpm generate:agents`
 5. **Never use cached/memorized versions** — always verify against
    official release pages before claiming a version number
 6. **Never merge changes that break the tiered structure** (Tier 0-4)

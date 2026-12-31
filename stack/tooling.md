@@ -13,7 +13,7 @@ This layer defines the default package manager and runtime for JavaScript and
 TypeScript. It keeps the stack `pnpm`-first while preserving runtime
 optionality.
 
-## Package Manager: pnpm ≥12
+## Package Manager: pnpm 12
 
 | Attribute   | Value                                                           |
 | ----------- | --------------------------------------------------------------- |

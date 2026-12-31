@@ -1,7 +1,7 @@
 ---
-title: "Template: React and Rust in One Repository"
+title: "React and Rust in One Repository"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 

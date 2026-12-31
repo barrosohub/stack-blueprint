@@ -43,7 +43,7 @@ Four cross-cutting policies apply to every layer:
   existing projects; Vercel, Netlify, or other hosts need an explicit request or
   a recorded constraint that rules Cloudflare out.
 
-- **Vite-First Build Policy (mandatory, top priority):** Vite ≥8 (Rolldown +
+- **Vite-First Build Policy (mandatory, top priority):** Vite 8 (Rolldown +
   Oxc) is the dev server, build tool, and plugin host for every web UI, and
   Vitest runs on the same pipeline. SSR/SSG stays Vite-based; other bundlers and
   non-Vite meta-frameworks are banned in a new project. An existing project can

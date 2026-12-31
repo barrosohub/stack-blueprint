@@ -1,5 +1,5 @@
 ---
-title: "Template: Cloudflare Queues and Workflows"
+title: "Cloudflare Queues and Workflows Template"
 version: "4.5.1"
 updated: "2026-12-30"
 tier: 2

@@ -1,7 +1,7 @@
 ---
-title: "Template: vitest.config.ts"
+title: "vitest.config.ts Template"
 version: "3.0.0"
-updated: "2026-12-24"
+updated: "2026-12-30"
 tier: 2
 ---
 

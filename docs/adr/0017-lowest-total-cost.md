@@ -1,13 +1,14 @@
 ---
 title: "ADR-043: Lowest Total Cost, Starting at Zero"
 version: "4.4.0"
-updated: "2026-12-25"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-043: Lowest Total Cost, Starting at Zero
 
 - **Status:** Accepted (`2026-12-25`)
+- **Updated by:** [ADR-051](0025-own-server-for-rust.md): your own server is the default host for Rust
 - **Related:** [Cost guide](../../guides/cost.md). [ADR-044](0018-choose-a-stack.md) applies it to
   the choice of a language.
 

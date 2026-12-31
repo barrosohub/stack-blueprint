@@ -1,5 +1,5 @@
 ---
-title: "Template: Background Jobs in Rust"
+title: "Background Jobs in Rust Template"
 version: "4.6.0"
 updated: "2026-12-30"
 tier: 2

@@ -1,13 +1,14 @@
 ---
 title: "ADR-038: Python Stack Foundation"
 version: "4.2.0"
-updated: "2026-12-25"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-038: Python Stack Foundation
 
 - **Status:** Accepted (`2026-12-25`)
+- **Updated by:** [ADR-058](0032-python-stack.md), which completes it: Python has its own guide, profiles, and templates
 - **Related:** Follows the pattern of [ADR-035](0009-rust-stack.md) for a second backend
   language.
 

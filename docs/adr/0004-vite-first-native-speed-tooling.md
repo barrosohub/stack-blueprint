@@ -1,13 +1,14 @@
 ---
-title: "ADR-030: Vite-First Build Policy and Native-Speed Tooling (v3.3.0)"
+title: "ADR-030: Vite-First Build Policy and Native-Speed Tooling"
 version: "4.11.0"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-030: Vite-First Build Policy and Native-Speed Tooling
 
 - **Status:** Accepted (`2026-12-11`)
+- **Updated by:** [ADR-031](0005-cloudflare-first-deployment-and-entrypoint-streamlining.md): the same policy for hosting
 - **Updated by:** [ADR-063](0037-project-stage.md): an existing project can keep one of these with a decision, without a date
 - **Supersedes / Updates:** Reinforces [ADR-002](../../rationale/why-vite.md)
   ("Vite ≥8 for all projects") within Blueprint `3.3.0`.

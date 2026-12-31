@@ -1,7 +1,7 @@
 ---
-title: "Why Agent-Native Contracts"
+title: "ADR-026: Agent-Native Contracts for Blueprint Consumption"
 version: "4.0.0"
-updated: "2026-12-24"
+updated: "2026-12-30"
 tier: 3
 ---
 

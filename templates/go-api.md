@@ -1,5 +1,5 @@
 ---
-title: "Template: Go API"
+title: "Go API Template"
 version: "4.10.0"
 updated: "2026-12-30"
 tier: 2
@@ -10,7 +10,7 @@ tier: 2
 A small HTTP API with every check of the [`go-api`](../profiles/go-api.json) profile. CI builds a project from
 this page, runs its checks, and starts its image.
 
-Go is the second choice for a new backend, after Rust. Read [when to use it](../rationale/why-go-second.md)
+Go is the second choice for a new backend, after Rust. Read [when to use it](../rationale/why-go.md)
 first. The reasons for each choice on this page are in [Go](../stack/go.md).
 
 To use it:

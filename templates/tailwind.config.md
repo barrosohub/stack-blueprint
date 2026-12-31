@@ -1,11 +1,11 @@
 ---
-title: "Template: Tailwind CSS v4"
+title: "Tailwind CSS Configuration Template"
 version: "3.0.0"
-updated: "2026-12-24"
+updated: "2026-12-30"
 tier: 2
 ---
 
-# Tailwind CSS v4 Configuration
+# Tailwind CSS Configuration Template
 
 ## Setup
 

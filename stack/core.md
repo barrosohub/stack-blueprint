@@ -123,7 +123,7 @@ class Dashboard extends React.Component { ... }
 **Why default:** Superior type-safety, native integration with TanStack
 Query/Store, file-based route generation, built-in search params validation.
 
-### React Router ≥8 (Alternative)
+### React Router 8 (Alternative)
 
 | Attribute | Value                                 |
 | --------- | ------------------------------------- |
@@ -131,7 +131,7 @@ Query/Store, file-based route generation, built-in search params validation.
 | Status    | ✅ Core (alternative)                 |
 | Install   | `pnpm add react-router`               |
 
-React Router 8 is ESM-only and requires Node.js ≥22.22.0 and React ≥19.2.7. Use 8.5.1 or later: earlier
+React Router 8 is ESM-only and requires Node.js 22.22.0 and React 19.2.7 or later. Use 8.5.1 or later: earlier
 releases have high-severity flaws, such as
 [GHSA-2rq8-3rm6-2w8f](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f).
 

@@ -52,7 +52,7 @@ only after it is GA and passes the parity gates in
 `@vitejs/plugin-react-oxc` (deprecated; `@vitejs/plugin-react` 6 already uses
 Oxc) and do not reintroduce esbuild as the Vite 8 minifier.
 
-## Vite ≥8
+## Vite 8
 
 | Attribute   | Value                                   |
 | ----------- | --------------------------------------- |
@@ -89,7 +89,7 @@ See [templates/vite.config.md](../templates/vite.config.md) for full config.
 
 ---
 
-## Vitest ≥5
+## Vitest 5
 
 | Attribute   | Value                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------ |
@@ -260,7 +260,7 @@ already has it, or that needs a plugin that Oxlint cannot run.
 
 ```bash
 # .husky/pre-commit
-pnpm exec lint-staged
+pnpm exec lint-staged --concurrent false
 ```
 
 ```jsonc

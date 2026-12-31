@@ -1,7 +1,7 @@
 ---
-title: "Template: 3D Scene"
+title: "3D Scene Template"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 2
 ---
 
