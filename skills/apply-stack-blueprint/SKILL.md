@@ -48,21 +48,25 @@ This skill works on its own, without a clone of the blueprint:
 4. Write the selection to `blueprint.config.json`, in the format below. Leave decisions and waivers out of the first run, because their
    IDs come from its report. If creating the
    file is not authorized yet, work on a copy of the project or ask.
-5. Run the checker before any other change:
+5. Run the checker before any other change, with this whole command in one call and the absolute path of the project. It starts in an
+   empty folder outside of the repository, because `npx` obeys the `.npmrc` of the repository where it starts, and one line there can
+   run a program. The new `package.json` keeps npm from looking in the folders above:
 
    ```sh
-   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project <target> --format json
+   cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path>" --format json
    ```
 
    Exit code `0` means the project conforms, `1` that it does not, and `2` that the
-   checker could not run; the message says why.
+   checker could not run; the message says why. Without a report and without a message of the checker, `npx` failed, and the project has no
+   result.
 
 6. Present an Impact Preflight: selected profiles, evidence, missing requirements,
    exact files and dependencies affected, commands, risks, and rollback approach.
-7. Before you add a package, ask the public registry about its name, because a model can invent one:
+7. Before you add a package, ask the public registry about its name, because a model can invent one. This command starts
+   outside of the repository too:
 
    ```sh
-   npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package <npm|crates|pypi|go> <name>...
+   cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package <npm|crates|pypi|go> <name>...
    ```
 
    Do not ask about a private package. Exit code 1: do not install it, and do not guess another name. Look for the package in the official documentation of the

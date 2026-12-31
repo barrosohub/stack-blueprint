@@ -1,13 +1,14 @@
 ---
 title: "Frontend Project Structure"
 version: "4.12.1"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 2
 ---
 
 # Frontend Project Structure
 
-> Feature-based structure reference. This is the ONLY accepted pattern for a React app. A backend follows its own
+> Feature-based structure reference. A new React app uses only this pattern. One that [exists](project-stage.md) keeps a structure that
+> works, and does not move its files for this page. A backend follows its own
 > layout: [Rust](../stack/rust.md#structure), [Go](../stack/go.md#structure), or [Python](../stack/python.md#structure). A web app and
 > an API together follow the [combined template](../templates/react-rust.md).
 

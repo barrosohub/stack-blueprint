@@ -1,7 +1,7 @@
 ---
 title: "Styling & Animation"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-31"
 tier: 1
 ---
 
@@ -22,8 +22,8 @@ tier: 1
 
 - Integrate Tailwind only through the first-party `@tailwindcss/vite` plugin; do not add a PostCSS-based Tailwind pipeline to Vite projects
 
-- Tailwind is the ONLY styling solution — no CSS-in-JS, ever
-- No styled-components, no Emotion, no CSS modules for components
+- Tailwind is the ONLY styling solution for a new project: no CSS-in-JS, no styled-components, no Emotion, and no CSS modules for components
+- **In a project that exists,** a library that works can stay. When [`stack.yaml`](../stack.yaml) bans it, the owner records a [decision](../guides/agent-consumption.md#decisions).
 - Use Tailwind utility classes directly in JSX
 - Always combine conditional classes with `cn()` (see below)
 

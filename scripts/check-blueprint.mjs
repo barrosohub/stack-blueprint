@@ -7,6 +7,7 @@ import { anchors, links, parse } from "./lib/markdown.mjs";
 import { nameProblem, oldAddresses, titleProblem } from "./lib/page-names.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
+import { releasePages, startProblems } from "./lib/release-addresses.mjs";
 import {
   documentedVersions,
   repeatedVersions,
@@ -474,11 +475,11 @@ for (const path of [
 
 // Install commands pin a release tag; it must be the release they are part of.
 const releaseTag =
-  /barrosohub\/stack-blueprint(?:#|\/(?:blob\/|tree\/)?)v(\d+\.\d+\.\d+)/g;
+  /barrosohub\/stack-blueprint(?:#|\/(?:(?:blob|tree|raw|blame)\/)?(?:refs\/tags\/)?)v(\d+\.\d+\.\d+)/g;
 const withoutTag =
   /(?:github:|skills add '?)barrosohub\/stack-blueprint(?!#)|barrosohub\/stack-blueprint\/main\/agents\//;
 // An agent follows the addresses of its guide, so they lead to the same release.
-const agentGuide = /^(?:agents|skills\/apply-stack-blueprint\/references)\//;
+const agentGuide = /^(?:agents|skills\/apply-stack-blueprint)\//;
 const toMain = /barrosohub\/stack-blueprint\/(?:blob|tree)\/main\/(?!NOTICE)/;
 const keepsOldText = /^(?:CHANGELOG\.md|docs\/|evals\/results\/)/;
 
@@ -560,6 +561,22 @@ for (const absolutePath of walk(root)) {
       );
   }
   const path = absolutePath.slice(root.length + 1);
+  // The next release has the files of today, so its addresses must lead to one of them.
+  for (const { page, anchor } of releasePages(source)) {
+    const file = resolve(root, page);
+    if (keepsOldText.test(path)) continue;
+    if (
+      !existsSync(file) ||
+      (anchor && file.endsWith(".md") && !hasAnchor(file, anchor))
+    )
+      failures.push(
+        `${path}: the next release has no ${page}${anchor ? `#${anchor}` : ""}`,
+      );
+  }
+  if (agentGuide.test(path)) {
+    for (const problem of startProblems(source))
+      failures.push(`${path}: ${problem}`);
+  }
   if (
     (withoutTag.test(source) && !keepsOldText.test(path)) ||
     (agentGuide.test(path) && toMain.test(source))

@@ -1,7 +1,7 @@
 ---
 title: "Next.js: Stay or Leave"
 version: "4.13.0"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 2
 ---
 
@@ -66,13 +66,12 @@ never writes them alone. Only this one has `packages`:
 }
 ```
 
-| When                                                  | Decisions                                                          |
-| ----------------------------------------------------- | ------------------------------------------------------------------ |
-| Always                                                | `core.no-banned-packages`, `frontend.vite`, `frontend.vite-config` |
-| The unit tests do not use Vitest                      | Also `frontend.vitest` and `frontend.vitest-config`                |
-| They use Jest                                         | Also `jest` in `packages`                                          |
-| The configuration of Vitest is in `vitest.config.mts` | Also `frontend.vitest-config`, or call the file `.ts`              |
-| The project cannot use TypeScript 7 yet               | Also `frontend.typescript`                                         |
+| When                                    | Decisions                                                          |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| Always                                  | `core.no-banned-packages`, `frontend.vite`, `frontend.vite-config` |
+| The unit tests do not use Vitest        | Also `frontend.vitest` and `frontend.vitest-config`                |
+| They use Jest                           | Also `jest` in `packages`                                          |
+| The project cannot use TypeScript 7 yet | Also `frontend.typescript`                                         |
 
 On 2026-12-29, `eslint-config-next` 16.5.3 does not accept TypeScript 7, so many projects need the last one.
 

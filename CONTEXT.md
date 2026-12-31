@@ -32,8 +32,8 @@ synchronized.
   default host, and Cloudflare Containers the next step (ADR-051). CI compiles and runs the templates (`pnpm test:rust-templates`).
 - Go (ADR-054): the standard library first, then Huma, pgx, sqlc, and goose. Login, jobs, and SQLite have
   no tested template. CI compiles and runs the templates (`pnpm test:go-templates`).
-- Python (ADR-038, ADR-058): uv, Ruff, and ty; FastAPI, SQLAlchemy, asyncpg, and Alembic. Login, jobs, SQLite, and agent
-  frameworks have no tested template. CI runs the templates (`pnpm test:python-templates`).
+- Python (ADR-038, ADR-058): uv, Ruff, and ty; FastAPI, SQLAlchemy, asyncpg, and Alembic. Login, jobs, and SQLite
+  have no tested template. The agent, with Pydantic AI, has one. CI runs the templates (`pnpm test:python-templates`) without a real model.
 - Security review (ADR-036): Cloudflare's `security-audit` skill is referenced at a pinned
   commit, never copied. A missing **threat model** (`THREAT-MODEL.md`) is a warning in
   `production-service`.

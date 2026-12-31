@@ -1,7 +1,7 @@
 ---
 title: "State & Data"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-31"
 tier: 1
 ---
 
@@ -30,6 +30,7 @@ tier: 1
 
 - Use for UI state, user preferences, local app state
 - NO Redux, NO MobX — Zustand is the standard
+- **In a project that exists,** a library that works can stay. When [`stack.yaml`](../stack.yaml) bans it, the owner records a [decision](../guides/agent-consumption.md#decisions).
 - Keep stores small and focused — one per feature/domain
 - Stores live in `src/features/<feature>/store.ts`
 

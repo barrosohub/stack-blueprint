@@ -1,7 +1,7 @@
 ---
 title: "Agent-Native Consumption"
 version: "4.13.0"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 2
 ---
 
@@ -10,6 +10,8 @@ tier: 2
 This repository is a contextual specification, not application boilerplate. Its
 agent-native layer makes interpretation reproducible without turning the blueprint
 into a project generator.
+
+This page describes the newest code. What the last release does not have yet is under "Unreleased" in the [changelog](../CHANGELOG.md).
 
 ## Contract Layers
 
@@ -49,7 +51,7 @@ stack profile, `rust-api` inherits `rust`, `go-api` inherits `go`, and `python-a
 npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project <project>
 ```
 
-npm 12 blocks packages from Git unless you allow them; older versions accept the same option. No clone is needed. Pin a release tag or a commit in CI, for example
+An agent always starts it [outside of the repository](#check-a-project-that-you-do-not-trust). npm 12 blocks packages from Git unless you allow them; older versions accept the same option. No clone is needed. Pin a release tag or a commit in CI, for example
 `github:barrosohub/stack-blueprint#<tag>`, so a blueprint update cannot change your
 result without a review.
 
@@ -59,7 +61,7 @@ The report keeps three things apart:
   prove that they work. A script whose result is known before it runs (`echo ok`, `vitest run || true`, or the `exit 1` of
   `npm init`) counts as missing. In Go, TypeScript, JavaScript, and Python, so does a text that is only in a comment.
 - **What a person must read:** the checker sees that a document has a text, such as the plan for a rollback, and cannot say if it is
-  true. So it lists the document, and in JSON the finding has `needs_reading`.
+  true. So it lists the document, and in JSON the finding has `needs_reading`. Versions before 4.14 do not have this list.
 - **Executed checks:** with `--run`, the checker also runs the project's own
   `typecheck`, `lint`, `test:unit`, and `build` scripts, and fails if one fails. It
   never runs `deploy` or `preview`.
@@ -74,19 +76,23 @@ The report keeps three things apart:
 
 Use `--run` only on projects you trust, because it executes their code.
 
-**To check a project that you do not trust,** also start `npx` outside of it, in an empty folder. Inside the project, npm
-obeys its `.npmrc`, and one line there runs a program of the project before the checker starts:
+### Check a project that you do not trust
+
+Start `npx` outside of its repository, in an empty folder, also without `--run`. Inside, npm obeys the `.npmrc` of the repository, and one
+line there can run a program before the checker starts. In a monorepo, a folder beside the project is still inside. npm also looks in the folders above, until it finds a
+`package.json`, so the empty folder gets its own:
 
 ```sh
-cd "$(mktemp -d)"
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project <absolute path of the project>
+cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path of the project>"
 ```
+
+### Read the result
 
 For automation, use `--format json`. Exit code `0` means all error-severity
 requirements pass or have a decision or an active waiver, and that every executed
 check passed; `1` means conformance failed; `2`
 means the checker could not run, for example because the configuration targets
-another major version or resolves to no stack profile.
+another major version or resolves to no stack profile. Without a report and without a message of the checker, `npx` failed, and the project has no result.
 
 The checker reads only normal files. A link must stay inside the repository or, without one, inside the workspace. Something else, such as a
 pipe, or a folder that it has no permission to read, counts as missing, and the report lists it (`not_read`). When it is a manifest, a
@@ -159,8 +165,9 @@ the commands of the project.
 
 ## Code Rules
 
-The checker reads manifests and file names, not source code. The
-[Oxlint template](../templates/oxlint.config.md) covers the rules that a linter can
+The checker does not understand code. It reads manifests, lockfiles, configurations, workflows, and documents, and the names of other files. In
+some source files it only looks for a text, such as `ReadHeaderTimeout` or `"log/slog"` in a Go API. The text proves that somebody wrote it, and not that it
+works. The [Oxlint template](../templates/oxlint.config.md) covers the rules that a linter can
 prove, marked `linter` in `agent-contract.json`. [ESLint](../templates/eslint.config.md) runs the
 same rules. Rules marked
 `review` still need a reviewer.
@@ -196,7 +203,8 @@ and it never expires:
 }
 ```
 
-Reports count decisions separately, so they stay visible. A requirement cannot have a decision and a waiver.
+Reports count decisions separately, so they stay visible. A requirement cannot have a decision and a waiver, except
+`core.no-banned-packages`: the decision names what stays, and the waiver names what leaves.
 
 **To keep a banned technology in an existing project,** name each package. A banned package that you do not name still fails:
 
@@ -211,7 +219,7 @@ Reports count decisions separately, so they stay visible. A requirement cannot h
 ```
 
 A package marked `unsafe` in [`stack.yaml`](../stack.yaml) has a known defect or no maintainer, so it accepts only a waiver with
-a date. Only this requirement can have both: the decision for what stays, and the waiver for what leaves. Name the packages in the waiver too,
+a date. Name the packages in the waiver too,
 with the same field `packages`. Without names, the waiver covers every other banned package until its date, also one that somebody adds
 later. Versions of the checker before 4.13 refuse `packages` in a waiver. An
 [agent](project-stage.md) never writes this decision alone. Versions of the checker before 4.11 refuse `packages`.

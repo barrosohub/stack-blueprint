@@ -1,7 +1,7 @@
 ---
 title: "Forms & Validation"
 version: "4.12.1"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 1
 ---
 
@@ -31,7 +31,8 @@ tier: 1
 - RHF handles state; Zod handles validation with type inference
 - Use `@hookform/resolvers/zod` to integrate
 - Zod schemas also validate API responses, URL params, env vars
-- NEVER use Formik — React Hook Form is the standard
+- NEVER add Formik — React Hook Form is the standard
+- **In a project that exists,** a library that works can stay. When [`stack.yaml`](../stack.yaml) bans it, the owner records a [decision](../guides/agent-consumption.md#decisions).
 
 ## Integration Pattern
 

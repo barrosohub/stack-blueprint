@@ -157,13 +157,13 @@ An agent follows the instructions of your project first. When a requirement does
 
 ## What happens to your code
 
-| Question                       | Answer                                                                                                                                                                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Does the checker send it?      | No. `check` reads files on your computer, and opens no connection. Before that, `npx` downloads the checker from GitHub and npm                                                                                                                  |
-| Does the checker change it?    | No. It writes nothing in the project                                                                                                                                                                                                             |
-| Does it run my project?        | The checker does so only with `--run`: the typecheck, lint, unit tests, and build of a React app, or the checks of a Rust, Go, or Python project. Those tools can write files and use the network                                                |
-| And before the checker?        | `npx` obeys the `.npmrc` of the project where it starts, also from a subfolder, and one line there can run a program. If you do not trust the project, [start it outside, in an empty folder](guides/agent-consumption.md#apply-to-a-repository) |
-| Does it need a language model? | No. The skill is for an agent that you already use, and that agent sends to its provider what it always sends                                                                                                                                    |
+| Question                       | Answer                                                                                                                                                                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does the checker send it?      | No. `check` reads files on your computer, and opens no connection. Before that, `npx` downloads the checker from GitHub and npm                                                                                                                                |
+| Does the checker change it?    | No. It writes nothing in the project                                                                                                                                                                                                                           |
+| Does it run my project?        | The checker does so only with `--run`: the typecheck, lint, unit tests, and build of a React app, or the checks of a Rust, Go, or Python project. Those tools can write files and use the network                                                              |
+| And before the checker?        | `npx` obeys the `.npmrc` of the repository where it starts, and one line there can run a program. If you do not trust the project, [start it outside of its repository, in an empty folder](guides/agent-consumption.md#check-a-project-that-you-do-not-trust) |
+| Does it need a language model? | No. The skill is for an agent that you already use, and that agent sends to its provider what it always sends                                                                                                                                                  |
 
 ## What the result means
 
