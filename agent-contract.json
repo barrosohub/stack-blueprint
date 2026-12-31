@@ -56,7 +56,7 @@
     },
     {
       "id": "activation.stack",
-      "rule": "Every project that the blueprint supports resolves to at least one stack profile: `frontend` (React with TypeScript, Vite, and Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, say that the blueprint does not cover it yet, select no profile, give no score, and use https://github.com/barrosohub/stack-blueprint/blob/main/agents/any-stack.md."
+      "rule": "Every project that the blueprint supports resolves to at least one stack profile: `frontend` (TypeScript, React, Vite, Vitest), `rust`, `go`, or `python`. Every UI profile already extends `frontend`, `rust-api` extends `rust`, `go-api` extends `go`, and `python-api` extends `python`; select a stack profile directly only when no such profile applies. If a project uses none of these stacks, say that the blueprint does not cover it yet, select no profile, give no score, and use https://github.com/barrosohub/stack-blueprint/blob/main/agents/any-stack.md."
     },
     {
       "id": "activation.language",
@@ -154,8 +154,8 @@
       "id": "frontend.vite-first",
       "stack": "frontend",
       "level": "required",
-      "rule": "Use Vite 8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler or the framework that it has, such as webpack or Next.js, when its owner records the decisions. Before you recommend or change anything in a project with Next.js, read https://github.com/barrosohub/stack-blueprint/blob/main/guides/nextjs.md.",
-      "verified_by": ["checker"]
+      "rule": "Use Vite 8 (Rolldown/Oxc) as the dev server, build tool, and plugin host and Vitest as the unit runner for every new web UI, and never add another bundler or a non-Vite meta-framework to a project. An established project keeps the bundler or the framework that it has, such as webpack or Next.js, when its owner records the decisions. In a project with Next.js, read https://github.com/barrosohub/stack-blueprint/blob/main/guides/nextjs.md before you recommend another framework or another version.",
+      "verified_by": ["checker", "review"]
     },
     {
       "id": "frontend.native-speed",

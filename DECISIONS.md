@@ -81,7 +81,7 @@ first 26 have no file there. ADR-060 is kept for a proposal under review.
 | ADR-064 | Trust Comes Before the Code of a Project                        | 2026-12-31 | [0038-trust-before-code.md](docs/adr/0038-trust-before-code.md)                                                                             |
 | ADR-065 | A Protection Needs Evidence From Outside of Itself              | 2026-12-31 | [0039-independent-evidence.md](docs/adr/0039-independent-evidence.md)                                                                       |
 | ADR-066 | Nobody Exempts Their Own Change From Review                     | 2026-12-31 | [0040-review-exemptions.md](docs/adr/0040-review-exemptions.md)                                                                             |
-| ADR-067 | The Frontend Profile Is for React Code                          | 2026-12-31 | [0041-frontend-profile-scope.md](docs/adr/0041-frontend-profile-scope.md)                                                                   |
+| ADR-067 | Who Uses the Frontend Profile                                   | 2026-12-31 | [0041-frontend-profile-scope.md](docs/adr/0041-frontend-profile-scope.md)                                                                   |
 
 <!-- /decisions -->
 

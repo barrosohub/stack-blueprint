@@ -78,7 +78,8 @@ and configure it in `vite.config.ts`.
 - Keep environment-specific names, routes, and bindings out of shared baseline config
 - Enable [`profiles/cloudflare-worker-app.json`](../profiles/cloudflare-worker-app.json)
   in `blueprint.config.json` when a **React app** deploys to Cloudflare Workers.
-  The profile requires React and Vite, so a backend uses the profile of its own language, such as `rust-api`
+  The profile requires React and Vite, so a backend uses the profile of its own language, such as `rust-api`,
+  or `frontend` for a Worker in TypeScript with no user interface
 
 ## Migration from Pages
 

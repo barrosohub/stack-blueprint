@@ -64,7 +64,7 @@ The [migration guide](migration-paths.md) has the steps for each technology. For
 
 ## A technology that we do not cover
 
-The blueprint covers React with TypeScript, Rust, Go, and Python. In another one, such as C#, Ruby on Rails, PHP, Angular, or
+The blueprint covers TypeScript with React or with no user interface, Rust, Go, and Python. In another one, such as C#, Ruby on Rails, PHP, Angular, or
 Vue, an agent says so first. It selects no profile, does not run the checker, and gives no score, because a score would look like
 an approval. It can still help with [the practices that are true in every technology](../agents/any-stack.md): security,
 dependencies, access, accessibility, tests, and simple code. KISS, DRY, YAGNI, and clean code are there as questions that somebody can

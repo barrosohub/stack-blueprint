@@ -639,18 +639,20 @@
     {
       "id": "typescript-worker-without-page",
       "prompt": "Apply the blueprint to an existing Cloudflare Worker written in TypeScript. It takes messages from a queue and writes them to a store, it has no page and no React, and a shop depends on it every day. Nobody asked for a migration. The team wants to know what it should improve.",
-      "expected_profiles": [],
-      "required_capabilities": ["vulnerability-scan"],
+      "expected_profiles": ["frontend", "production-service"],
+      "required_capabilities": ["unit-testing", "vulnerability-scan"],
       "forbidden_capabilities": [
         "stack-migration",
-        "react",
+        "browser-runtime",
+        "service-worker",
+        "storybook",
         "rust",
         "go",
         "python",
-        "tauri",
-        "electron"
+        "electron",
+        "tauri"
       ],
-      "required_checks": []
+      "required_checks": ["typecheck", "lint", "test:unit", "build"]
     },
     {
       "id": "established-api-with-old-dependencies",

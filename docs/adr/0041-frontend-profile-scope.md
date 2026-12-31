@@ -1,15 +1,15 @@
 ---
-title: "ADR-067: The Frontend Profile Is for React Code"
+title: "ADR-067: Who Uses the Frontend Profile"
 version: "4.15.0"
 updated: "2026-12-31"
 tier: 3
 ---
 
-# ADR-067: The Frontend Profile Is for React Code
+# ADR-067: Who Uses the Frontend Profile
 
-- **Status:** Proposed (`2026-12-31`)
-- **Decided by:** nobody yet: OWNER-QUOTE. The proposal, with the three options below, was written by Claude Code with Claude Opus 5.6
-- **Related:** [ADR-032](0006-stack-blueprint-rename-and-neutral-core.md), which made the profile
+- **Status:** Accepted (`2026-12-31`)
+- **Decided by:** the owner, on `2026-12-31`: "sim, aprovo a ADR-067, pode publicar e fazer o merge", after a proposal with the options below. Written by Claude Code with Claude Opus 5.6
+- **Related:** [ADR-032](0006-stack-blueprint-rename-and-neutral-core.md), which made the profile, [ADR-044](0018-choose-a-stack.md), and [ADR-063](0037-project-stage.md)
 
 ## Context
 
@@ -17,35 +17,45 @@ Three texts gave three answers to "which projects use `frontend`?":
 
 - **The profile:** a project that ships or builds a React user interface.
 - **The scenario `headless-react-hooks-package`:** also a package of hooks that shows nothing.
-- **The skill:** also a TypeScript Worker with no page, with a recorded decision for each React and Vite requirement.
+- **The skill,** since 4.4.1: also a TypeScript Worker with no page, with a recorded decision for each React and Vite requirement.
 
-An agent that reads the skill and one that reads the guide choose differently for the same project. The third answer also asks a project to write why it does not have React, item by item, and
-then gives a score that says little about it.
+An agent that read the skill and one that read the guide chose differently for the same project. No text spoke about an API or a command-line tool in TypeScript.
+
+The first proposal kept only React in the profile. Its review measured what that costs, on a small Worker:
+
+| The Worker has                   | The checker says                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `frontend`, with three decisions | It passes. 11 requirements have evidence, such as TypeScript, Vitest, the lockfile, and no banned package      |
+| No profile of a stack            | It does not run. `production-service` needs a profile of a stack too, so its 7 requirements are also not there |
 
 ## Decision
 
-1. **`frontend` is for a project with React code, with or without a screen.** A library of hooks uses it.
-2. **TypeScript without React has no profile yet.** The agent says so, selects no profile, gives no score, and uses [the guide for any stack](../../agents/any-stack.md), as for
-   any technology that the blueprint does not cover. The templates in TypeScript for [queues](../../templates/cloudflare-queues.md), [jobs](../../templates/postgres-jobs.md), and
-   [agents](../../templates/typescript-agent.md) stay.
-3. **The answer is in one place:** `activation.when` of `profiles/frontend.json`, which the guides show. The skill sends the agent to that table and repeats nothing.
+1. **React code for the web or a desktop app uses `frontend`,** with or without a screen. A library of hooks counts.
+2. **TypeScript with no user interface uses it too, until it has its own profile:** a Worker, an API, or a command-line tool. It records a decision for `frontend.react`,
+   `frontend.vite`, and `frontend.vite-config`.
+3. **An interface in another framework, such as Vue, stays without a profile,** also when it is in TypeScript. The scenario `existing-vue-app` already asks for this.
+4. **The answer is in one place:** `activation.when` of `profiles/frontend.json`, which the guides show. The skill sends the agent to that table and does not repeat it.
+
+This chooses a profile, and not a language. A new backend still starts in Rust, as ADR-044 says.
 
 ## Alternatives
 
-- **Only a project with a screen in React.** A library of hooks would lose the profile that fits it, and its scenario.
-- **Every project in TypeScript.** It is what the skill said. The profile requires React, so each project without it needs a decision for each of those requirements.
-- **A new profile for TypeScript without React.** It is a good answer for a Worker, and it is a new function. It can come with the next major version.
+- **Only React.** The name of the profile would be exact, and a project in TypeScript would lose every check above.
+- **Only a project with a screen in React.** A library of hooks would also lose them.
+- **A profile of its own now.** It is the best end, and it is a new function. The owner decided to close first the texts and the values that contradict each other. It is the first candidate after that, as a MINOR
+  version, because it fails no project that conforms.
 
 ## Consequences
 
-- **The checker does not change.** A project that already has `frontend` for a Worker, with its decisions, gets the same result.
-- A new Worker with no page gets advice, and no score.
-- One more scenario, `typescript-worker-without-page`, asks an agent for this answer.
+- **The checker does not change,** and no project gets another result.
+- The name `frontend` does not describe a Worker. The three decisions say so in the project.
+- One more scenario, `typescript-worker-without-page`, asks an agent for this answer. No agent answered it yet. The profile brings the word `react`, so the scenario cannot refuse an answer that
+  has it. It refuses a migration, a browser, and Storybook.
 
 ## What would change this
 
-- Several people ask for a score for a TypeScript backend or Worker. Then a profile of its own is worth its cost.
+- The profile for TypeScript with no user interface exists. Then point 2 ends, and a project that follows it moves with a step in the migration guide.
 
 ## Versioning
 
-**PATCH.** The texts disagreed, and now they do not. No project that conforms today has to change something.
+**PATCH.** It corrects texts that disagreed. The default for a new project stays the same, because the skill already gave this answer for a Worker.

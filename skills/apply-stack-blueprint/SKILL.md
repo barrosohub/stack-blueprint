@@ -13,7 +13,7 @@ This skill works on its own, without a clone of the blueprint:
 
 - The reference for the project's stack has the rules, defaults, versions, bans, and
   profiles. Read it before step 3:
-  [references/frontend.md](references/frontend.md) for a web or desktop UI,
+  [references/frontend.md](references/frontend.md) for React, and for TypeScript with no user interface,
   [references/rust.md](references/rust.md) for a Rust API, tool, or library,
   [references/go.md](references/go.md) for a Go one,
   [references/python.md](references/python.md) for a Python one,
