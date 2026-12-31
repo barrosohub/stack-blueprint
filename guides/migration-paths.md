@@ -20,8 +20,8 @@ Configurations stay valid, and no project starts to fail. **If you use the bluep
    `package.json` of the project with `{}`.
 2. **The address of a guide in your `AGENTS.md`:** raise its number to `v4.15.0`. The guides of 4.14.0 have the same command.
 3. **A copy of the command,** for example in a script: [copy it again](agent-consumption.md#check-a-project-that-you-do-not-trust).
-4. **An agent that works with nobody to ask,** as in CI: say in the request that starts it, and not in a file of the project, that you trust the project. Without that, it only reads the files, because
-   [to run tests is to run the code of the project](../docs/adr/0038-trust-before-code.md).
+4. **An agent that works with nobody to ask,** as in CI: it only reads the files, unless the request that starts it says which code you trust. You can say it for code that your team already merged, as in a run on the main branch.
+   **Never say it for every pull request.** The one of a stranger [needs its own trust](../docs/adr/0038-trust-before-code.md), and a person gives it after they read the change.
 
 ## Blueprint 4.13 → 4.14
 

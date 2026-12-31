@@ -42,8 +42,7 @@ finish the idea:
 
 ## Consequences
 
-- An owner sees no new question in their own project. An agent with nobody to ask, as in CI, only reads when nobody told it that the project
-  is trusted.
+- An owner sees no new question in their own project. An agent with nobody to ask, as in CI, only reads the files, unless the request says which code to trust. That is never every pull request.
 - A text is not a barrier: an agent can ignore it. Isolation, the least permissions, and a machine without secrets still matter, also with trust.
 - The command changes no file that the project has. npm writes in its own cache, and new files in `TMPDIR`, also when that is inside of the project.
 
