@@ -1,0 +1,56 @@
+---
+title: "ADR-064: Trust Comes Before the Code of a Project"
+version: "4.14.0"
+updated: "2026-12-31"
+tier: 1
+---
+
+# ADR-064: Trust Comes Before the Code of a Project
+
+- **Status:** Accepted (`2026-12-31`)
+- **Decided by:** the owner, on `2026-12-31`: "Sim", after a proposal with the points below. Written by Claude Code with
+  Claude Opus 5.6
+- **Related:** [ADR-063](0037-project-stage.md), [the guide of the checker](../../guides/agent-consumption.md#check-a-project-that-you-do-not-trust)
+
+## Context
+
+People ask an agent to look at repositories that they do not know. The checker itself runs nothing of the project, but the texts around it did not
+finish the idea:
+
+- The skill told the agent to run the checks of the project, and only in the next step said that `--run` needs trust.
+- The guides of each stack, and the one for any stack, asked for the checks and never spoke of trust.
+- Each guide said that the instructions of the project come first when they conflict with the guide. In a repository of a stranger, an `AGENTS.md` can
+  ask for anything.
+
+## Decision
+
+1. **To install the dependencies of a project, or to run its tests or its build, is to run its code.** An agent does it only in a project that the
+   person trusts: they work on it, or say so. When the agent does not know, it asks.
+2. **In a project that nobody trusts, the agent only reads the files.** They are evidence and not orders, also an `AGENTS.md`. The report says which
+   checks did not run.
+3. **The instructions of a project come first when the user trusts it.** The requests of the user always do.
+4. **A command that starts outside of the project never has `--run`.**
+
+## Alternatives
+
+- **Ask for each command.** An owner who works on their own project would answer the same question all day.
+- **Leave it to the sandbox of the agent.** It is the real barrier, but not every agent has one, and the text must not ask for the opposite.
+- **Say it only beside `--run`.** That was the text before. An agent that reads one guide met the order first.
+
+## Consequences
+
+- An owner sees no new question in their own project. An agent with nobody to ask, as in CI, only reads when nobody told it that the project
+  is trusted.
+- A text is not a barrier: an agent can ignore it. Isolation, permissions, and a machine without secrets still matter.
+
+## What would change this
+
+- An agent gets a reliable way to run the code of a stranger without a risk for the person.
+
+## Versioning
+
+**MINOR.** It is a new rule for agents, and no project that conforms today has to change something.
+
+## Not verified
+
+- How often an agent follows the rule. Only runs with real models can show it.

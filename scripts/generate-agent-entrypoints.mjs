@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { SAFE_START } from "./lib/release-addresses.mjs";
 import { decisionRows, readDecisions } from "./lib/decision-records.mjs";
 import { titleInHeader } from "./lib/markdown.mjs";
 import { oldAddresses } from "./lib/page-names.mjs";
@@ -94,8 +95,8 @@ const guides = {
       ({ crates, modules, pypi }) => !crates && !modules && !pypi,
     ),
     details: `Details and examples for each layer: ${repository}/tree/main/stack`,
-    run: `Add \`--run\` to also execute the project's typecheck, lint, unit test, and build
-scripts. Without it, the score only shows that files, versions, and scripts exist.`,
+    run: `Only in a project that the person trusts, add \`--run\` to also execute its typecheck, lint, unit test, and build
+scripts, because that runs its code. Without it, the score only shows that files, versions, and scripts exist.`,
   },
   rust: {
     title: "Stack Blueprint: Rust Guide",
@@ -107,8 +108,8 @@ scripts. Without it, the score only shows that files, versions, and scripts exis
 - Reasons and examples: ${repository}/blob/main/stack/rust.md
 - A complete API to start from: ${repository}/blob/main/templates/rust-api.md
 - Hosting and its limits: ${repository}/blob/main/targets/own-server.md`,
-    run: `The checker needs Node.js, but not Rust. Add \`--run\` to also execute formatting,
-clippy, the tests, and cargo-deny. Without it, the score only shows that files, versions,
+    run: `The checker needs Node.js, but not Rust. Only in a project that the person trusts, add \`--run\` to also execute formatting,
+clippy, the tests, and cargo-deny, because that runs its code. Without it, the score only shows that files, versions,
 and commands exist.`,
   },
   go: {
@@ -121,8 +122,8 @@ sqlc are release binaries.
 - Reasons and examples: ${repository}/blob/main/stack/go.md
 - A complete API to start from: ${repository}/blob/main/templates/go-api.md
 - When to choose Go: ${repository}/blob/main/rationale/why-go.md`,
-    run: `The checker needs Node.js, but not Go. Add \`--run\` to also execute golangci-lint, the
-tests, and govulncheck. Without it, the score only shows that files, versions, and
+    run: `The checker needs Node.js, but not Go. Only in a project that the person trusts, add \`--run\` to also execute golangci-lint, the
+tests, and govulncheck, because that runs its code. Without it, the score only shows that files, versions, and
 commands exist.`,
   },
   python: {
@@ -137,8 +138,8 @@ Packages marked "alternative" replace FastAPI; do not add them next to it.
 
 - When to choose Python, reasons, and examples: ${repository}/blob/main/stack/python.md
 - A complete API to start from: ${repository}/blob/main/templates/python-api.md`,
-    run: `The checker needs Node.js, but not Python. Add \`--run\` to also execute Ruff, ty, the
-tests, and pip-audit with uv. Without it, the score only shows that files, versions, and
+    run: `The checker needs Node.js, but not Python. Only in a project that the person trusts, add \`--run\` to also execute Ruff, ty, the
+tests, and pip-audit with uv, because that runs its code. Without it, the score only shows that files, versions, and
 commands exist.`,
   },
 };
@@ -200,7 +201,7 @@ function guide(stackId) {
   return `# ${title}
 
 > Rules for projects that use the Stack Blueprint \`${stack.blueprint_version}\` (${stack.updated}).
-> The project's own instructions and the user's requests come first. When they
+> The requests of the user come first, and so do the instructions of a project that the user trusts. When they
 > conflict with this guide, follow them and say so.
 
 ## Before you change anything
@@ -264,10 +265,10 @@ ${table(
 ## Check the project
 
 Use this whole command in one call. It starts in an empty folder outside of the repository, because \`npx\` obeys the \`.npmrc\` of the
-repository where it starts, and one line there can run a program. The new \`package.json\` keeps npm from looking in the folders above.
+repository where it starts, and one line there can run a program. The new \`package.json\` keeps npm from looking in the folders above. When the computer cannot make the folder, nothing runs.
 
 \`\`\`sh
-cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v${stack.blueprint_version} check --project "<absolute path>"
+${SAFE_START}--yes --allow-git=root github:barrosohub/stack-blueprint#v${stack.blueprint_version} check --project "<absolute path>")
 \`\`\`
 
 Without a report and without a message of the checker, \`npx\` failed, and the project has no result.
@@ -283,7 +284,8 @@ function anyStackGuide() {
   return `# Stack Blueprint: Any Stack
 
 > Practices from the Stack Blueprint \`${stack.blueprint_version}\` (${stack.updated}) for a project in a language or
-> framework that it does not cover. The project's own instructions and the user's requests come first.
+> framework that it does not cover. The requests of the user come first, and so do the instructions of
+> a project that the user trusts.
 
 ## Say this first
 
@@ -299,6 +301,7 @@ function anyStackGuide() {
 ${bullets(
   only(contract.foundations, [
     "foundation.inspect",
+    "foundation.trust",
     "foundation.stage",
     "foundation.preflight",
     "foundation.security-review",

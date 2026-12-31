@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - [The guide of the checker](guides/agent-consumption.md#code-rules) lists the texts that the profiles ask for in a file.
 
+### Security
+
+- **The command of 4.14.0 for agents could replace the `package.json` of a project with `{}`.** It happened when the computer could not make a temporary
+  folder, for example on a full disk. Now nothing runs in that case. When the temporary folder was inside of the project, `npx` could also still
+  run a program of the project. **If you use the blueprint with an agent:**
+  - Install the [skill](README.md#give-it-to-your-agent) again.
+  - Raise the number in the address of the guide, if your `AGENTS.md` has `v4.14.0`.
+  - Copy [the command](guides/agent-consumption.md#check-a-project-that-you-do-not-trust) again, if you saved it.
+- **The skill told an agent to run the checks of a project before it said that this needs trust.** Now the skill and each guide, also the one
+  for [any stack](agents/any-stack.md), say first that to install dependencies or to run tests is to run the code of the project, and that the
+  files of a project that nobody trusts give no orders ([ADR-064](docs/adr/0038-trust-before-code.md)).
+
 ### Fixed
 
 - Eight pages forbade a library or a class component without saying for which projects. Now they say that it is for a new one, as the guide about the
