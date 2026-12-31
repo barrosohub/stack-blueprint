@@ -30,6 +30,8 @@ web:
   kit: { current: 4.2.0, init: pnpm dlx started@4.2.0 init, alternatives: pnpm dlx started@4.2.0 init --other }
   safe: { min: ">=6.2.1 <7.0.0", current: 6.5.0, install: safe, note: "6.2.1 fixes GHSA-aaaa-bbbb-cccc, in the reader." }
   shared: { current: 5.0.0, install: shared }
+  storybook: { min: ">=11.0.0 <12.0.0", current: 11.0.5, install: "storybook @storybook/react-vite @storybook/addon-a11y" }
+  scan: { default: Other, alternative: scanner, tool: scanner, current: 1.9.0, run: scanner@1.9.0 }
 host:
   one:
     { tooling: deployer, tooling_min: ">=4.5.1 <5.0.0", tooling_current: 4.9.0, plugin: "@host/plugin", plugin_min: ">=1.6.0 <2.0.0",
@@ -171,6 +173,32 @@ for (const [values, ...messages] of [
   [
     { "python.packages.web.install": "web>=0.10" },
     "python.packages.web.install: web>=0.10 accepts a version below >=0.16.3 <0.17.0",
+  ],
+  // A companion that always has the version of the main package, in each form.
+  ...["9", "^9.0.0", "10.0"].map((version) => [
+    {
+      "web.storybook.install": `storybook @storybook/react-vite@${version}`,
+    },
+    `web.storybook.install: ${tested(`@storybook/react-vite@${version}`, "11.0.5")}`,
+    ...(version === "^9.0.0"
+      ? [
+          "web.storybook.install: @storybook/react-vite@^9.0.0 accepts a version below >=11.0.0 <12.0.0",
+        ]
+      : []),
+  ]),
+  [
+    {
+      "web.storybook.install": "storybook @storybook/addon-a11y@latest",
+    },
+    "web.storybook.install: @storybook/addon-a11y@latest has no version to compare with 11.0.5. Use a form such as @storybook/addon-a11y@^11.0.5",
+  ],
+  [
+    { "web.storybook.addon_a11y_current": "11.0.4" },
+    "web.storybook.addon_a11y_current: @storybook/addon-a11y has 11.0.4 here, and 11.0.5 in web.storybook",
+  ],
+  [
+    { "web.scan.run": "scanner@1.8.0" },
+    `web.scan.run: ${tested("scanner@1.8.0", "1.9.0")}`,
   ],
   // Each tested version is of a package that the entry names, and a crate has the name of its entry.
   [
@@ -319,7 +347,8 @@ equal(
 // The validator and the generator stop, say where, and write nothing: in a copy of the repository, with one wrong value.
 await withRepositoryCopy(async ({ copy, run }) => {
   const source = readFileSync(resolve(root, "stack.yaml"), "utf8");
-  const { react } = YAML.parse(source).core;
+  const { core, rust, go, python } = YAML.parse(source);
+  const wider = ({ min }) => min.replace(/<.*/, "<999.0.0");
   const generated = ["agents/any-stack.md", "agents/frontend.md", "llms.txt"];
   const contents = () =>
     generated.map((file) => readFileSync(copy(file), "utf8"));
@@ -332,8 +361,16 @@ await withRepositoryCopy(async ({ copy, run }) => {
     ],
     // A range that is right alone, and that the profile does not have.
     [
-      { "core.react.min": react.min.replace(/<.*/, "<999.0.0") },
+      { "core.react.min": wider(core.react) },
       /profiles\/\w+\.json: .* but stack\.yaml says .*<999\.0\.0/,
+    ],
+    [
+      {
+        "rust.toolchain.min": wider(rust.toolchain),
+        "go.toolchain.min": wider(go.toolchain),
+        "python.toolchain.min": wider(python.toolchain),
+      },
+      / rust\.toolchain expects [^]* go\.toolchain expects [^]* python\.toolchain expects /,
     ],
     [{ "core.react.min": "19" }, /\/core\/react\/min: must match/],
     [{ "core.react.current": "latest" }, /\/core\/react\/current: must match/],

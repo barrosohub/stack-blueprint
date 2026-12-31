@@ -9,9 +9,9 @@ export function* entriesOf(node, path = "") {
     yield* entriesOf(child, path ? `${path}.${key}` : key);
 }
 
-/** The registry of an entry. The names of two registries are not the same package. */
+/** The registry of an entry. The names of two registries are not the same package. The scanners of `security` come from none of them. */
 export const registryOf = (path) =>
-  path.match(/^(?:rust|go|python)(?=\.)/)?.[0] ?? "npm";
+  path.match(/^(?:rust|go|python|security)(?=\.)/)?.[0] ?? "npm";
 
 /** The packages of a command: `vite@^8.3.7`, `axum@0.8`, `github.com/a/b/v2@v2.41.0`, `sqlalchemy[asyncio]>=2.1.9,<3`. */
 export function packagesIn(command = "") {
@@ -27,6 +27,15 @@ export function packagesIn(command = "") {
     return [{ text, name: `${start}${name}`, spec: version ?? range }];
   });
 }
+
+// Packages that have the version of another one in every release, so an entry only needs one version for them. Look at the registry before
+// you add one: the API and the CLI of Tauri, for example, do not.
+const SAME_RELEASE = {
+  react: ["react-dom"],
+  lexical: ["@lexical/react"],
+  storybook: ["@storybook/addon-a11y", "@storybook/react-vite"],
+  tailwindcss: ["@tailwindcss/vite"],
+};
 
 /**
  * The tested packages of an entry. `current` is of the first package of the command, and `resolvers_current` is of the one with
@@ -53,7 +62,7 @@ export function testedOf(path, entry) {
       packages.find((one) => nameOf(one).endsWith(`-${label}-`)) ??
       packages.find((one) => nameOf(one).includes(`-${label}-`))
     )?.name;
-  return Object.keys(entry)
+  const tested = Object.keys(entry)
     .filter((key) => /(?:^|_)current$/.test(key))
     .flatMap((key) => {
       const start = key.replace(/_?current$/, "");
@@ -71,27 +80,20 @@ export function testedOf(path, entry) {
         return { key, label, name, version, range };
       });
     });
+  return tested.flatMap((one) => [
+    one,
+    ...(SAME_RELEASE[one.name] ?? []).map((name) => ({ ...one, name })),
+  ]);
 }
-
-// Packages that have the version of another one. A command of stack.yaml names them without it, or not at all.
-const SAME_RELEASE = {
-  react: ["react-dom"],
-  lexical: ["@lexical/react"],
-  storybook: ["@storybook/addon-a11y", "@storybook/react-vite"],
-  "@tauri-apps/cli": ["@tauri-apps/api"],
-};
 
 /** Each tested package of the file, with its registry, its name, its version, its range, and its place. */
 export const testedPackages = (stack) =>
   [...entriesOf(stack)].flatMap(([path, entry]) =>
-    testedOf(path, entry).flatMap((tested) =>
-      [tested.name, ...(SAME_RELEASE[tested.name] ?? [])].map((name) => ({
-        ...tested,
-        name,
-        path,
-        registry: registryOf(path),
-      })),
-    ),
+    testedOf(path, entry).map((tested) => ({
+      ...tested,
+      path,
+      registry: registryOf(path),
+    })),
   );
 
 /** Each command of an entry, with its field. A note is a text, and can speak about another version. */

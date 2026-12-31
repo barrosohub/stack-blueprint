@@ -234,6 +234,7 @@ const npmStack = {
   i18n: { min: "1.2.3", current: "1.2.3", install: "exact-version" },
   core: { min: ">=19.2.9 <20.0.0", current: "19.3.1", install: "react" },
   rust: { crates: { react: { current: "0.1.0", install: "react@0.1" } } },
+  security: { scanning: { tool: "semgrep", current: "1.190.0" } },
   targets: {
     electron: {
       forge_min: ">=8.0.0 <9.0.0",
@@ -242,8 +243,11 @@ const npmStack = {
     },
     tauri: {
       min: ">=2.11.1 <3.0.0",
-      current: "2.13.0",
+      current: "2.13.1",
       install: "@tauri-apps/cli",
+      api: "@tauri-apps/api",
+      api_min: ">=2.11.1 <3.0.0",
+      api_current: "2.13.0",
     },
     cloudflare_workers_static_assets: {
       tooling: "wrangler",
@@ -284,7 +288,7 @@ for (const [name, range] of [
   ["@electron-forge/cli", ">=8.0.0 <9.0.0"],
   ["@storybook/react-vite", ">=11.0.0 <12.0.0"],
   ["@tauri-apps/cli", ">=2.11.1 <3.0.0"],
-  // The version of the main package is the one of these too.
+  // It has no release for each one of the CLI, so it has its own version.
   ["@tauri-apps/api", ">=2.11.1 <3.0.0"],
 ]) {
   assert.equal(npmFailures(name, range), "", `${name} ${range}`);
@@ -314,6 +318,8 @@ for (const [name, range, expected] of [
   ],
   ["react", ">=19.0.0 <20.0.0", /but stack\.yaml says >=19\.2\.9 <20\.0\.0/],
   ["preact", ">=10.0.0 <11.0.0", /names preact, which stack\.yaml lacks/],
+  // A scanner that does not come from npm.
+  ["semgrep", ">=1.0.0 <2.0.0", /names semgrep, which stack\.yaml lacks/],
   // The page would say "any", while the profile refuses an older version.
   ["without-minimum", ">=1.0.0 <2.0.0", /but stack\.yaml says no minimum/],
 ]) {
@@ -414,6 +420,12 @@ const invented = versionsOf({
       plugin_install: "@host/plugin@^1.7.0",
     },
     storybook: { current: "11.0.5", install: "storybook" },
+    lexical: { current: "0.54.0", install: "lexical" },
+    manager: { default: "managed", current: "12.29.0" },
+    tailwindcss: { current: "4.3.5", install: "tailwindcss @tailwindcss/vite" },
+  },
+  security: {
+    scanning: { default: "Other", tool: "semgrep", current: "1.190.0" },
   },
   rust: {
     toolchain: { current: "1.101.0" },
@@ -462,6 +474,11 @@ assert.deepEqual(
     storybook: "11.0.5",
     "@storybook/addon-a11y": "11.0.5",
     "@storybook/react-vite": "11.0.5",
+    lexical: "0.54.0",
+    "@lexical/react": "0.54.0",
+    managed: "12.29.0",
+    tailwindcss: "4.3.5",
+    "@tailwindcss/vite": "4.3.5",
     rust: "1.101.0",
     axum: "0.8.9",
     go: "1.27.5",
@@ -470,12 +487,16 @@ assert.deepEqual(
     db: "2.1.10",
     uv: "0.14.0",
     "ghcr.io/astral-sh/uv": "0.14.0",
+    semgrep: "1.190.0",
+    "semgrep/semgrep": "1.190.0",
   },
 );
 for (const text of [
   "pnpm add @hooks/resolvers@99.0.0",
   "pnpm add @pair/sdk-trace@^2.0.0",
+  "pnpm add @pair/api@~1.9.0",
   "pnpm create kit@1.0.0 app",
+  "docker run --rm semgrep/semgrep:1.100.0@sha256:7addb2",
   "pnpm add -D @host/plugin@^1.6.0",
 ])
   assert.equal(driftOf(text).length, 1, text);
@@ -484,6 +505,9 @@ for (const text of [
   "pnpm add --save-exact exact@7.1.20",
   "pnpm add -D @host/plugin@1.7.2",
   "pnpm create form@1.0.0 app",
+  // The first word of a command is not always the package.
+  '| HTTP client | `uv add "db>=2.1.9,<3"` |',
+  "| Module | `go get example.com/other/v5@v5.14.1` |",
   // As the command has it.
   "pnpm add -D @host/plugin@^1.7.0",
 ])

@@ -691,6 +691,9 @@ targets:
     min: ">=2.11.1 <3.0.0"
     current: "2.13.0"
     install: "@tauri-apps/cli"
+    api: "@tauri-apps/api"
+    api_min: ">=2.11.1 <3.0.0"
+    api_current: "2.13.0"
     note: "Requires the Rust toolchain. 2.11.1 fixes GHSA-7gmj-67g7-phm9."
   pwa:
     min: ">=2.0.0 <3.0.0"

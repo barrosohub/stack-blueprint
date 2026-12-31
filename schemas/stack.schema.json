@@ -1501,6 +1501,19 @@
         "updater_note": {
           "$ref": "#/$defs/nonEmptyString"
         },
+        "api": {
+          "description": "A package of the same project with its own releases.",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "api_min": {
+          "$ref": "#/$defs/range"
+        },
+        "api_lowered": {
+          "$ref": "#/$defs/lowered"
+        },
+        "api_current": {
+          "$ref": "#/$defs/version"
+        },
         "priority": {
           "type": "integer",
           "exclusiveMinimum": 0

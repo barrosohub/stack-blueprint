@@ -28,7 +28,11 @@ const proseNames = {
 };
 
 // The images of Docker have other names.
-const IMAGES = { go: "golang", uv: "ghcr.io/astral-sh/uv" };
+const IMAGES = {
+  go: "golang",
+  uv: "ghcr.io/astral-sh/uv",
+  semgrep: "semgrep/semgrep",
+};
 
 /** The versions that a page can give to each package. */
 export function versionsOf(stack) {
@@ -93,9 +97,9 @@ export function versionDrift(content, { packages, python, minimums }) {
   }
 
   // "go 1.27.5" and "require example.com/a v1.2.3" in go.mod, "go mod edit -go=1.27.5",
-  // and the images "golang:1.27.5-trixie" and "ghcr.io/astral-sh/uv:0.14.0".
+  // and the images "golang:1.27.5-trixie", "semgrep/semgrep:1.190.0", and "ghcr.io/astral-sh/uv:0.14.0".
   for (const [, name, version] of content.matchAll(
-    /(?:^|[\s-])(go|golang|python|[a-z][\w.-]*\.[a-z]+\/[\w./-]+)(?: v?|=|:)(\d+\.\d+\.\d+)\b/gm,
+    /(?:^|[\s-])(go|golang|python|[a-z][\w.-]*\/[\w./-]+)(?: v?|=|:)(\d+\.\d+\.\d+)\b/gm,
   )) {
     const allowed = packages.get(name);
     if (allowed && !allowed.has(version)) {
@@ -126,7 +130,7 @@ export function versionDrift(content, { packages, python, minimums }) {
     const found = row.match(/(?<![\w.@^~-])\d+\.\d+\.\d+(?![\w.-])/g);
     if (!found) continue;
     for (const [, name] of row.matchAll(
-      /`(?!pnpm )(@?[a-z][\w./-]*)(?: [^`]*)?`/g,
+      /`(?!(?:go|pnpm|uv) )(@?[a-z][\w./-]*)(?: [^`]*)?`/g,
     )) {
       const allowed = packages.get(name);
       if (allowed && !found.some((version) => allowed.has(version))) {
