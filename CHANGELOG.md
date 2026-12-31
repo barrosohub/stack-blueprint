@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Costs](guides/cost.md#complete-stacks-at-zero): a login with a password does not fit the 10 ms of CPU of the free plan of Workers, Oracle can take back a
   free server that it calls idle, and the protection of a branch in a private repository needs a paid plan of GitHub.
 - The [Python page](stack/python.md) said that asyncpg connects without TLS when the address does not ask for it. It tries TLS first.
+- **The pages [Why Go](rationale/why-go.md) and [Why Rust](rationale/why-rust.md)** had their place in the ranking in the file name. They have the name of the
+  technology now, like the others. The page about hosting is [Cloudflare Workers vs Vercel](rationale/cloudflare-workers-vs-vercel.md), because Pages is not a
+  choice for a new project. The old addresses lead to the new ones until the next major version.
 - The README and the guides install the skill and read the agent files from a release, and not from `main`.
 - [Statsig](stack/observability.md#statsig) belongs to Amplitude since May 2026.
 - **[Package Versions](guides/package-versions.md) accepted versions with a published vulnerability.** The page had its own minimums, older than
@@ -81,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **[Electron and Tauri](rationale/electron-vs-tauri.md):** the numbers for size, memory, and startup had no source. The sizes are now what each project
   says about itself, and the others are gone.
 - [Moment.js](rationale/why-date-fns.md) does not change `Date.prototype`, and its authors call it a project in maintenance mode, not deprecated.
+- **The first commit of a new project could fail without a reason.** Prettier could write `tsconfig.app.json` while Oxlint read it. The
+  [hook](templates/husky-setup.md) now runs one command at a time: use `pnpm exec lint-staged --concurrent false`.
+- Each page has one title. `llms.txt` and the page gave two different ones for most templates.
+- The rule for the build says Vite 8, and not `>=8`, which also accepted versions below the minimum of the checker.
 - `llms.txt` lists the [agent in Python](templates/python-agent.md) under Python, and not under React.
 - The package asked for pnpm 12.0, and the documents for 12.10, which fixes GHSA-jg5c-8mvg-5wph (critical). Now both say 12.10.
 - **[README](README.md):** it gave Vitest 5.0 as the minimum, and the checker asks for 5.0.5. Its table has no version now, and leads to the page
@@ -307,7 +314,7 @@ The checker asks nothing new of an existing project. If you copied a template, o
 - **[Complete stacks at zero](guides/cost.md#complete-stacks-at-zero):** four common stacks with their total, the first limit of each one, and the next price. An agent that proposes a new stack shows the same table.
 - **[Your own server](targets/own-server.md):** how to publish a Rust API with Docker Compose and Cloudflare Tunnel, and the work that stays with you. The Rust templates have a `compose.yaml`, and CI starts the API with it. With SQLite, CI also starts the worker, makes a backup, and replaces the containers.
 - **A Worker for React with a Rust API on your own server:** it serves the web app and sends `/api/*` to the tunnel. CI proves that it keeps the method, the body, the cookies, and the redirects.
-- **Go for backends:** [when to choose it](rationale/why-go-second.md), a [page that explains the stack](stack/go.md), and a [guide for agents](agents/go.md). Rust stays the answer when nobody gives a reason, and an existing Go project keeps its framework ([ADR-054](docs/adr/0028-go-second-backend-language.md)).
+- **Go for backends:** [when to choose it](rationale/why-go.md), a [page that explains the stack](stack/go.md), and a [guide for agents](agents/go.md). Rust stays the answer when nobody gives a reason, and an existing Go project keeps its framework ([ADR-054](docs/adr/0028-go-second-backend-language.md)).
 - **Go templates:** a [complete API](templates/go-api.md) with OpenAPI, checks, CI, and an image, and [Postgres](templates/go-postgres.md) with pgx, sqlc, and goose. CI builds a project from the pages, starts its image, and builds the React app against its contract. The templates hide two defaults of the libraries: Huma sends the text of an unexpected error to the client, and pgx returns times in the zone of the computer.
 - **Profiles `go` and `go-api`:** the checker reads `go.mod` and `go.work` without Go installed. `--run` runs golangci-lint, the tests with the race detector, and govulncheck.
 - **Banned Go modules:** `dgrijalva/jwt-go`, `golang/mock`, and `golang/protobuf`, which are archived or superseded.
@@ -403,7 +410,7 @@ Adds queues and background jobs, a cost criterion, and a rule for choosing a sta
 - **Email providers:** Brevo, SMTP2GO, and Cloudflare Email Sending (beta) are supported options next to Resend, which stays the recommendation. The new [Email](stack/email.md) page compares them and has the rules for sending ([ADR-040](docs/adr/0014-email-providers.md)).
 - **Secret scanning:** the CI templates run [Betterleaks](https://github.com/betterleaks/betterleaks), the successor of Gitleaks, on the code and the whole history, and [Security](stack/security.md#secrets-in-the-repository) says what to do when it finds a secret. This repository runs it too ([ADR-041](docs/adr/0015-secret-scanning.md)).
 - **Cost criterion:** every new recommendation starts from the lowest total cost, beginning at zero, and states its free option, its limit, and the next price. The new [cost guide](guides/cost.md) has the steps and the free limits. It never fails an existing project ([ADR-043](docs/adr/0017-lowest-total-cost.md)).
-- **Which stack to use:** React for the web and [Rust first](rationale/why-rust-first.md) for the backend, with Python for work that depends on its ecosystem. Existing projects keep their stack, including Angular and Vue ([ADR-044](docs/adr/0018-choose-a-stack.md)). Python is still not supported, and now comes before AI agents in the [roadmap](backlog/ROADMAP.md#planned).
+- **Which stack to use:** React for the web and [Rust first](rationale/why-rust.md) for the backend, with Python for work that depends on its ecosystem. Existing projects keep their stack, including Angular and Vue ([ADR-044](docs/adr/0018-choose-a-stack.md)). Python is still not supported, and now comes before AI agents in the [roadmap](backlog/ROADMAP.md#planned).
 - **Rust for free:** the hosting page explains [two ways without a paid plan](targets/cloudflare-containers.md#start-for-free), and the chrono exception that the `worker` crate needs.
 - **Queues and background jobs:** a [guide](stack/messaging.md) that starts from the need, and one default for each: Cloudflare Queues, Cloudflare Workflows, or jobs in Postgres with apalis in Rust and pg-boss in an existing TypeScript server. CI tests the three templates, and for the job libraries it kills a worker in the middle of a job ([ADR-046](docs/adr/0020-queues-and-background-jobs.md)).
 - **MCP servers in Rust:** a [template](templates/rust-mcp.md) with `rmcp`, the official SDK, without the features that bring chrono. Its test talks to the real binary over stdio.

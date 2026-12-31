@@ -5,7 +5,7 @@ updated: "2026-12-30"
 tier: 2
 ---
 
-# Your Own Server
+# Your Own Server (Rust, Go, and Python APIs)
 
 The default host for an API in Rust, [Go](../templates/go-api.md#where-to-run-it), or
 [Python](../templates/python-api.md#where-to-run-it). Docker Compose runs the image of the

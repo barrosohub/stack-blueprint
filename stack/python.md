@@ -26,7 +26,7 @@ Start from the [Python API template](../templates/python-api.md), and add
 | An agent framework that exists only in Python                   | **Python**                              |
 | The team knows only Python, and the traffic is low              | **Python,** with the reason recorded    |
 | The project already has a server in Python                      | **Python:** keep it, with its framework |
-| An API, a login, a webhook, or a worker, with no other reason   | [Rust](../rationale/why-rust-first.md)  |
+| An API, a login, a webhook, or a worker, with no other reason   | [Rust](../rationale/why-rust.md)  |
 | Calls to a language model, with a few tools                     | Rust: it is HTTP and JSON               |
 
 **When only one part needs Python, only that part is in Python.** The public API, the login, and the queues stay in
@@ -157,7 +157,7 @@ five rounds, in the first and in the second of two runs:
   742 µs with SQLAlchemy without the session, and 236 µs with asyncpg.
 - **How:** on 2026-12-26, with 32 connections. Python 3.14.11, FastAPI 0.168.3, Uvicorn 0.58.0, SQLAlchemy 2.1.10, and
   asyncpg 0.32.0. The other versions, the computer, and the [script](../docs/research/scripts/measure-api-images.mjs) are the ones
-  of [the measurement of Go](../rationale/why-go-second.md#what-we-measured). A
+  of [the measurement of Go](../rationale/why-go.md#what-we-measured). A
   [second script](../docs/research/scripts/measure-python-reads.py) compares the three ways to read, in five rounds.
 - **Limits:** the load and the database ran on the same computer, and other programs were also running. The notes are small,
   and there is no TLS.

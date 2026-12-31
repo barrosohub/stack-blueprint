@@ -1,11 +1,11 @@
 ---
-title: "Template: An AI Agent in TypeScript"
+title: "AI Agent Template in TypeScript"
 version: "4.12.1"
 updated: "2026-12-30"
 tier: 2
 ---
 
-# An AI Agent in TypeScript Template
+# AI Agent Template in TypeScript
 
 A page in React where a customer talks to a language model, and sees the answer and what each tool did. The model
 reads the data of this customer, and asks an employee for what it may not do alone. Read [AI agents](../stack/agents.md)

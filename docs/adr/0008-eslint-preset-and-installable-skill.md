@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-24
+- **Updated by:** [ADR-042](0016-oxlint-default-linter.md): Oxlint is the default linter, and ESLint with the same rules is still approved
 - **Related:** Builds on ADR-033 (rule levels and `verified_by`).
 
 ## Context

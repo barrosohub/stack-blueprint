@@ -191,7 +191,7 @@ projects that copied a template.
 4. **Go projects:** a project that had no profile can now select `go-api` for an HTTP API, or `go` for anything
    else in Go. Follow [`agents/go.md`](../agents/go.md). Keep the framework that you have. The checker asks for a Go
    version that still gets security fixes, golangci-lint, `go test -race`, and govulncheck.
-5. **Rust projects:** stay in Rust. Go is the [second choice](../rationale/why-go-second.md), only for new projects.
+5. **Rust projects:** stay in Rust. Go is the [second choice](../rationale/why-go.md), only for new projects.
 
 ## Blueprint 4.5.0 → 4.5.1
 

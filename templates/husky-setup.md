@@ -1,7 +1,7 @@
 ---
-title: "Template: Husky + lint-staged Setup"
+title: "Husky + lint-staged Setup"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
@@ -30,8 +30,11 @@ This creates `.husky/` directory and a sample pre-commit hook.
 
 ```bash
 # .husky/pre-commit
-pnpm exec lint-staged
+pnpm exec lint-staged --concurrent false
 ```
+
+`--concurrent false` runs one command at a time. Without it, Prettier can write `tsconfig.app.json` while Oxlint reads it, and Oxlint then
+refuses good code: it says that `describe` and `expect` have no type.
 
 ## Configure lint-staged
 

@@ -1,5 +1,5 @@
 ---
-title: "Deployment Targets — Overview"
+title: "Deployment Targets"
 version: "4.7.0"
 updated: "2026-12-30"
 tier: 2

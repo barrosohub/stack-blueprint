@@ -1,0 +1,285 @@
+// Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, and sibling rules.
+import { deepStrictEqual as equal, match } from "node:assert";
+import { decisionProblems, decisionRows } from "./lib/decision-records.mjs";
+import { nameProblem, titleProblem } from "./lib/page-names.mjs";
+import { siblingProblems } from "./lib/sibling-rules.mjs";
+import { statusProblems } from "./lib/status-words.mjs";
+import { repeatedVersions, versionDrift } from "./lib/version-drift.mjs";
+
+// The name of a page says its subject, and not a position or a version that can change.
+for (const path of [
+  "rationale/why-go-second.md",
+  "rationale/why-rust-first.md",
+  "guides/latest-versions.md",
+  "stack/react-19.md",
+  "guides/upgrade-v5.md",
+  "rationale/why-go-2nd.md",
+  "rationale/why-go-primary.md",
+  "stack/react19.md",
+  "guides/vite8.md",
+]) {
+  match(nameProblem(path) ?? "", /can change/, path);
+}
+for (const path of ["stack/Dates.md", "guides/cost_guide.md", "stack/a--b.md"])
+  match(nameProblem(path) ?? "", /small letters/, path);
+for (const path of ["rationale/go.md", "rationale/vercel-against-pages.md"])
+  match(nameProblem(path) ?? "", /why-/, path);
+for (const path of [
+  "rationale/why-go.md",
+  "rationale/electron-vs-tauri.md",
+  "stack/STACK.md",
+  "stack/graphics-3d.md",
+  "stack/i18n.md",
+  "rationale/why-cloudflare-d1.md",
+  "guides/new-project-setup.md",
+  "templates/tsconfig.json.md",
+  "templates/DESIGN.example.md",
+  "templates/Dockerfile.md",
+  "templates/Cargo.toml.md",
+  "templates/_headers.md",
+  "stack/offline-first.md",
+  "stack/secure-by-default.md",
+  "stack/http-3.md",
+  "guides/oauth-2.md",
+  "guides/web3.md",
+]) {
+  equal(nameProblem(path), undefined, path);
+}
+
+// The header and the first heading give one title.
+const page = (title, heading) =>
+  `---\ntitle: "${title}"\n---\n\n\`\`\`sh\n# a comment\n\`\`\`\n\n# ${heading}\n`;
+equal(titleProblem(page("Go API Template", "Go API Template")), undefined);
+match(
+  titleProblem(page("Template: Go API", "Go API Template")),
+  /Template: Go/,
+);
+match(titleProblem('---\ntitle: "Dates"\n---\n\nNo heading.\n'), /no heading/);
+equal(titleProblem("# A page without a header\n"), undefined);
+equal(
+  titleProblem(page("The `cn()` Utility", "The `cn()` Utility")),
+  undefined,
+);
+equal(titleProblem(page("The cn() Utility", "The `cn()` Utility")), undefined);
+equal(titleProblem(page('Say \\"Yes\\": When', 'Say "Yes": When')), undefined);
+equal(titleProblem("---\ntitle: 'It''s Go'\n---\n\n# It's Go\n"), undefined);
+match(titleProblem("---\ntitle: A: B\n---\n\n# A: B\n"), /quotes/);
+equal(titleProblem(page("Map<K> in Rust", "Map<K> in Rust")), undefined);
+
+// A decision has one number, one owner, and one line in the index, and the decision that it changes says so.
+const record = (number, title, lines) =>
+  `# ADR-${number}: ${title}\n\n${lines.map((line) => `- ${line}`).join("\n")}\n\n## Context\n`;
+const accepted = "**Status:** Accepted (`2027-01-02`)";
+const owner = '**Decided by:** the owner, on `2027-01-02`: "sim"';
+const good = {
+  "0031-records.md": record("057", "Records", [accepted, owner]),
+  "0032-python.md": record("058", "Python", [
+    accepted,
+    owner,
+    "**Changes:** [ADR-044](0018-stack.md), which had no Python. The rest of [ADR-057](0031-records.md) stays valid",
+  ]),
+  "0018-stack.md": record("044", "Choose", [
+    accepted,
+    "**Updated by:** [ADR-058](0032-python.md)",
+  ]),
+};
+const problems = (changes) => decisionProblems({ ...good, ...changes });
+equal(problems({}), []);
+for (const [name, text, expected] of [
+  ["0033-agents.md", record("058", "Agents", [accepted, owner]), /ADR-059/],
+  [
+    "0032-again.md",
+    record("058", "Again", [accepted, owner]),
+    /another record has this number/,
+  ],
+  ["0033-agents.md", record("059", "Agents", [accepted]), /Decided by/],
+  [
+    "0033-agents.md",
+    record("059", "Agents", [accepted, "**Decided by:** Some Agent 1.0"]),
+    /Decided by/,
+  ],
+  [
+    "0033-agents.md",
+    record("059", "Agents", [accepted, owner, "**Replaces:** ADR-057"]),
+    /"Replaces" is not one of/,
+  ],
+  [
+    "0033-agents.md",
+    record("059", "Agents", [accepted, owner, "**Changes:** ADR-057, a bit"]),
+    /link to ADR-057/,
+  ],
+  ["0033-agents.md", record("059", "Agents", [owner]), /Status/],
+  ["33-agents.md", record("059", "Agents", [accepted, owner]), /next number/],
+  [
+    "0018-stack.md",
+    record("044", "Choose", [accepted]),
+    /0018-stack\.md: ADR-058 changes it/,
+  ],
+]) {
+  const found = problems({ [name]: text });
+  equal(found.length, 1, found.join("; "));
+  match(found[0], expected);
+}
+// A decision that changes two others tells both, in any of the forms that the records use, and with any line ending.
+const twoChanged = (label, value) =>
+  problems({
+    "0033-agents.md": record("059", "Agents", [
+      accepted,
+      `${owner}. Written by an agent\n  in the next line`,
+      `**${label}:** ${value}`,
+    ]).replaceAll("\n", "\r\n"),
+  }).length;
+const both = "[ADR-057](0031-records.md) and [ADR-044](0018-stack.md)";
+equal(twoChanged("Changes", `${both}, which had no agent`), 2);
+equal(twoChanged("Supersedes / Updates", `Extends ${both}.`), 2);
+equal(twoChanged("Changes", both.replace(" and ", ", ")), 2);
+equal(twoChanged("Changes", both.replace(" and ", ". It keeps ")), 1);
+equal(twoChanged("Related", both), 0);
+equal(twoChanged("Changes", "[ADR-057](./0031-records.md#decision)"), 1);
+equal(
+  twoChanged(
+    "Changes",
+    `the default of [a page](../../stack/ui.md). ${both} stay valid`,
+  ),
+  0,
+);
+// A record that another one replaces can say it in its state.
+const replaced = {
+  "0031-records.md": record("057", "Records", [
+    "**Status:** Superseded by [ADR-059](0033-agents.md) (`2027-02-03`)",
+    "**Date:** `2027-01-02`",
+    owner,
+  ]),
+  "0033-agents.md": record("059", "Agents | Tools", [
+    accepted,
+    owner,
+    "**Supersedes:** [ADR-057](0031-records.md)",
+  ]),
+};
+equal(problems(replaced), []);
+equal(decisionRows(replaced)[0][2], "2027-01-02");
+match(
+  problems({
+    ...replaced,
+    "0031-records.md": replaced["0031-records.md"].replace(
+      /^- .*Date.*\n/m,
+      "",
+    ),
+  }).join("; "),
+  /\*\*Date:/,
+);
+equal(
+  decisionRows(replaced).map(([, title]) => title),
+  ["Records (superseded)", "Agents \\| Tools"],
+);
+equal(
+  decisionRows(good).map(([number]) => number),
+  ["ADR-044", "ADR-057", "ADR-058"],
+);
+equal(decisionRows(good)[1], [
+  "ADR-057",
+  "Records",
+  "2027-01-02",
+  "[0031-records.md](docs/adr/0031-records.md)",
+]);
+
+// Rust, Go, and Python have the same rules, or a written reason.
+const rules = (...ids) => ids.map((id) => ({ id, level: "required" }));
+const same = rules("rust.tests", "go.tests", "python.tests");
+const reasons = {
+  names: [["rust.new-crates", "go.new-modules", "python.new-packages"]],
+  different: {
+    unsafe: { rust: "required", why: "Only Rust has the word." },
+  },
+};
+equal(siblingProblems(same, { names: [], different: {} }), []);
+match(
+  siblingProblems(rules("rust.tests", "go.tests"), {
+    names: [],
+    different: {},
+  })[0],
+  /"tests" .* python/,
+);
+match(
+  siblingProblems([...same.slice(1), { id: "rust.tests", level: "default" }], {
+    names: [],
+    different: {},
+  })[0],
+  /"tests" .*rust: default, go: required, python: required/,
+);
+const named = rules(
+  ...["rust.new-crates", "go.new-modules", "python.new-packages"],
+  "rust.unsafe",
+);
+equal(siblingProblems(named, reasons), []);
+match(siblingProblems(same, reasons).join("; "), /"unsafe" .* no longer/);
+// The reason is for one difference, and not for every later one.
+for (const extra of [
+  [{ id: "go.unsafe", level: "required" }],
+  [{ id: "java.tests", level: "required" }],
+]) {
+  equal(siblingProblems([...named, ...extra], reasons).length, 1);
+}
+equal(
+  siblingProblems(
+    named.map((rule) =>
+      rule.id === "rust.unsafe" ? { ...rule, level: "default" } : rule,
+    ),
+    reasons,
+  ).length,
+  1,
+);
+
+// No new word of `status`, and a word that nobody uses leaves the list.
+const states = (...words) => ({ a: words.map((status) => ({ status })) });
+equal(
+  statusProblems(states("default", "optional"), ["default", "optional"]),
+  [],
+);
+match(statusProblems(states("default", "blessed"), ["default"])[0], /blessed/);
+match(statusProblems(states("default"), ["default", "legacy"])[0], /legacy/);
+
+// A page has the whole minimum. "Vitest ≥5" hid a published vulnerability of 5.0.4.
+const versions = {
+  packages: new Map(),
+  python: new Map(),
+  minimums: new Map([
+    ["Vitest", "5.0.5"],
+    ["Vite", "8.0.0"],
+  ]),
+};
+equal(versionDrift("Vitest ≥5, Vite ≥8", versions), [
+  "Vitest ≥5 disagrees with stack.yaml (≥5.0.5)",
+]);
+equal(versionDrift("Vitest ≥5.0.5, Vite ≥8.0", versions), []);
+equal(versionDrift("This page uses Vitest ≥5.", versions).length, 1);
+// What another product requires is not our minimum.
+equal(versionDrift("Storybook 11 requires Vite ≥6.4.0", versions), []);
+
+// The README and CONTEXT.md lead to the page of the versions, so they have none that can get old.
+const table =
+  "| Package | Minimum | Tested |\n| --- | --- | --- |\n| Vitest | ≥5.0.5 | 5.1.2 |\n| Vite | ≥8.0 | 8.4.2 |\n| Python | ≥3.13 | 3.14.1 |";
+for (const text of [
+  "This needs Vitest ≥5.",
+  "**Vitest** ≥5",
+  "| Vitest | ≥5.0.5 |",
+  "Vitest 5 (`>=5.0.4`)",
+  "Vitest `5.0.5`",
+  "Vite 7",
+  "Vitest v5.0.5",
+  "Vitest 5 (`5.0.5`)",
+  "| **Vitest** | 5.0.5 |",
+  "`prisma@^6.1.0`",
+]) {
+  equal(repeatedVersions(text, table).length, 1, text);
+}
+equal(
+  repeatedVersions(
+    "Vite 8, Vitest 5, and Some Agent (v2.1.277). `stack-blueprint#v4.13.0`. Up to 4.8.2, MIT. Crates below 1.0.\n" +
+      "Vite, Vitest, and Python. 30 scenarios, and Lighthouse ≥90.\n| Python | 4 |",
+    table,
+  ),
+  [],
+);
+
+console.log("Repository rules OK.");

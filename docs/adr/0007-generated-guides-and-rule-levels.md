@@ -1,7 +1,7 @@
 ---
-title: "ADR-033: Generated Agent Guides and Rule Levels (v4.1.0)"
+title: "ADR-033: Generated Agent Guides and Rule Levels"
 version: "4.1.0"
-updated: "2026-12-24"
+updated: "2026-12-30"
 tier: 3
 ---
 

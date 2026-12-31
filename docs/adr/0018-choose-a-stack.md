@@ -1,14 +1,15 @@
 ---
 title: "ADR-044: React for the Web, Rust First for the Backend"
 version: "4.4.0"
-updated: "2026-12-25"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-044: React for the Web, Rust First for the Backend
 
 - **Status:** Accepted (`2026-12-25`)
-- **Related:** [Why Rust first](../../rationale/why-rust-first.md), [Why React](../../rationale/why-react.md),
+- **Updated by:** [ADR-054](0028-go-second-backend-language.md): Go comes between Rust and Python
+- **Related:** [Why Rust first](../../rationale/why-rust.md), [Why React](../../rationale/why-react.md),
   [ADR-038](0012-python-stack-foundation.md)
 
 ## Context

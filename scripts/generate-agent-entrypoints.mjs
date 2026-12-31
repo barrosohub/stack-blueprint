@@ -4,6 +4,9 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { decisionRows, readDecisions } from "./lib/decision-records.mjs";
+import { titleInHeader } from "./lib/markdown.mjs";
+import { oldAddresses } from "./lib/page-names.mjs";
 import { withVersionTables } from "./lib/version-tables.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -117,7 +120,7 @@ sqlc are release binaries.
 
 - Reasons and examples: ${repository}/blob/main/stack/go.md
 - A complete API to start from: ${repository}/blob/main/templates/go-api.md
-- When to choose Go: ${repository}/blob/main/rationale/why-go-second.md`,
+- When to choose Go: ${repository}/blob/main/rationale/why-go.md`,
     run: `The checker needs Node.js, but not Go. Add \`--run\` to also execute golangci-lint, the
 tests, and govulncheck. Without it, the score only shows that files, versions, and
 commands exist.`,
@@ -311,15 +314,24 @@ ${bullets(
 `;
 }
 
-function titles(directory, skip = []) {
+function titleOf(path) {
+  try {
+    return titleInHeader(read(path));
+  } catch {
+    throw new Error(`${path}: the header is not YAML. Put the title in quotes`);
+  }
+}
+
+function titles(directory) {
   return readdirSync(resolve(root, directory))
-    .filter((name) => name.endsWith(".md") && !skip.includes(name))
+    .filter(
+      (name) =>
+        name.endsWith(".md") && !oldAddresses.includes(`${directory}/${name}`),
+    )
     .sort()
     .map((name) => {
       const path = `${directory}/${name}`;
-      const title =
-        read(path).match(/^title: "?(.+?)"?$/m)?.[1] ??
-        read(path).match(/^# (.+)$/m)?.[1];
+      const title = titleOf(path) ?? read(path).match(/^# (.+)$/m)?.[1];
       return `- [${title}](${path})`;
     })
     .join("\n");
@@ -382,6 +394,15 @@ const generated = [
   ["any-stack", pinned(anyStackGuide())],
 ];
 
+function withDecisions(page) {
+  const rows = decisionRows(readDecisions(root));
+  const [before, after] = page.split(
+    /(?<=<!-- decisions -->\n)[\s\S]*(?=<!-- \/decisions -->)/,
+  );
+  if (!after) throw new Error("DECISIONS.md lost its <!-- decisions --> marks");
+  return `${before}\n${table(["#", "Decision", "Date", "Record"], rows)}\n\n${after}`;
+}
+
 const outputs = new Map([
   // The copy exists because an installed skill has only the files in its own folder.
   ...generated.flatMap(([id, text]) =>
@@ -395,6 +416,7 @@ const outputs = new Map([
     "guides/package-versions.md",
     withVersionTables(read("guides/package-versions.md"), stack, table),
   ],
+  ["DECISIONS.md", withDecisions(read("DECISIONS.md"))],
   // An installed skill leaves the repository, so the license goes with it.
   ...["LICENSE", "NOTICE"].map((name) => [
     `skills/apply-stack-blueprint/${name}`,

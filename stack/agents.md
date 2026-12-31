@@ -1,7 +1,7 @@
 ---
 title: "AI Agents (optional)"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 ---
 
@@ -44,7 +44,7 @@ Add one when it gives you a part that you would have to write, and record which:
 ## Which one
 
 A language model is HTTP and JSON, so it does not choose the language of the backend.
-[Rust stays first](../rationale/why-rust-first.md).
+[Rust stays first](../rationale/why-rust.md).
 
 | Language   | Choice                                                                                                                                       | State                                 |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |

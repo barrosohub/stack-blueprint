@@ -1,14 +1,14 @@
 ---
 title: "Backend and Tools in Go"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 1
 ---
 
 # Backend and Tools in Go
 
 > For Go APIs, command-line tools, and infrastructure software. Go is the second choice for a new backend,
-> after [Rust](rust.md): read [when to use it](../rationale/why-go-second.md). The rules and the version table
+> after [Rust](rust.md): read [when to use it](../rationale/why-go.md). The rules and the version table
 > are in the [Go guide](../agents/go.md). The decision is
 > [ADR-054](../docs/adr/0028-go-second-backend-language.md).
 

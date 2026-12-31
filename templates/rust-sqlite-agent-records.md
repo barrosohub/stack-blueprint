@@ -1,11 +1,11 @@
 ---
-title: "Template: Records of an Agent in SQLite"
+title: "Agent Records Template in Rust with SQLite"
 version: "4.7.0"
-updated: "2026-12-27"
+updated: "2026-12-30"
 tier: 2
 ---
 
-# Records of an Agent in SQLite Template
+# Agent Records Template in Rust with SQLite
 
 Saves what an AI agent asked for, who decided, and what came out, in the SQLite file that the project already
 has. Read [What an agent did](../stack/agent-records.md) first: it says when a project needs this, and what it

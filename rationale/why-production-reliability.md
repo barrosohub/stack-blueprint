@@ -1,7 +1,7 @@
 ---
-title: "Why Production Reliability"
+title: "ADR-025: Production Reliability as a Verifiable Contract"
 version: "3.0.0"
-updated: "2026-12-06"
+updated: "2026-12-30"
 tier: 3
 ---
 

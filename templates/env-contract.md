@@ -1,5 +1,5 @@
 ---
-title: "Template: Typed Environment Contract"
+title: "Typed Environment Contract"
 version: "4.4.1"
 updated: "2026-12-30"
 tier: 2

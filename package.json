@@ -31,7 +31,7 @@
     }
   },
   "scripts": {
-    "check": "pnpm validate:contracts && pnpm test:contracts && pnpm test:eslint && pnpm test:commits && pnpm test:document-rules && pnpm test:documented-workflows && pnpm test:watching && pnpm check:generated && pnpm test:licenses && pnpm test:conformance && pnpm test:packages && pnpm test:container-worker && pnpm eval:self-test && node scripts/check-blueprint.mjs",
+    "check": "pnpm validate:contracts && pnpm test:contracts && pnpm test:eslint && pnpm test:commits && pnpm test:document-rules && pnpm test:repository-rules && pnpm test:documented-workflows && pnpm test:watching && pnpm check:generated && pnpm test:licenses && pnpm test:conformance && pnpm test:packages && pnpm test:container-worker && pnpm eval:self-test && node scripts/check-blueprint.mjs",
     "check:external-links": "node scripts/check-external-links.mjs",
     "check:generated": "node scripts/generate-agent-entrypoints.mjs --check",
     "conformance": "node scripts/check-project-conformance.mjs",
@@ -51,6 +51,7 @@
     "test:container-worker": "node scripts/test-container-worker.mjs",
     "test:own-server": "node scripts/test-own-server.mjs",
     "test:document-rules": "node scripts/test-document-rules.mjs",
+    "test:repository-rules": "node scripts/test-repository-rules.mjs",
     "test:queue-templates": "node scripts/test-queue-templates.mjs",
     "test:rust-templates": "node scripts/test-rust-templates.mjs",
     "test:animation-templates": "node scripts/test-animation-templates.mjs",

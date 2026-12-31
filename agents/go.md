@@ -82,7 +82,7 @@ sqlc are release binaries.
 
 - Reasons and examples: https://github.com/barrosohub/stack-blueprint/blob/v4.13.0/stack/go.md
 - A complete API to start from: https://github.com/barrosohub/stack-blueprint/blob/v4.13.0/templates/go-api.md
-- When to choose Go: https://github.com/barrosohub/stack-blueprint/blob/v4.13.0/rationale/why-go-second.md
+- When to choose Go: https://github.com/barrosohub/stack-blueprint/blob/v4.13.0/rationale/why-go.md
 
 ## Profiles
 

@@ -1,5 +1,5 @@
 ---
-title: "Template: Frontend Project Structure"
+title: "Frontend Project Structure Template"
 version: "4.12.1"
 updated: "2026-12-30"
 tier: 2
@@ -70,7 +70,7 @@ my-project/
 │       └── ci.yml
 │
 ├── .husky/
-│   └── pre-commit               # pnpm exec lint-staged
+│   └── pre-commit               # pnpm exec lint-staged --concurrent false
 │
 ├── DESIGN.md                     # Optional product design contract
 ├── .env.example                  # Safe public names/examples only

@@ -293,6 +293,13 @@ equal(
   ),
   ["https://myexample.com", "https://example.dev", "https://test.dev"],
 );
+// The code of a template calls an address that has no page. The site of the same company still counts.
+equal(
+  externalLinks(
+    "https://api.anthropic.com/v1 https://o1.ingest.sentry.io/api/2/cron/x/ https://o1.ingest.us.sentry.io/ https://docs.sentry.io/a https://www.anthropic.com/b",
+  ),
+  ["https://docs.sentry.io/a", "https://www.anthropic.com/b"],
+);
 equal(
   oldDates(
     "Read on 2026-01-01. Limits were read\non 2026-01-02. Read on the official pages on " +

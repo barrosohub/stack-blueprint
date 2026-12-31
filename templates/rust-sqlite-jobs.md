@@ -1,5 +1,5 @@
 ---
-title: "Template: Background Jobs in Rust with SQLite"
+title: "Background Jobs in Rust with SQLite Template"
 version: "4.6.0"
 updated: "2026-12-30"
 tier: 2

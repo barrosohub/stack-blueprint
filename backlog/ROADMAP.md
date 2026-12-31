@@ -75,7 +75,7 @@ The [manifesto](../MANIFESTO.md) decides what comes first.
 - [x] **Your own server as the default host for backends (`ADR-051`):** [Docker Compose and Cloudflare Tunnel](../targets/own-server.md), tested in CI
 - [x] **Contribution rules that grow with the risk (`ADR-052`):** four levels, a failure checklist, an independent review, and a weekly run that opens an issue
 - [x] **Search by meaning in SQLite (`ADR-053`):** [a template](../templates/rust-sqlite-vector-search.md), and a place for LanceDB and Milvus, which are still in test
-- [x] **Go as the second backend language (`ADR-054`):** [when to choose it](../rationale/why-go-second.md), profiles, checker support, a [guide](../stack/go.md), and tested templates for an [API](../templates/go-api.md) and [Postgres](../templates/go-postgres.md)
+- [x] **Go as the second backend language (`ADR-054`):** [when to choose it](../rationale/why-go.md), profiles, checker support, a [guide](../stack/go.md), and tested templates for an [API](../templates/go-api.md) and [Postgres](../templates/go-postgres.md)
 
 ## Previous: v4.5.1 (2026-12-26)
 

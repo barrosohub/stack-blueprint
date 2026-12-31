@@ -1,7 +1,7 @@
 ---
-title: "Template: Vector Search in Rust with Postgres"
+title: "Vector Search in Rust with Postgres Template"
 version: "4.6.0"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 

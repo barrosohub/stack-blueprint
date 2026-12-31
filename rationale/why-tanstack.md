@@ -1,6 +1,6 @@
 ---
-title: "Why TanStack"
-updated: "2026-12-26"
+title: "Why TanStack (Query) + Zustand"
+updated: "2026-12-30"
 tier: 3
 ---
 

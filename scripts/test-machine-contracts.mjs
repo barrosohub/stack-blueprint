@@ -335,7 +335,6 @@ for (const text of [
   "pnpm add -D vite@8.4.2",
   "pnpm create vite@9.4.0 app",
   "React ≥19.2.9 and React Router ≥8",
-  "React ≥19 or React >= 19.2",
   "Rust ≥1.94",
   "| Vite | ≥8.0 | 8.4.2 | `vite` |",
   "| Other | 2.0.0 | `pnpm add other` |",
@@ -353,6 +352,9 @@ for (const text of [
 for (const text of [
   "pnpm add -D vite@8.4.1",
   "React ≥19.2.8",
+  // Half of the minimum accepts 19.2.8, which has a published vulnerability.
+  "React ≥19",
+  "React >= 19.2",
   "React Router ≥7",
   "Rust ≥1.85",
   "| Vite | ≥8.0 | 8.3.0 | `vite` |",

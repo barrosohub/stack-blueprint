@@ -1,5 +1,5 @@
 ---
-title: "Template: Rust with Postgres"
+title: "Rust with Postgres Template"
 version: "4.11.0"
 updated: "2026-12-30"
 tier: 2

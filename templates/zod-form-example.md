@@ -1,7 +1,7 @@
 ---
-title: "Template: React Hook Form + Zod Example"
+title: "React Hook Form + Zod Integration Example"
 version: "4.12.1"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tier: 2
 ---
 

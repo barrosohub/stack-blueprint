@@ -1,15 +1,16 @@
 ---
-title: "ADR-029: Cloudflare 2026 Ecosystem Expansion (v3.1.0)"
+title: "ADR-029: Cloudflare 2026 Ecosystem Expansion"
 version: "3.1.0"
-updated: "2026-12-06"
+updated: "2026-12-30"
 tier: 3
 ---
 
 # ADR-029: Cloudflare 2026 Ecosystem Expansion
 
 - **Status:** Accepted (`2026-12-06`)
+- **Updated by:** [ADR-031](0005-cloudflare-first-deployment-and-entrypoint-streamlining.md): Cloudflare is the default host for every web front-end
 - **Supersedes / Updates:** Extends [ADR-015](../../rationale/why-cloudflare-r2.md),
-  [ADR-019](../../rationale/cloudflare-pages-vs-vercel.md),
+  [ADR-019](../../rationale/cloudflare-workers-vs-vercel.md),
   [ADR-021](../../rationale/why-cloudflare-d1.md), and
   [ADR-022](../../rationale/why-cloudflare-kv.md) within Blueprint `3.1.0`.
 

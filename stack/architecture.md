@@ -206,7 +206,7 @@ See [reliability.md](reliability.md).
 
 ```bash
 # .husky/pre-commit
-pnpm exec lint-staged
+pnpm exec lint-staged --concurrent false
 ```
 
 ```jsonc

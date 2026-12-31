@@ -1,7 +1,7 @@
 ---
-title: "Template: cn() Utility"
+title: "cn() Utility — clsx + tailwind-merge"
 version: "4.4.1"
-updated: "2026-12-26"
+updated: "2026-12-30"
 tier: 2
 ---
 
