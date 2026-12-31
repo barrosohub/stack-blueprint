@@ -40,6 +40,8 @@ Never edit them by hand.
 ## Checks
 
 - `pnpm check` runs everything that works offline. Run it before every commit.
+- `pnpm test:manifest` changes one value of an invented `stack.yaml` at a time, and asks for the rule that refuses it. An ordinary update never changes this
+  test. `pnpm generate:agents` writes nothing while a value is wrong. With `--released`, which CI runs, the test also compares each minimum with the last release.
 - `pnpm test:readme --released` and `pnpm test:examples --released` run the examples of the pages with the last release, which is what
   people have, and look for each address of that release in it. They need the network when the checkout does not have the tag. When the last release
   answers in another way, or does not have a page yet, the page says so, and the case, the command, or the `page#part` enters `NOT_IN_LAST_RELEASE`
@@ -92,7 +94,10 @@ the commit types, and the version of each change.
   - a page name with a position or a version, such as `why-go-second.md`. A page of `rationale/` is `why-<subject>.md` or `<one>-vs-<other>.md`
   - a title in the header that is not the first heading
   - a decision without a date, without who decided, or that changes another one that does not say so
-  - a new word of `status` in `stack.yaml`
+  - in `stack.yaml`: a new word of `status`, a field that `schemas/stack.schema.json` does not have, a tested version outside of its range, a command that
+    installs another version, two versions of the same package, a minimum below the correction that its note names, and a file that does not exist. CI also
+    refuses a minimum that is lower than in the last release, without a reason. The skill has [the forms that these rules
+    read](.claude/skills/blueprint-maintenance/SKILL.md#values-that-the-checks-read)
   - a rule that only one of Rust, Go, and Python has, without a reason in `scripts/lib/sibling-rules.mjs`
   - some forms of a ban of an npm library in a page that does not say for which projects, and a gap of a language that already has a template
   - an example of `blueprint.config.json` without a case in `scripts/test-examples.mjs`

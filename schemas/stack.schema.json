@@ -40,8 +40,7 @@
   ],
   "properties": {
     "schema_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+$"
+      "const": "1.4"
     },
     "blueprint_version": {
       "type": "string",
@@ -122,16 +121,19 @@
               "$ref": "#/$defs/nonEmptyString"
             },
             "min": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/range"
             },
             "current": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/version"
             },
             "package_manifest": {
               "$ref": "#/$defs/nonEmptyString"
             },
             "note": {
               "$ref": "#/$defs/nonEmptyString"
+            },
+            "lowered": {
+              "$ref": "#/$defs/lowered"
             }
           }
         },
@@ -157,7 +159,7 @@
               "$ref": "#/$defs/nonEmptyString"
             },
             "default_requires": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/nodeRequires"
             },
             "supported_lines": {
               "$ref": "#/$defs/nonEmptyString"
@@ -168,7 +170,41 @@
           }
         },
         "pnpm": {
-          "$ref": "#/$defs/section"
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "min", "current"],
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "min": {
+              "$ref": "#/$defs/range"
+            },
+            "lowered": {
+              "$ref": "#/$defs/lowered"
+            },
+            "current": {
+              "$ref": "#/$defs/version"
+            },
+            "provision_bundled_corepack": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "provision_without_corepack": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "add": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "add_dev": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "dlx": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "exec": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
         },
         "bun": {
           "$ref": "#/$defs/packageSpec"
@@ -255,18 +291,260 @@
           "$ref": "#/$defs/packageSpec"
         },
         "ci": {
-          "$ref": "#/$defs/section"
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "install": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "required_checks": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
         }
       }
     },
     "reliability": {
-      "$ref": "#/$defs/section"
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "policy", "core_web_vitals"],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "policy": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "core_web_vitals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["percentile", "lcp_good_ms", "inp_good_ms", "cls_good"],
+          "properties": {
+            "percentile": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "lcp_good_ms": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "inp_good_ms": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "cls_good": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "tooling": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "web_vitals": {
+              "$ref": "#/$defs/packageSpec"
+            },
+            "lighthouse_ci": {
+              "$ref": "#/$defs/packageSpec"
+            }
+          }
+        },
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requirements"],
+          "properties": {
+            "requirements": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "browser_policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "exceptions": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        }
+      }
     },
     "security": {
-      "$ref": "#/$defs/section"
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "public_prefix": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "validation": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "supply_chain": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requirements"],
+          "properties": {
+            "requirements": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "code_scanning": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["current", "evaluated"],
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "alternative": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "current": {
+              "$ref": "#/$defs/version"
+            },
+            "evaluated": {
+              "type": "string",
+              "format": "date"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "workflow_scanning": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["current", "evaluated"],
+          "properties": {
+            "tool": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "current": {
+              "$ref": "#/$defs/version"
+            },
+            "evaluated": {
+              "type": "string",
+              "format": "date"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "skill_scanning": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["current", "evaluated"],
+          "properties": {
+            "tool": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "current": {
+              "$ref": "#/$defs/version"
+            },
+            "evaluated": {
+              "type": "string",
+              "format": "date"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "review_skill": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "source", "commit", "evaluated"],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "source": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "evaluated": {
+              "type": "string",
+              "format": "date"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "browser": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requirements"],
+          "properties": {
+            "requirements": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        }
+      }
     },
     "api_boundaries": {
-      "$ref": "#/$defs/section"
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "client": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "validation": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "retry": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "contract_generator": {
+          "$ref": "#/$defs/packageSpec"
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
     },
     "ui": {
       "type": "object",
@@ -695,7 +973,20 @@
       ],
       "properties": {
         "browser": {
-          "$ref": "#/$defs/section"
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "policy": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
         },
         "cloudflare_workers_static_assets": {
           "$ref": "#/$defs/targetSpec"
@@ -791,24 +1082,20 @@
           "const": "mandatory-for-agent-consumption"
         },
         "canonical": {
-          "type": "string",
-          "minLength": 1
+          "const": "agent-contract.json"
         },
         "profiles": {
-          "type": "string",
-          "minLength": 1
+          "const": "profiles/*.json"
         },
         "consumer_config": {
-          "type": "string",
-          "minLength": 1
+          "const": "blueprint.config.json"
         },
         "conformance": {
           "type": "string",
           "minLength": 1
         },
         "evals": {
-          "type": "string",
-          "minLength": 1
+          "const": "evals/scenarios.json"
         },
         "generated_entrypoints": {
           "type": "string",
@@ -827,10 +1114,10 @@
           "required": ["min", "current", "edition", "evaluated", "note"],
           "properties": {
             "min": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/range"
             },
             "current": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/version"
             },
             "edition": {
               "$ref": "#/$defs/nonEmptyString"
@@ -841,6 +1128,9 @@
             },
             "note": {
               "$ref": "#/$defs/nonEmptyString"
+            },
+            "lowered": {
+              "$ref": "#/$defs/lowered"
             }
           }
         },
@@ -863,10 +1153,10 @@
           "required": ["min", "current", "evaluated", "note"],
           "properties": {
             "min": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/range"
             },
             "current": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/version"
             },
             "evaluated": {
               "type": "string",
@@ -874,6 +1164,9 @@
             },
             "note": {
               "$ref": "#/$defs/nonEmptyString"
+            },
+            "lowered": {
+              "$ref": "#/$defs/lowered"
             }
           }
         },
@@ -896,10 +1189,10 @@
           "required": ["min", "current", "evaluated", "note"],
           "properties": {
             "min": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/range"
             },
             "current": {
-              "$ref": "#/$defs/nonEmptyString"
+              "$ref": "#/$defs/version"
             },
             "evaluated": {
               "type": "string",
@@ -907,6 +1200,9 @@
             },
             "note": {
               "$ref": "#/$defs/nonEmptyString"
+            },
+            "lowered": {
+              "$ref": "#/$defs/lowered"
             }
           }
         },
@@ -1102,15 +1398,10 @@
         }
       }
     },
-    "section": {
-      "type": "object",
-      "minProperties": 1,
-      "additionalProperties": true
-    },
     "packageSpec": {
       "type": "object",
       "minProperties": 1,
-      "additionalProperties": true,
+      "additionalProperties": false,
       "properties": {
         "status": {
           "$ref": "#/$defs/nonEmptyString"
@@ -1119,10 +1410,13 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "min": {
-          "$ref": "#/$defs/nonEmptyString"
+          "$ref": "#/$defs/range"
+        },
+        "lowered": {
+          "$ref": "#/$defs/lowered"
         },
         "current": {
-          "$ref": "#/$defs/nonEmptyString"
+          "$ref": "#/$defs/testedVersion"
         },
         "evaluated": {
           "type": "string",
@@ -1131,7 +1425,119 @@
         "install": {
           "$ref": "#/$defs/nonEmptyString"
         },
+        "init": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "scaffold": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "alternatives": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
         "tooling": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "tooling_current": {
+          "$ref": "#/$defs/version"
+        },
+        "plugin_react_current": {
+          "$ref": "#/$defs/version"
+        },
+        "tsgolint_current": {
+          "$ref": "#/$defs/version"
+        },
+        "eslint_js_current": {
+          "$ref": "#/$defs/version"
+        },
+        "typescript_eslint_current": {
+          "$ref": "#/$defs/version"
+        },
+        "react_hooks_current": {
+          "$ref": "#/$defs/version"
+        },
+        "react_refresh_current": {
+          "$ref": "#/$defs/version"
+        },
+        "resolvers_current": {
+          "$ref": "#/$defs/version"
+        },
+        "client_current": {
+          "$ref": "#/$defs/version"
+        },
+        "react_current": {
+          "$ref": "#/$defs/version"
+        },
+        "state_current": {
+          "$ref": "#/$defs/version"
+        },
+        "model_current": {
+          "$ref": "#/$defs/version"
+        },
+        "forge_min": {
+          "$ref": "#/$defs/range"
+        },
+        "forge_lowered": {
+          "$ref": "#/$defs/lowered"
+        },
+        "forge_current": {
+          "$ref": "#/$defs/version"
+        },
+        "updater_min": {
+          "$ref": "#/$defs/range"
+        },
+        "updater_lowered": {
+          "$ref": "#/$defs/lowered"
+        },
+        "updater_current": {
+          "$ref": "#/$defs/version"
+        },
+        "updater_install": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "updater_note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "priority": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "node_requires": {
+          "$ref": "#/$defs/nodeRequires"
+        },
+        "types": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "plugins": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "bundler": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "transformer": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "css_minifier": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "engine": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "file": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "binary": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "export": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "policy": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "ssr_policy": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "performance_policy": {
           "$ref": "#/$defs/nonEmptyString"
         },
         "note": {
@@ -1194,25 +1600,31 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "tooling_min": {
-          "$ref": "#/$defs/nonEmptyString"
+          "$ref": "#/$defs/range"
         },
         "tooling_current": {
-          "$ref": "#/$defs/nonEmptyString"
+          "$ref": "#/$defs/version"
         },
         "vite_plugin": {
           "$ref": "#/$defs/nonEmptyString"
         },
         "vite_plugin_min": {
-          "$ref": "#/$defs/nonEmptyString"
+          "$ref": "#/$defs/range"
         },
         "vite_plugin_current": {
-          "$ref": "#/$defs/nonEmptyString"
+          "$ref": "#/$defs/version"
         },
         "vite_plugin_install": {
           "$ref": "#/$defs/nonEmptyString"
         },
         "note": {
           "$ref": "#/$defs/nonEmptyString"
+        },
+        "tooling_lowered": {
+          "$ref": "#/$defs/lowered"
+        },
+        "vite_plugin_lowered": {
+          "$ref": "#/$defs/lowered"
         }
       }
     },
@@ -1238,12 +1650,10 @@
             "enum": ["default", "alternative", "optional"]
           },
           "min": {
-            "type": "string",
-            "pattern": "^>=\\d+\\.\\d+\\.\\d+ <\\d+\\.\\d+\\.\\d+$"
+            "$ref": "#/$defs/range"
           },
           "current": {
-            "type": "string",
-            "pattern": "^\\d+\\.\\d+\\.\\d+$"
+            "$ref": "#/$defs/version"
           },
           "evaluated": {
             "type": "string",
@@ -1257,9 +1667,34 @@
           },
           "note": {
             "$ref": "#/$defs/nonEmptyString"
+          },
+          "lowered": {
+            "$ref": "#/$defs/lowered"
           }
         }
       }
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "testedVersion": {
+      "description": "One version, or one of each package: \"api 1.10.0; sdk-trace 3.2.0\".",
+      "type": "string",
+      "pattern": "^(?:\\d+\\.\\d+\\.\\d+|[\\w-]+ \\d+\\.\\d+\\.\\d+(?:; [\\w-]+ \\d+\\.\\d+\\.\\d+)+)$"
+    },
+    "range": {
+      "type": "string",
+      "pattern": "^>=\\d+\\.\\d+\\.\\d+ <\\d+\\.\\d+\\.\\d+$"
+    },
+    "lowered": {
+      "description": "Why the minimum is lower than in the release that it names: \"after 4.15.0: <reason>\".",
+      "type": "string",
+      "pattern": "^after \\d+\\.\\d+\\.\\d+: \\S"
+    },
+    "nodeRequires": {
+      "type": "string",
+      "pattern": "^>=\\d+\\.\\d+\\.\\d+$"
     }
   }
 }

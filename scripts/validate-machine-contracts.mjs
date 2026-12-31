@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -15,6 +15,7 @@ import {
   pythonContractFailures,
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
+import { valueFailures } from "./lib/manifest-values.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ajv = new Ajv2020({ allErrors: true, strict: true });
@@ -31,7 +32,10 @@ function validate(schemaPath, documents) {
   for (const [path, value] of documents) {
     if (check(value)) continue;
     for (const error of check.errors ?? []) {
-      failures.push(`${path}${error.instancePath || "/"}: ${error.message}`);
+      const field = error.params.additionalProperty;
+      failures.push(
+        `${path}${error.instancePath || "/"}: ${error.message}${field ? `: "${field}"` : ""}`,
+      );
     }
   }
 
@@ -45,8 +49,22 @@ const profileDocuments = readdirSync(resolve(root, "profiles"))
 
 const stack = YAML.parse(readFileSync(resolve(root, "stack.yaml"), "utf8"));
 const scenarios = json("evals/scenarios.json");
+const formFailures = validate("schemas/stack.schema.json", [
+  ["stack.yaml", stack],
+]);
+// The files of this repository that stack.yaml names, also in a note. The files of a project have no folder of these.
+const named = JSON.stringify(stack).matchAll(
+  /(?<![\w/.-])(?:agents|backlog|docs|evals|guides|profiles|rationale|schemas|scripts|stack|targets|templates)\/[\w./-]*\w\.(?:json|md|mjs|yaml)\b/g,
+);
 const failures = [
-  ...validate("schemas/stack.schema.json", [["stack.yaml", stack]]),
+  ...formFailures,
+  // These rules read numbers and texts, so the form comes first.
+  ...(formFailures.length > 0 ? [] : valueFailures(stack)).map(
+    (failure) => `stack.yaml: ${failure}`,
+  ),
+  ...[...new Set([...named].map(([path]) => path))]
+    .filter((path) => !existsSync(resolve(root, path)))
+    .map((path) => `stack.yaml: ${path} does not exist`),
   ...validate("schemas/agent-contract.schema.json", [
     ["agent-contract.json", json("agent-contract.json")],
   ]),

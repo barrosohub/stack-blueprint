@@ -1,5 +1,6 @@
 // Renders every agent-facing file from stack.yaml, agent-contract.json, and
 // profiles/. Nothing in the generated files is written by hand.
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,17 @@ if (!new Set(["--write", "--check"]).has(mode)) {
     "Usage: node scripts/generate-agent-entrypoints.mjs --write|--check",
   );
   process.exit(2);
+}
+
+// A wrong value would go to every file, and each copy would agree with the others. So nothing is written before the sources are right.
+const sources = spawnSync(
+  process.execPath,
+  [resolve(root, "scripts/validate-machine-contracts.mjs")],
+  { encoding: "utf8" },
+);
+if (sources.status !== 0) {
+  console.error(sources.stderr);
+  process.exit(1);
 }
 
 const read = (path) => readFileSync(resolve(root, path), "utf8");

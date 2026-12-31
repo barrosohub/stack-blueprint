@@ -37,6 +37,7 @@ import {
   memberFolders,
   readMember,
 } from "./lib/npm-packages.mjs";
+import { lowestVersion, parseSemver, satisfiesRange } from "./lib/semver.mjs";
 import { isPlaceholderLine, isPlaceholderScript } from "./lib/shell-result.mjs";
 import { runsUnitTests } from "./lib/unit-tests.mjs";
 import {
@@ -508,39 +509,6 @@ function matchingElsewhere(projectRoot, projectFiles, requirement) {
   );
 }
 
-function parseSemver(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (
-    !trimmed ||
-    trimmed === "*" ||
-    trimmed === "latest" ||
-    /^(?:workspace:|catalog:|file:|link:|git\+|https?:|npm:)/i.test(trimmed)
-  ) {
-    return null;
-  }
-  const match = trimmed.match(
-    /(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/,
-  );
-  if (!match) return null;
-  return {
-    major: Number(match[1]),
-    minor: Number(match[2] ?? 0),
-    patch: Number(match[3] ?? 0),
-    prerelease: match[4] ?? null,
-  };
-}
-
-function compareSemver(a, b) {
-  if (a.major !== b.major) return a.major - b.major;
-  if (a.minor !== b.minor) return a.minor - b.minor;
-  if (a.patch !== b.patch) return a.patch - b.patch;
-  if (a.prerelease === b.prerelease) return 0;
-  if (a.prerelease === null) return 1;
-  if (b.prerelease === null) return -1;
-  return a.prerelease < b.prerelease ? -1 : 1;
-}
-
 // Specifiers such as `catalog:` or `workspace:*` point to a version declared
 // elsewhere, so package.json alone cannot prove or disprove them.
 function isIndirectSpecifier(specifier) {
@@ -566,15 +534,6 @@ function isVersionRange(specifier) {
 const isExactVersion = (specifier) =>
   /^=?v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(specifier.trim());
 
-// The lowest version that a range allows: `>=8.1 <9` => 8.1, and `<9` allows any old version.
-function lowestVersion(range) {
-  const limits = range
-    .replace(/([<>=~^])\s+/g, "$1")
-    .split(/[\s,]+/)
-    .filter(Boolean);
-  return parseSemver(limits.find((limit) => !limit.startsWith("<")) ?? "0.0.0");
-}
-
 function specifierSatisfiesRange(specifier, range) {
   // A catalog without this package installs nothing.
   if (/^catalog:/.test(specifier)) return false;
@@ -590,24 +549,6 @@ function specifierSatisfiesRange(specifier, range) {
     const lowest = lowestVersion(alternative);
     return lowest !== null && satisfiesRange(lowest, range);
   });
-}
-
-function satisfiesRange(parsedVersion, range) {
-  const clauses = range.trim().split(/\s+/).filter(Boolean);
-  for (const clause of clauses) {
-    const match = clause.match(/^(>=|<=|>|<|=)?(.+)$/);
-    if (!match) return false;
-    const operator = match[1] ?? "=";
-    const target = parseSemver(match[2]);
-    if (!target) return false;
-    const cmp = compareSemver(parsedVersion, target);
-    if (operator === ">=" && cmp < 0) return false;
-    if (operator === "<=" && cmp > 0) return false;
-    if (operator === ">" && cmp <= 0) return false;
-    if (operator === "<" && cmp >= 0) return false;
-    if (operator === "=" && cmp !== 0) return false;
-  }
-  return true;
 }
 
 function requirementSatisfied(requirement, matches) {

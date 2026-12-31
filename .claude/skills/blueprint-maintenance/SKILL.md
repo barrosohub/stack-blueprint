@@ -129,6 +129,21 @@ Before editing, ALWAYS:
    search for the old one: git grep -nF '<old version>'
 ```
 
+### Values That the Checks Read
+
+`schemas/stack.schema.json` has every field of `stack.yaml`, so a new field starts there. `pnpm generate:agents` checks these
+forms before it writes, and CI compares the minimums with the last release:
+
+- **Tested version** (`current`, and the names that end in `_current`): three numbers, such as `1.2.0`. A prerelease has none.
+- **Command** (`install`, `init`, and the others): each package with a tested version accepts that version. A tag such as
+  `@latest` does not say which version it is. When a command names a second package with a version, give that package a
+  `<name>_current`, or nothing compares it. A crate, and a package of Python, has the name of its entry.
+- **Correction of a vulnerability**: write `1.2.3 fixes GHSA-…` or `1.2.3 excludes CVE-…` in the note, only for the minimum
+  of the same entry. The check reads no other form.
+- **Lower minimum**: write why in `lowered`, with the last release: `after 4.15.0: 7.50 has the same API`. `tooling_min` has
+  `tooling_lowered`. The reason can stay after the next release, and it does not excuse another one.
+- **File of this repository**: a path such as `stack/rust.md`, also in a note, leads to a file that exists.
+
 ### B. Add New Technology
 
 ```

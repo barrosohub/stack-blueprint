@@ -306,6 +306,7 @@ data_access:
     status: "recommended-optional"
     min: ">=7.0.0 <8.0.0"
     current: "7.10.1"
+    client_current: "7.10.1"
     install: "prisma@^7.10.1 @prisma/client@^7.10.1"
     tooling: "prisma"
     note: "Recommended only when a project has backend, server-side, or edge runtime and needs ORM-backed relational data access. Pin major 7 explicitly because npm prisma@latest is Prisma 8 (GA since 2026-12-22, not yet promoted). Use the Prisma 7 ESM-first prisma-client generator and a driver adapter; do not install for purely static frontend apps."
@@ -500,6 +501,7 @@ advanced_capabilities:
     vercel_ai_sdk:
       min: ">=7.1.20 <8.0.0"
       current: "7.1.20"
+      react_current: "4.0.216"
       install: "--save-exact ai@7.1.20 @ai-sdk/react@4.0.216"
       note: "Only for an agent whose answer appears on a page while it is written: templates/typescript-agent.md, which also has the package of each provider. Read stack/agents.md first, because most products need no agent. Never use needsApproval for an effect."
   code_editor:
