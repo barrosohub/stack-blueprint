@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **[Rust with SQLite](templates/rust-sqlite.md):** a request that repeats its `Idempotency-Key` saves one note, as with Postgres.
 - [Jobs in Rust](templates/rust-jobs.md#what-happens-to-a-job): the command that runs the failed jobs again.
 
+### Changed
+
+- **The [README](README.md) starts with a report that finds problems.** It says where to start with a project that works, what the checker does with
+  your code, and what `PASS` does not prove. The tables of each stack stay in their pages. `pnpm test:readme` compares the report and the first
+  configuration with the checker.
+
 ### Security
 
 - **An API in Rust accepted a change from another site.** Another subdomain of the same domain could act with the cookies of the person. The
@@ -78,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   minimum is the same.
 - The [CI template](templates/github-actions-ci.md#required-package-scripts) says to run `pnpm run ci`. `pnpm ci` installs the packages again, runs no check, and
   ends without an error.
-- The example of the [README](README.md#1-give-it-to-your-agent) did not say where the application runs, so it had more than one good answer.
+- The example of the [README](README.md#give-it-to-your-agent) did not say where the application runs, so it had more than one good answer.
 - **Some pages named only Rust where Go and Python also apply.** The rule for data and login sent every new backend to the Rust guide. Now it says the
   guide of its own language, and the pages about hosting, CI, login, logs, and structure lead to the three.
 - **[Electron and Tauri](rationale/electron-vs-tauri.md):** the numbers for size, memory, and startup had no source. The sizes are now what each project

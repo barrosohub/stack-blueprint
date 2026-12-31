@@ -417,9 +417,13 @@ const stalePatterns = [
 
 const versions = documentedVersions(YAML.parse(stackYaml));
 
-for (const path of ["README.md", "CONTEXT.md"]) {
+for (const [path, content] of [
+  // `pnpm test:readme` compares this block with the report of the checker, so it cannot get old.
+  ["README.md", read("README.md").replace(/^```text\n[^]*?^```$/gm, "")],
+  ["CONTEXT.md", read("CONTEXT.md")],
+]) {
   for (const repeated of repeatedVersions(
-    read(path),
+    content,
     read("guides/package-versions.md"),
   )) {
     failures.push(`${path}: ${repeated}`);
