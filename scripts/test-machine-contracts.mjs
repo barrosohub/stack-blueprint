@@ -12,7 +12,7 @@ import {
   pythonContractFailures,
   rustContractFailures,
 } from "./lib/backend-contract.mjs";
-import { versionDrift } from "./lib/version-drift.mjs";
+import { versionDrift, versionsOf } from "./lib/version-drift.mjs";
 import { withVersionTables } from "./lib/version-tables.mjs";
 
 function profile(id, parents = []) {
@@ -235,12 +235,21 @@ const npmStack = {
   core: { min: ">=19.2.9 <20.0.0", current: "19.3.1", install: "react" },
   rust: { crates: { react: { current: "0.1.0", install: "react@0.1" } } },
   targets: {
-    electron: { forge_min: ">=8.0.0 <9.0.0", forge_current: "8.0.1" },
-    tauri: { min: ">=2.11.1 <3.0.0", current: "2.13.0" },
+    electron: {
+      forge_min: ">=8.0.0 <9.0.0",
+      forge_current: "8.0.1",
+      tooling: "@electron-forge/cli",
+    },
+    tauri: {
+      min: ">=2.11.1 <3.0.0",
+      current: "2.13.0",
+      install: "@tauri-apps/cli",
+    },
     cloudflare_workers_static_assets: {
       tooling: "wrangler",
       tooling_min: ">=4.59.1 <5.0.0",
       tooling_current: "4.173.1",
+      vite_plugin: "@cloudflare/vite-plugin",
       vite_plugin_min: ">=1.6.0 <2.0.0",
       vite_plugin_current: "1.72.2",
     },
@@ -267,6 +276,7 @@ for (const [name, range] of [
   ["@google/design.md", ">=0.4.0 <0.6.0"],
   ["exact-version", "1.2.3"],
   ["react", ">=19.2.9 <20.0.0"],
+  ["react-dom", ">=19.2.9 <20.0.0"],
   ["ai", ">=7.1.20 <8.0.0"],
   ["zod", ">=4.6.6 <5.0.0"],
   ["wrangler", ">=4.59.1 <5.0.0"],
@@ -274,6 +284,8 @@ for (const [name, range] of [
   ["@electron-forge/cli", ">=8.0.0 <9.0.0"],
   ["@storybook/react-vite", ">=11.0.0 <12.0.0"],
   ["@tauri-apps/cli", ">=2.11.1 <3.0.0"],
+  // The version of the main package is the one of these too.
+  ["@tauri-apps/api", ">=2.11.1 <3.0.0"],
 ]) {
   assert.equal(npmFailures(name, range), "", `${name} ${range}`);
 }
@@ -374,6 +386,109 @@ for (const text of [
   assert.equal(versionDrift(text, versions).length, 1, text);
 }
 
+// The same reader for a stack.yaml that is invented: a page repeats the version of each package, also of one inside of another entry.
+const invented = versionsOf({
+  web: {
+    tooling: { group: { current: "3.1.0", install: "grouped" } },
+    form: {
+      min: ">=4.0.0 <5.0.0",
+      current: "4.6.7",
+      resolvers_current: "7.0.13",
+      install: "form @hooks/resolvers",
+    },
+    exact: { current: "7.1.20", install: "--save-exact exact@7.1.20" },
+    pair: {
+      current: "api 1.10.0; sdk-trace 3.2.0",
+      install: "@pair/api@~1.10.0 @pair/sdk-trace@^3.2.0",
+    },
+    kit: {
+      current: "4.24.1",
+      init: "pnpm dlx kit@4.24.1 init",
+      scaffold: "pnpm create kit@2.0.0 <project>",
+    },
+    host: {
+      tooling: "deployer",
+      tooling_current: "4.9.0",
+      plugin: "@host/plugin",
+      plugin_current: "1.7.2",
+      plugin_install: "@host/plugin@^1.7.0",
+    },
+    storybook: { current: "11.0.5", install: "storybook" },
+  },
+  rust: {
+    toolchain: { current: "1.101.0" },
+    crates: { axum: { current: "0.8.9", install: "axum@0.8" } },
+  },
+  go: { toolchain: { current: "1.27.5" }, modules: {} },
+  python: {
+    toolchain: { current: "3.14.11" },
+    packages: {
+      db: {
+        min: ">=2.1.9 <3.0.0",
+        current: "2.1.10",
+        install: "db[async]>=2.1.9,<3",
+      },
+    },
+    tools: {
+      uv: {
+        min: ">=0.14.0 <0.15.0",
+        current: "0.14.0",
+        install: "uv==0.14.0",
+      },
+    },
+  },
+});
+const driftOf = (text) =>
+  versionDrift(text, {
+    packages: invented,
+    python: new Map(),
+    minimums: new Map([["Form", "4.0.0"]]),
+  });
+assert.deepEqual(
+  Object.fromEntries(
+    [...invented].map(([name, found]) => [name, [...found].join()]),
+  ),
+  {
+    grouped: "3.1.0",
+    form: "4.6.7",
+    "@hooks/resolvers": "7.0.13",
+    exact: "7.1.20",
+    "@pair/api": "1.10.0",
+    "@pair/sdk-trace": "3.2.0",
+    kit: "4.24.1",
+    "create-kit": "2.0.0",
+    deployer: "4.9.0",
+    "@host/plugin": "1.7.2,1.7.0",
+    storybook: "11.0.5",
+    "@storybook/addon-a11y": "11.0.5",
+    "@storybook/react-vite": "11.0.5",
+    rust: "1.101.0",
+    axum: "0.8.9",
+    go: "1.27.5",
+    golang: "1.27.5",
+    python: "3.14.11",
+    db: "2.1.10",
+    uv: "0.14.0",
+    "ghcr.io/astral-sh/uv": "0.14.0",
+  },
+);
+for (const text of [
+  "pnpm add @hooks/resolvers@99.0.0",
+  "pnpm add @pair/sdk-trace@^2.0.0",
+  "pnpm create kit@1.0.0 app",
+  "pnpm add -D @host/plugin@^1.6.0",
+])
+  assert.equal(driftOf(text).length, 1, text);
+for (const text of [
+  "pnpm add @hooks/resolvers@7.0.13",
+  "pnpm add --save-exact exact@7.1.20",
+  "pnpm add -D @host/plugin@1.7.2",
+  "pnpm create form@1.0.0 app",
+  // As the command has it.
+  "pnpm add -D @host/plugin@^1.7.0",
+])
+  assert.deepEqual(driftOf(text), [], text);
+
 // The tables of guides/package-versions.md, with the real sources, and one thing changed in each case.
 const realStack = () => YAML.parse(readFileSync("stack.yaml", "utf8"));
 const versionsPage = readFileSync("guides/package-versions.md", "utf8");
@@ -427,7 +542,7 @@ for (const [change, expected] of [
   [(stack) => (stack.build.vite.min = ">=8.3.7 <next"), /needs a range/],
   [
     (stack) => (stack.quality.oxlint.install = "oxlint"),
-    /quality\.oxlint\.install lacks oxlint-tsgolint/,
+    /quality\.oxlint\.tsgolint_current has no package in its entry/,
   ],
   [
     (stack) => delete stack.targets.electron.updater_min,

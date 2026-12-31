@@ -645,4 +645,23 @@ await withRepositoryCopy(({ copy, run }) => {
   equal(/^\s+at /m.test(stderr), false, stderr);
 });
 
+await withRepositoryCopy(({ copy, run }) => {
+  // The check reads the values of stack.yaml, and not how somebody wrote them. A page with another version of a package that only has a
+  // place inside of another entry is refused, and nothing else.
+  const change = (path, from, to) =>
+    writeFileSync(
+      copy(path),
+      readFileSync(copy(path), "utf8").replace(from, to),
+    );
+  change("stack.yaml", /^(blueprint_version|updated): "(.*)"$/gm, "$1: '$2'");
+  change("stack/forms.md", /$/, "\n`pnpm add @hookform/resolvers@99.0.0`\n");
+  equal(
+    run("check-blueprint.mjs")
+      .stderr.split("\n")
+      .filter((line) => line.startsWith("- "))
+      .map((line) => line.replace(/\(.*/, "")),
+    ["- stack/forms.md: @hookform/resolvers@99.0.0 disagrees with stack.yaml "],
+  );
+});
+
 console.log("Repository rules OK.");

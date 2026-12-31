@@ -1,6 +1,5 @@
 // Finds versions in the documentation that disagree with stack.yaml.
-
-const isVersion = (value) => /^\d+\.\d+\.\d+$/.test(value);
+import { pinnedPackages, testedPackages } from "./manifest-packages.mjs";
 
 // Names used in prose, such as "Vite ≥8.3.7", and their stack.yaml path.
 const proseNames = {
@@ -28,43 +27,23 @@ const proseNames = {
   FastAPI: "python.packages.fastapi",
 };
 
-function packageName(specifier) {
-  const at = specifier.indexOf("@", 1);
-  return at === -1 ? specifier : specifier.slice(0, at);
+// The images of Docker have other names.
+const IMAGES = { go: "golang", uv: "ghcr.io/astral-sh/uv" };
+
+/** The versions that a page can give to each package. */
+export function versionsOf(stack) {
+  const packages = new Map();
+  for (const { name, version } of [
+    ...testedPackages(stack),
+    // A page can repeat a version as the command has it, such as `^1.72.0`.
+    ...pinnedPackages(stack),
+  ])
+    for (const one of [name, IMAGES[name]].filter(Boolean))
+      packages.set(one, (packages.get(one) ?? new Set()).add(version));
+  return packages;
 }
 
 export function documentedVersions(stack) {
-  const packages = new Map();
-  const allow = (name, version) => {
-    if (!packages.has(name)) packages.set(name, new Set());
-    packages.get(name).add(version);
-  };
-
-  (function visit(node) {
-    if (!node || typeof node !== "object") return;
-    // `current` belongs to the first package of `install`.
-    if (typeof node.install === "string" && isVersion(node.current)) {
-      const name = packageName(node.install.split(" ")[0]);
-      allow(name, node.current);
-      // Every explicit pin in an install command is allowed as written.
-      for (const spec of node.install.split(" ")) {
-        const pin = spec.match(/^(@?[^@]+)@[\^~]?(\d+\.\d+\.\d+)$/);
-        if (pin) allow(pin[1], pin[2]);
-      }
-    }
-    if (node.tooling && isVersion(node.tooling_current)) {
-      allow(node.tooling, node.tooling_current);
-    }
-    for (const child of Object.values(node)) visit(child);
-  })(stack);
-  allow("pnpm", stack.tooling.pnpm.current);
-  allow("shadcn", stack.ui.shadcn_ui.current);
-  allow("rust", stack.rust.toolchain.current);
-  allow("go", stack.go.toolchain.current);
-  allow("golang", stack.go.toolchain.current);
-  allow("python", stack.python.toolchain.current);
-  allow("ghcr.io/astral-sh/uv", stack.python.tools.uv.current);
-
   // A Python project names the lowest version that it accepts: "fastapi>=0.168.3,<0.169".
   const python = new Map(
     Object.entries({
@@ -82,16 +61,17 @@ export function documentedVersions(stack) {
     const spec = path.split(".").reduce((node, key) => node[key], stack);
     minimums.set(name, spec.min.match(/^>=(\d+\.\d+\.\d+)/)[1]);
   }
-  return { packages, python, minimums };
+  return { packages: versionsOf(stack), python, minimums };
 }
 
 export function versionDrift(content, { packages, python, minimums }) {
   const drift = [];
 
-  for (const [, name, version] of content.matchAll(
+  for (const [, create = "", named, version] of content.matchAll(
     // `pnpm create vite@x` installs create-vite, not vite.
-    /(?<![\w/@.-]|\bcreate )(@?[a-z][\w.-]*(?:\/[\w.-]+)*)@v?(\d+\.\d+\.\d+)\b/g,
+    /(?<![\w/@.-])(create )?(@?[a-z][\w.-]*(?:\/[\w.-]+)*)@[v^~]?(\d+\.\d+\.\d+)\b/g,
   )) {
+    const name = `${create.trim() && "create-"}${named}`;
     const allowed = packages.get(name);
     if (allowed && !allowed.has(version)) {
       drift.push(

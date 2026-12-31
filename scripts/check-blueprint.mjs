@@ -37,8 +37,8 @@ function requireText(path, expected, label = expected) {
 }
 
 const stackYaml = read("stack.yaml");
-const version = stackYaml.match(/^blueprint_version: "([^"]+)"$/m)?.[1];
-const updated = stackYaml.match(/^updated: "([^"]+)"$/m)?.[1];
+const stack = YAML.parse(stackYaml);
+const { blueprint_version: version, updated } = stack;
 const packageVersion = JSON.parse(read("package.json")).version;
 const contractVersion = JSON.parse(
   read("agent-contract.json"),
@@ -357,7 +357,7 @@ for (const path of oldAddresses) {
 
 failures.push(
   ...siblingProblems(JSON.parse(read("agent-contract.json")).rules),
-  ...statusProblems(YAML.parse(stackYaml)),
+  ...statusProblems(stack),
   ...decisionProblems(readDecisions(root)),
 );
 
@@ -438,7 +438,7 @@ const stalePatterns = [
   },
 ];
 
-const versions = documentedVersions(YAML.parse(stackYaml));
+const versions = documentedVersions(stack);
 
 for (const [path, content] of [
   // `pnpm test:readme` compares this block with the report of the checker, so it cannot get old.
@@ -507,7 +507,7 @@ const keepsOldText = /^(?:CHANGELOG\.md|docs\/|evals\/results\/)/;
 
 // The security skill runs with the agent's permissions, so documents name one commit.
 const { source: reviewSkill, commit: reviewCommit } =
-  YAML.parse(stackYaml).security.review_skill;
+  stack.security.review_skill;
 for (const path of [
   "guides/security-review.md",
   "templates/security-review-ci.md",
@@ -535,10 +535,7 @@ for (const path of [
         .map((name) => `${folder}/${name}`),
   ),
 ]) {
-  for (const part of bansWithoutScope(
-    read(path),
-    YAML.parse(stackYaml).banned,
-  )) {
+  for (const part of bansWithoutScope(read(path), stack.banned)) {
     failures.push(`${path}: say for which projects this is: "${part}"`);
   }
   const language = path.match(/^stack\/(go|python|rust)\.md$/)?.[1];
@@ -548,7 +545,7 @@ for (const path of [
 }
 
 // What stack.yaml only watches must not come back as a recommendation somewhere else.
-const { watching, ...recommended } = YAML.parse(stackYaml);
+const { watching, ...recommended } = stack;
 const pagesIn = (...directories) =>
   directories.flatMap((dir) =>
     readdirSync(resolve(root, dir)).map((name) => [

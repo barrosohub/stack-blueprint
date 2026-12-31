@@ -1,8 +1,9 @@
 // The tables of guides/package-versions.md, from stack.yaml. A second copy written by hand once told people
 // to accept versions of Wrangler with a published vulnerability, which the profile already refused.
+import { testedOf } from "./manifest-packages.mjs";
 
 // Name in the page, path in stack.yaml, and the keys when they are not `min`, `current`, and `install`.
-// `package` is for one that stack.yaml only has inside another entry. It never takes the minimum of that entry.
+// Only `current` is for a package that stack.yaml has inside another entry. It never takes the minimum of that entry.
 const sections = {
   core: [
     ["TypeScript", "core.typescript"],
@@ -32,37 +33,26 @@ const sections = {
   ],
   quality: [
     ["Oxlint", "quality.oxlint"],
-    [
-      "oxlint-tsgolint",
-      "quality.oxlint",
-      { current: "tsgolint_current", package: "oxlint-tsgolint" },
-    ],
+    ["oxlint-tsgolint", "quality.oxlint", { current: "tsgolint_current" }],
     ["Prettier", "quality.prettier"],
     ["Husky", "quality.husky"],
     ["lint-staged", "quality.lint_staged"],
     ["ESLint, the alternative", "quality.eslint"],
-    [
-      "@eslint/js",
-      "quality.eslint",
-      { current: "eslint_js_current", package: "@eslint/js" },
-    ],
+    ["@eslint/js", "quality.eslint", { current: "eslint_js_current" }],
     [
       "typescript-eslint",
       "quality.eslint",
-      { current: "typescript_eslint_current", package: "typescript-eslint" },
+      { current: "typescript_eslint_current" },
     ],
     [
       "eslint-plugin-react-hooks",
       "quality.eslint",
-      { current: "react_hooks_current", package: "eslint-plugin-react-hooks" },
+      { current: "react_hooks_current" },
     ],
     [
       "eslint-plugin-react-refresh",
       "quality.eslint",
-      {
-        current: "react_refresh_current",
-        package: "eslint-plugin-react-refresh",
-      },
+      { current: "react_refresh_current" },
     ],
   ],
   ui: [
@@ -88,11 +78,7 @@ const sections = {
     ["TanStack Query", "state.tanstack_query"],
     ["React Hook Form", "forms.react_hook_form"],
     ["Zod", "forms.zod"],
-    [
-      "@hookform/resolvers",
-      "forms.zod",
-      { current: "resolvers_current", package: "@hookform/resolvers" },
-    ],
+    ["@hookform/resolvers", "forms.zod", { current: "resolvers_current" }],
     ["date-fns", "dates.date_fns"],
     ["@date-fns/tz", "dates.date_fns_tz"],
   ],
@@ -178,10 +164,15 @@ export function withVersionTables(page, stack, table) {
       const node = path.split(".").reduce((value, key) => value?.[key], stack);
       if (!node) throw new Error(`stack.yaml: ${path} is missing`);
       // The row of a package inside another entry does not stand for that entry.
-      if (!keys.package) used.add(node);
-      else if (!node.install?.split(" ").includes(keys.package)) {
-        throw new Error(`stack.yaml: ${path}.install lacks ${keys.package}`);
-      }
+      const isInside = Object.keys(keys).join() === "current";
+      const inside = isInside
+        ? testedOf(path, node).find(({ key }) => key === keys.current)?.name
+        : undefined;
+      if (!isInside) used.add(node);
+      else if (!inside)
+        throw new Error(
+          `stack.yaml: ${path}.${keys.current} has no package in its entry`,
+        );
       const read = (key) => {
         const value = node[keys[key] ?? key];
         if (keys[key] && value === undefined) {
@@ -189,8 +180,8 @@ export function withVersionTables(page, stack, table) {
         }
         return value;
       };
-      const install = keys.package ?? read("install");
-      const range = keys.package && !keys.min ? undefined : read("min");
+      const install = inside ?? read("install");
+      const range = isInside ? undefined : read("min");
       if (range && !/^>=\d+\.\d+\.\d+( <\d+\.\d+\.\d+)?$/.test(range)) {
         throw new Error(
           `stack.yaml: ${path} needs a range as ">=1.2.3 <2.0.0", and not "${range}"`,

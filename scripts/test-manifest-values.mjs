@@ -319,6 +319,7 @@ equal(
 // The validator and the generator stop, say where, and write nothing: in a copy of the repository, with one wrong value.
 await withRepositoryCopy(async ({ copy, run }) => {
   const source = readFileSync(resolve(root, "stack.yaml"), "utf8");
+  const { react } = YAML.parse(source).core;
   const generated = ["agents/any-stack.md", "agents/frontend.md", "llms.txt"];
   const contents = () =>
     generated.map((file) => readFileSync(copy(file), "utf8"));
@@ -328,6 +329,11 @@ await withRepositoryCopy(async ({ copy, run }) => {
     [
       { "core.react.min": ">=1.0.0 <2.0.0" },
       /core\.react\.current: .* is not in/,
+    ],
+    // A range that is right alone, and that the profile does not have.
+    [
+      { "core.react.min": react.min.replace(/<.*/, "<999.0.0") },
+      /profiles\/\w+\.json: .* but stack\.yaml says .*<999\.0\.0/,
     ],
     [{ "core.react.min": "19" }, /\/core\/react\/min: must match/],
     [{ "core.react.current": "latest" }, /\/core\/react\/current: must match/],

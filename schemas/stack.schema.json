@@ -430,6 +430,10 @@
             "alternative": {
               "$ref": "#/$defs/nonEmptyString"
             },
+            "tool": {
+              "description": "The one that `current` is about.",
+              "$ref": "#/$defs/nonEmptyString"
+            },
             "current": {
               "$ref": "#/$defs/version"
             },

@@ -183,6 +183,7 @@ security:
   code_scanning:
     default: "CodeQL"
     alternative: "semgrep"
+    tool: "semgrep"
     current: "1.190.0"
     evaluated: "2026-12-25"
     note: "Semgrep Community Edition, LGPL-2.1, for a private repository without GitHub Code Security. Its rules have their own license."

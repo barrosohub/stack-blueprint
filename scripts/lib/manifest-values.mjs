@@ -5,18 +5,16 @@ import {
   parseSemver,
   satisfiesRange,
 } from "./semver.mjs";
-
-/** Every object of the file, with its path. */
-function* entriesOf(node, path = "") {
-  if (!node || typeof node !== "object") return;
-  if (!Array.isArray(node)) yield [path, node];
-  for (const [key, child] of Object.entries(node))
-    yield* entriesOf(child, path ? `${path}.${key}` : key);
-}
+import {
+  commandsOf,
+  entriesOf,
+  packagesIn,
+  registryOf,
+  testedOf,
+} from "./manifest-packages.mjs";
 
 const isBelow = (a, b) => compareSemver(a, b) < 0;
 const isIn = (version, range) => satisfiesRange(parseSemver(version), range);
-const registryOf = (path) => path.match(/^(?:rust|go|python)(?=\.)/)?.[0];
 
 /** The minimums of an entry, with the fields that have the same start: `min` with `current`, and `tooling_min` with `tooling_current`. */
 const minimumsOf = (entry) =>
@@ -28,21 +26,6 @@ const minimumsOf = (entry) =>
       currentKey: key.replace(/min$/, "current"),
       reasonKey: key.replace(/min$/, "lowered"),
     }));
-
-/** The packages of a command: `vite@^8.3.7`, `axum@0.8`, `github.com/a/b/v2@v2.41.0`, `sqlalchemy[asyncio]>=2.1.9,<3`. */
-function packagesIn(command = "") {
-  const words = command.split(/\s+/);
-  return words.flatMap((text, index) => {
-    const [, name, version, range] =
-      text.match(
-        /^(@?\w[\w./-]*)(?:\[[^\]]*\])?(?:@([^\s@]+)|([!=<>~].*))?$/,
-      ) ?? [];
-    if (!name) return [];
-    // "create vite@9" is the package create-vite.
-    const start = words[index - 1] === "create" ? "create-" : "";
-    return [{ text, name: `${start}${name}`, spec: version ?? range }];
-  });
-}
 
 /** What a command accepts, as a range. A tag such as `latest` can be any version, so it has none, and `==26.*` is not read. */
 function rangeOf(spec, registry) {
@@ -70,47 +53,6 @@ function formOf(registry, name, version) {
   if (registry !== "python") return `${name}@^${version}`;
   const { major, minor } = parseSemver(version);
   return `${name}>=${version},<${major === 0 ? `0.${minor + 1}` : major + 1}`;
-}
-
-/**
- * The tested packages of an entry. `current` is of the first package of the command, and `resolvers_current` is of the one with
- * "resolvers" in its name. No name means that the entry has no such package.
- */
-function testedOf(path, entry) {
-  // `tooling` is also the name of a group of entries.
-  const packages = ["install", "plugins", "tooling"]
-    .filter((key) => typeof entry[key] === "string")
-    .flatMap((key) => packagesIn(entry[key]));
-  const started = packagesIn(entry.init).find(({ spec }) => spec);
-  const first =
-    (packagesIn(entry.install)[0] ?? started)?.name ??
-    entry.tool ??
-    entry.default ??
-    path.split(".").at(-1);
-  const nameOf = ({ name }) => `-${name.replace(/[@/]+/g, "-")}-`;
-  const withName = (label) =>
-    (
-      packages.find((one) => nameOf(one).endsWith(`-${label}-`)) ??
-      packages.find((one) => nameOf(one).includes(`-${label}-`))
-    )?.name;
-  return Object.keys(entry)
-    .filter((key) => /(?:^|_)current$/.test(key))
-    .flatMap((key) => {
-      const start = key.replace(/_?current$/, "");
-      const range = entry[key.replace(/current$/, "min")];
-      // Two packages in one value: "api 1.10.0; sdk-trace 3.2.0".
-      return entry[key].split("; ").map((value) => {
-        const [version, label = start.replaceAll("_", "-")] = value
-          .split(" ")
-          .reverse();
-        const name = label
-          ? (entry[start] ??
-            packagesIn(entry[`${start}_install`])[0]?.name ??
-            withName(label))
-          : first;
-        return { key, label, name, version, range };
-      });
-    });
 }
 
 function rangeFailures(path, entry) {
@@ -163,7 +105,7 @@ function noteFailures(path, entry) {
 function packageFailures(entries) {
   const failures = [];
   const known = new Map();
-  const idOf = (path, name) => `${registryOf(path) ?? "npm"} ${name}`;
+  const idOf = (path, name) => `${registryOf(path)} ${name}`;
   for (const [path, entry] of entries)
     for (const { key, label, name, version, range } of testedOf(path, entry)) {
       if (!name) {
@@ -192,8 +134,7 @@ function packageFailures(entries) {
     }
 
   for (const [path, entry] of entries)
-    for (const [key, value] of Object.entries(entry)) {
-      if (typeof value !== "string" || /(?:^|_)note$/.test(key)) continue;
+    for (const [key, value] of commandsOf(entry)) {
       for (const { text, name, spec } of packagesIn(value)) {
         const tested = known.get(idOf(path, name));
         if (!spec || !tested) continue;
