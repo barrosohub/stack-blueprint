@@ -21,7 +21,7 @@ import {
   writeDocumentedFiles,
   writeFile,
 } from "./template-project.mjs";
-import "./lib/own-git.mjs";
+import "./lib/use-own-git.mjs";
 
 const PAGE = "../targets/own-server";
 // Each part has its own server, so both run at the same time. Name one to run only that.

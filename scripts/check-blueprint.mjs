@@ -299,7 +299,7 @@ const frontmatterDirs = [
   "rationale",
   "templates",
 ];
-// The index has only the files of these folders, and the rest of this file reads only files. So a folder, or a link to one, stops here.
+// The index has only the files of these folders, and the rest of this file reads only files. So a folder or a link stops here.
 const notFiles = frontmatterDirs.flatMap((dir) =>
   readdirSync(resolve(root, dir), { withFileTypes: true })
     .filter((entry) => !entry.isFile())
@@ -309,7 +309,7 @@ if (notFiles.length > 0) {
   failures.push(
     ...notFiles.map(
       (path) =>
-        `${path}: this is not a file, so no index has its pages. Put each page in the folder above`,
+        `${path}: this is a folder or a link. Put each page as a file in the folder above`,
     ),
   );
   stopWithFailures();

@@ -92,7 +92,7 @@ the commit types, and the version of each change.
   report at the start of the README has more, and `pnpm test:readme` compares it with the checker.
 - `pnpm check` also refuses:
   - a page name with a position or a version, such as `why-go-second.md`. A page of `rationale/` is `why-<subject>.md` or `<one>-vs-<other>.md`
-  - a title in the header that is not the first heading, and a folder inside of a folder of pages
+  - a title in the header that is not the first heading, and a folder or a link inside of a folder of pages
   - a decision without a date, without who decided, or that changes another one that does not say so
   - in `stack.yaml`: a new word of `status`, a field that `schemas/stack.schema.json` does not have, a tested version outside of its range, a command that
     installs another version, two versions of the same package, a minimum below the correction that its note names, and a file that does not exist. CI also

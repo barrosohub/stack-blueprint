@@ -13,8 +13,8 @@ import { pathToFileURL } from "node:url";
 import YAML from "yaml";
 import { root, withNewestRelease } from "./lib/example-project.mjs";
 import { loweredMinimums, valueFailures } from "./lib/manifest-values.mjs";
-import "./lib/own-git.mjs";
 import { withRepositoryCopy } from "./lib/repository-copy.mjs";
+import "./lib/use-own-git.mjs";
 
 const read = () =>
   YAML.parse(`
@@ -149,11 +149,28 @@ for (const [values, ...messages] of [
   ],
   [
     { "python.packages.web.install": "web==0.16.*" },
-    "python.packages.web.install: web==0.16.* has no version to compare with 0.16.4. Use a form such as web>=0.16.4,<1",
+    "python.packages.web.install: web==0.16.* has no version to compare with 0.16.4. Use a form such as web>=0.16.4,<0.17",
   ],
   [
     { "python.packages.web.install": "web!=0.16.0,>=0.10.0,<0.11" },
-    "python.packages.web.install: web!=0.16.0,>=0.10.0,<0.11 has no version to compare with 0.16.4. Use a form such as web>=0.16.4,<1",
+    "python.packages.web.install: web!=0.16.0,>=0.10.0,<0.11 has no version to compare with 0.16.4. Use a form such as web>=0.16.4,<0.17",
+  ],
+  [
+    { "python.packages.tool.install": "tool==1.5.*" },
+    "python.packages.tool.install: tool==1.5.* has no version to compare with 1.5.0. Use a form such as tool>=1.5.0,<2",
+  ],
+  [
+    { "go.modules.api.install": "example.com/a/api/v2@latest" },
+    "go.modules.api.install: example.com/a/api/v2@latest has no version to compare with 2.4.1. Use a form such as example.com/a/api/v2@v2.4.1",
+  ],
+  // The upper limit of a range counts too, and so does a range without one.
+  [
+    { "python.packages.web.install": "web>=0.16.3,<0.16.4" },
+    `python.packages.web.install: ${tested("web>=0.16.3,<0.16.4", "0.16.4")}`,
+  ],
+  [
+    { "python.packages.web.install": "web>=0.10" },
+    "python.packages.web.install: web>=0.10 accepts a version below >=0.16.3 <0.17.0",
   ],
   // Each tested version is of a package that the entry names, and a crate has the name of its entry.
   [
@@ -163,6 +180,14 @@ for (const [values, ...messages] of [
   [
     { "web.plugin.install": "plugin" },
     'web.plugin.resolvers_current: no package of this entry has the name "resolvers"',
+  ],
+  [
+    { "web.plugin.install": "plugin @form/myresolvers" },
+    'web.plugin.resolvers_current: no package of this entry has the name "resolvers"',
+  ],
+  [
+    { "python.packages.tool.install": "tol==1.5.0" },
+    "python.packages.tool.install: the command installs tol, and the entry is tool",
   ],
   [
     { "rust.crates.zero.install": "zeroo@0.8" },
@@ -215,6 +240,18 @@ for (const values of [
   { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
   { "web.kit.scaffold": "pnpm create started@9.9.9" },
   { "web.pair.install": "@pair/sdk-trace@^3.0.0 @pair/api@^1.0.0" },
+  // The name at the end wins over the same word in the middle, and "_" is "-" in a crate and in a package of Python.
+  { "rust.crates.two_words": { current: "1.0.0", install: "two_words@1" } },
+  {
+    "web.plugin.install":
+      "plugin @form/resolvers-old@^1.0.0 @form/resolvers@^7.0.0",
+  },
+  {
+    "python.packages.two-words": {
+      current: "1.0.0",
+      install: "two_words>=1.0.0,<2",
+    },
+  },
   // A note without an advisory, and one about another package of the command.
   { "web.safe.note": "6.4.0 fixes a slow type." },
   {
