@@ -25,7 +25,10 @@
 
 ## Independent review
 
-<!-- Name the commit of this pull request that was read, and link the public report. Say what you fixed, what you refused and why, and what changed after that commit. -->
+**Commit read:** one line for each read, with a commit of this pull request
+**Report:** the full https address, such as a comment here
+
+<!-- Say what you fixed, what you refused and why, and what changed after that commit. -->
 
 ## Decision of the owner and total cost
 

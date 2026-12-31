@@ -57,11 +57,18 @@ const { failures, warnings } = review({
   )
     .trim()
     .split("\n"),
-  filesAfter: (commit) =>
-    git("diff", "-z", "--no-renames", "--name-only", commit, pull.head.sha)
-      .split("\0")
-      // What came with a merge of the base is not of this pull request.
-      .filter((name) => files.some(({ path }) => path === name)),
+  // What this pull request changed, now or when somebody read it: a protection that was taken back after the read also counts.
+  filesAfter(commit) {
+    const namesOf = (...range) =>
+      git("diff", "-z", "--no-renames", "--name-only", ...range)
+        .split("\0")
+        .slice(0, -1);
+    const own = new Set([
+      ...files.map(({ path }) => path),
+      ...namesOf(`${pull.base.sha}...${commit}`),
+    ]);
+    return namesOf(commit, pull.head.sha).filter((name) => own.has(name));
+  },
 });
 for (const warning of warnings) console.log(`::warning::${warning}.`);
 if (failures.length > 0) {

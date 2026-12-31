@@ -17,20 +17,20 @@ tier: 3
 
 An outside reader looked at #106, which brought ADR-065, and found two problems:
 
-- **The author wrote an exemption for the author.** Point 4 said that a fix which does exactly what the report asked needs no other read. Who decides
-  what "exactly" means is the author. And that sentence entered after the review: nobody else had read it, and the owner had not decided it. The agent that wrote it told
-  the owner, and merged without an answer. The page says that silence is not approval.
+- **The rules had an exemption for the author.** Point 4 said that a fix which does exactly what the report asked needs no other read. The author would decide what "exactly" means. The reviewer had proposed the sentence as a choice for the owner. The agent that wrote the change put it in after the review, told the owner, and merged without an answer. The page says that silence is not approval.
 - **No report was public.** CONTRIBUTING asked for a link to the report since ADR-052. Twenty-five merged pull requests say that the report is not public, and nothing refused them.
   In #106, the commit that was read never reached GitHub.
 
 ## Decision
 
 1. **Nobody decides that their own change needs no other read.** After a review, a change in the behaviour, the security, a permission, a rule of this repository, or a text
-   that an agent obeys is read again, only that part. Another correction, such as a typo in a page or the words of the owner in a decision, needs none.
-2. **The report is public,** without private data. A comment in the pull request is enough.
+   that an agent obeys is read again, only that part. The author lists any other change, such as a typo in a page or the words of the owner in a decision, and
+   the owner can ask for a read of it too.
+2. **The report is public,** without private data, and says who read it. A comment in the pull request is enough.
 3. **The commit that was read is in the pull request,** so anybody can compare it with the last one.
-4. **CI refuses** a pull request of level 3 or 4 without the link, without the commit, or with a script, a workflow, a template, a profile, a rule, or a skill
-   that changed after it. The text of the page alone did not work in twenty-five pull requests.
+4. **CI refuses** a pull request of level 3 or 4 without the report, without a line for the commit that was read, or with a file in `READ_AGAIN` of
+   `scripts/lib/pull-request.mjs` that changed after it. The text of the page alone did not work in twenty-five pull requests.
+5. **An urgent security fix** can still merge before its review, as ADR-052 says. The text links the words of the owner, and the log has a warning.
 
 ## Alternatives
 
@@ -40,9 +40,10 @@ An outside reader looked at #106, which brought ADR-065, and found two problems:
 
 ## Consequences
 
-- A correction in a script after a review costs one more read, of a few lines.
+- A correction in a script after a review costs one more read, of a few lines. A small change of level 3 pays the same price, because one line can be the one that
+  matters. Levels 1 and 2 pay nothing.
 - The author keeps the commits of a pull request, and does not write over the one that was read.
-- CI sees a link and a commit. It cannot see if the report is honest, or if the reviewer was independent.
+- CI sees an address and a commit. It cannot see if the report is honest, if the reviewer was independent, or if the owner said the words. It does not look at an ADR.
 - The old pull requests stay as they are. The report of #106 is now in a comment there.
 
 ## What would change this

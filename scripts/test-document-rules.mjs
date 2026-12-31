@@ -38,7 +38,7 @@ const complete = {
   "Not verified": "Nothing",
   "Failure checklist": answered,
   "Independent review":
-    "It read `1234567`: https://example.com/report. After it, only a typo.",
+    "**Commit read:** `1234567`\n**Report:** https://example.com/report\n\nAfter it, only a typo.",
 };
 const commits = [`1234567${"a".repeat(33)}`, "b".repeat(40)];
 const failures = (body, files, after = []) =>
@@ -118,7 +118,8 @@ for (const [path, level] of [
 equal(warnings(3, "stack/rust.md", "D"), 1);
 equal(warnings(3, "agents/rust.md", "D"), 0);
 
-// Somebody can open the report, and see what was read. A commit that is only on the computer of the author proves nothing.
+// Somebody can open the report, and see what was read. A commit that is only on the computer of the author proves nothing, and neither does
+// a commit in a sentence, which can say that nobody read it.
 const ofReview = (body, level = 3) =>
   failures(
     text(level, {
@@ -128,43 +129,86 @@ const ofReview = (body, level = 3) =>
     }),
     script,
   );
-for (const [body, message] of [
-  ["A session read `1234567`. The report is not public.", /link the report/i],
-  ["The [report](https://example.com/report) says yes.", /name the commit/i],
-  ["It read `7654321`: https://example.com/report", /name the commit/i],
-  ["It read 1234: https://example.com/report", /name the commit/i],
-]) {
-  equal(ofReview(body).length, 1, body);
-  match(ofReview(body)[0], message, body);
+const link = "Report: https://example.com/report";
+const wasRead = "Commit read: 1234567";
+for (const level of [3, 4]) {
+  for (const [body, ...messages] of [
+    [`${wasRead}. The report is not public.`, /link the report/],
+    [`${wasRead}\n\n![report](https://example.com/a.png)`, /link the report/],
+    [`${wasRead}\n\nReport: http://example.com/report`, /link the report/],
+    [`${wasRead}\n\n[report](../report.md)`, /link the report/],
+    [`${wasRead}\n\nhttps://github.com/a/b/pull/7`, /link the report/],
+    [`${wasRead}\n\nhttps://github.com/a/b/commit/1234567`, /link the report/],
+    [`${wasRead}\n\nNot public.\n\n[x]: https://example.com`, /link the rep/],
+    [`${wasRead}\n\n\`https://example.com/report\``, /link the report/],
+    [link, /Commit read: <commit>/],
+    [`Commit read: 7654321\n\n${link}`, /Commit read: <commit>/],
+    [`Commit read: 1234\n\n${link}`, /Commit read: <commit>/],
+    [`Nobody read 1234567. ${link}`, /Commit read: <commit>/],
+    ["All is well.", /link the report/, /Commit read: <commit>/],
+  ]) {
+    const found = ofReview(body, level);
+    equal(found.length, messages.length, `${level} ${body}\n${found}`);
+    for (const [index, message] of messages.entries())
+      match(found[index], message, body);
+  }
+  for (const body of [
+    `${wasRead}\n\n${link}`,
+    `**Commit read:** \`${commits[1]}\`\n**Report:** [here](https://example.com/report)`,
+    `- Commit read: 1234567\n- Commit read: BBBBBBB\n- ${link}`,
+    `Commit read: [1234567](https://github.com/a/b/commit/1234567)\n\n${link}`,
+    `${wasRead}\n\nhttps://github.com/a/b/pull/7#issuecomment-1`,
+  ])
+    equal(ofReview(body, level), [], `${level} ${body}`);
 }
+
+// An urgent security fix merges before its review, when the owner said so. The log says it.
+const urgent = (body) =>
+  review({
+    body: text(3, { ...complete, "Independent review": body }),
+    files: script,
+    questions,
+    commits,
+    filesAfter: () => [],
+  });
+const allowed = urgent(
+  "**Urgent security fix:** https://github.com/a/b/issues/1#issuecomment-2",
+);
+equal([allowed.failures, allowed.warnings.length], [[], 1]);
+match(allowed.warnings[0], /before its review/);
 for (const body of [
-  "It read `1234567`: https://example.com/report",
-  `It read ${commits[1]}. [The report](https://example.com/report).`,
-  "- First read of 1234567: <https://example.com/report>\n- Second read of `bbbbbbb`: https://example.com/2",
-]) {
-  equal(ofReview(body), [], body);
-  equal(ofReview(body, 4), [], body);
-}
+  "Urgent security fix: the owner said so.",
+  "It is not an urgent security fix: https://example.com/a",
+])
+  equal(urgent(body).failures.length > 0, true, body);
+
 // Nobody decides that their own change to a protection needs no other read.
-for (const [after, count] of [
-  [["scripts/check-blueprint.mjs"], 1],
-  [["agent-contract.json", "agents/rust.md"], 1],
-  [["skills/apply-stack-blueprint/SKILL.md"], 1],
-  [[".github/CONTRIBUTING.md"], 1],
-  [["templates/rust-api.md"], 1],
-  [["guides/nextjs.md", "docs/adr/0040-a.md", "DECISIONS.md"], 0],
-  [["llms.txt", "agents/rust.md"], 0],
-  [[], 0],
-]) {
-  equal(
-    failures(text(3, complete), script, after).length,
-    count,
-    after.join(", "),
-  );
-}
+const again = (...after) => failures(text(3, complete), script, after).length;
+for (const path of [
+  ...["scripts/a.mjs", "schemas/a.json", "eslint/index.js", "oxlint/index.js"],
+  ...[".githooks/commit-msg", ".github/workflows/a.yml", ".github/CODEOWNERS"],
+  ...["commitlint.config.js", "templates/a.md", "profiles/a.json"],
+  ...["package.json", "stack.yaml", "MANIFESTO.md", "agent-contract.json"],
+  ...[".github/CONTRIBUTING.md", ".github/PULL_REQUEST_TEMPLATE.md"],
+  ...["AGENTS.md", "apps/web/CLAUDE.md", "docs/agents/a.md", ".mcp.json"],
+  ...[".claude/skills/a/SKILL.md", ".agents/a", ".codex/a", ".vscode/a.json"],
+  ...["skills/a/SKILL.md", "skills/a/agents/openai.yaml", "skills/a/run.sh"],
+  ...["pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", "tests/a.json"],
+  ...[".betterleaksignore", ".github/dependabot.yml", ".github/SECURITY.md"],
+  ...[".github/actions/a/action.yml", "evals/scenarios.json", "README.md"],
+  ...["targets/own-server.md", "guides/agent-consumption.md"],
+  ...["guides/new-project-setup.md", "guides/security-review.md"],
+])
+  equal([again(path), again("a.txt", path)], [1, 1], path);
+for (const path of [
+  ...["guides/nextjs.md", "stack/ui.md", "docs/adr/0040-a.md", "DECISIONS.md"],
+  ...["llms.txt", "agents/rust.md", "skills/a/references/rust.md"],
+  ...["CHANGELOG.md", "backlog/ROADMAP.md", "evals/README.md"],
+])
+  equal(again(path), 0, path);
 match(
   failures(text(3, complete), script, ["scripts/a.mjs"])[0],
-  /scripts\/a\.mjs changed after 1234567\./,
+  /scripts\/a\.mjs changed after 1234567,/,
 );
 // The small levels need no review, so they need no report.
 equal(failures(text(2), page), []);
@@ -293,14 +337,27 @@ try {
   const reviewed = (sha) =>
     text(3, {
       ...complete,
-      "Independent review": `It read ${sha}: https://example.com/report`,
+      "Independent review": `Commit read: ${sha}\n\nReport: https://example.com/report`,
     });
   match(run(reviewed(accent), base, accent), /^0 [^]*Pull request text OK/);
   match(run(reviewed(five), base, accent), /^1 [^]*scripts\/ação\.mjs changed/);
-  match(run(reviewed(base), base, accent), /^1 [^]*name the commit/);
-  match(run(reviewed("f".repeat(40)), base, accent), /^1 [^]*name the commit/);
+  match(run(reviewed(base), base, accent), /^1 [^]*Commit read: <commit>/);
+  match(
+    run(reviewed("f".repeat(40)), base, accent),
+    /^1 [^]*Commit read: <commit>/,
+  );
+  // With two reads, the newest one counts, in any order of the text.
+  for (const both of [
+    `${five}\nCommit read: ${accent}`,
+    `${accent}\nCommit read: ${five}`,
+  ])
+    match(run(reviewed(both), base, accent), /^0 [^]*Pull request text OK/);
   const words = commit({ "stack/d.md": "words\n" });
   match(run(reviewed(accent), base, words), /^0 [^]*Pull request text OK/);
+  // A script that the reviewer read, and that the author took away after it.
+  git("rm", "--quiet", "scripts/ação.mjs");
+  match(run(reviewed(accent), base, commit({})), /^1 [^]*ação\.mjs changed/);
+  git("reset", "--quiet", "--hard", words);
   git("switch", "--quiet", "main");
   const ahead = commit({ "scripts/of-main.mjs": "" });
   git("switch", "--quiet", "work");
