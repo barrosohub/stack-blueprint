@@ -1,21 +1,57 @@
-// Changes one value of stack.yaml at a time, and asks for the rule that must refuse it. Each wrong value has a neighbour that is right.
-import { deepStrictEqual as equal, match } from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import YAML from "yaml";
-import { withChecker } from "./lib/example-project.mjs";
+// Changes one value at a time, and asks for the rule that must refuse it. Each wrong value has a neighbour that is right.
+// The packages are invented, so an ordinary update of stack.yaml never changes this file.
+import { deepStrictEqual as equal, match, ok } from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
-  loweredEntries,
-  loweredMinimums,
-  valueFailures,
-} from "./lib/manifest-values.mjs";
+  cpSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
+import YAML from "yaml";
+import { root, withNewestRelease } from "./lib/example-project.mjs";
+import { loweredMinimums, valueFailures } from "./lib/manifest-values.mjs";
 
-const source = readFileSync("stack.yaml", "utf8");
-const read = () => YAML.parse(source);
+const read = () =>
+  YAML.parse(`
+blueprint_version: 1.4.0
+web:
+  alpha: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "alpha @alpha/types" }
+  caret: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: caret@^2.4.0 }
+  exact: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "--save-exact exact@2.4.1 @exact/react@1.0.0" }
+  pair: { current: "api 1.10.0; sdk-trace 3.2.0", install: "@pair/api@~1.10.0 @pair/sdk-trace@^3.2.0" }
+  plugin: { current: 1.0.5, resolvers_current: 7.0.1, install: "plugin @form/resolvers" }
+  kit: { current: 4.2.0, init: pnpm dlx started@4.2.0 init, alternatives: pnpm dlx started@4.2.0 init --other }
+  safe: { min: ">=6.2.1 <7.0.0", current: 6.5.0, install: safe, note: "6.2.1 fixes GHSA-aaaa-bbbb-cccc, in the reader." }
+  shared: { current: 5.0.0, install: shared }
+host:
+  one:
+    { tooling: deployer, tooling_min: ">=4.5.1 <5.0.0", tooling_current: 4.9.0, plugin: "@host/plugin", plugin_min: ">=1.6.0 <2.0.0",
+      plugin_current: 1.7.2, plugin_install: "@host/plugin@^1.7.0", note: "Deployer 4.5.1 fixes CVE-2026-1, and the plugin 1.6.0 fixes CVE-2026-2." }
+  two: { tooling: deployer, tooling_current: 4.9.0 }
+rust:
+  crates:
+    zero: { min: ">=0.8.0 <0.9.0", current: 0.8.9, install: zero@0.8 }
+    one: { min: ">=1.5.0 <2.0.0", current: 1.7.0, install: one@1 --features json, note: 1.5.0 excludes RUSTSEC-2026-1. }
+    pinned: { min: ">=0.5.0 <0.6.0", current: 0.5.0, install: pinned@=0.5.0 }
+    shared: { min: ">=1.0.0 <2.0.0", current: 1.30.0, install: shared@1 }
+go:
+  modules:
+    api: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: example.com/a/api/v2@v2.4.1 }
+python:
+  packages:
+    web: { min: ">=0.16.3 <0.17.0", current: 0.16.4, install: "web[async]>=0.16.3,<0.17" }
+    tool: { min: ">=1.5.0 <2.0.0", current: 1.5.0, install: tool==1.5.0 }
+`);
 
-/** A copy of the file with other values, by their path. */
-function changed(values) {
-  const stack = read();
+/** The invented file, or the one that is given, with other values by their path. */
+function changed(values, stack = read()) {
   for (const [path, value] of Object.entries(values)) {
     const keys = path.split(".");
     const last = keys.pop();
@@ -28,192 +64,274 @@ function changed(values) {
 
 equal(valueFailures(read()), []);
 
-const huma = "go.modules.huma";
-const humaAt = (version) =>
-  read().go.modules.huma.install.replace(/@v[\d.]+/, `@v${version}`);
-const manager = "tooling.package_manager";
-const worker = "targets.cloudflare_workers_static_assets";
-const agent = "advanced_capabilities.agents.vercel_ai_sdk.install";
-const traces = "observability.opentelemetry.install";
+const tested = (command, version) =>
+  `the command has ${command}, and ${version} is the tested version`;
 for (const [values, ...messages] of [
-  // The tested version is inside of its range, at both ends.
+  // The tested version is inside of its range, and the range has something inside.
   [
-    { [`${huma}.min`]: ">=2.42.0 <3.0.0" },
-    /huma: 2\.41\.0 is not in/,
-    /huma: .*installs 2\.41\.0/,
+    { "web.alpha.current": "3.0.0" },
+    "web.alpha.current: 3.0.0 is not in >=2.3.0 <3.0.0",
   ],
   [
-    { [`${huma}.current`]: "3.0.0", [`${huma}.install`]: humaAt("3.0.0") },
-    /huma: 3\.0\.0 is not in/,
-    /installs 3\.0\.0/,
+    { "web.alpha.min": ">=2.4.2 <3.0.0" },
+    "web.alpha.current: 2.4.1 is not in >=2.4.2 <3.0.0",
   ],
   [
-    { [`${huma}.install`]: humaAt("2.40.9") },
-    /huma: .*installs 2\.40\.9/,
-    /huma: .*huma\/v2@v2\.40\.9.*2\.41\.0 is the tested/,
-  ],
-  // A tested version is a version, with a range or without one.
-  [{ "core.react.current": "latest" }, /react: "latest" is not a version/],
-  [{ "styling.clsx.current": "latest" }, /clsx: "latest" is not a version/],
-  // The command can install the tested version. Each form: a part of a version, a caret, a whole one, an option before the package, a second package, `dlx`.
-  [
-    { "rust.crates.axum.install": "axum@0.7" },
-    /axum: .*axum@0\.7.* is the tested/,
+    { "host.one.plugin_current": "1.5.9" },
+    "host.one.plugin_current: 1.5.9 is not in >=1.6.0 <2.0.0",
+    `host.one.plugin_install: ${tested("@host/plugin@^1.7.0", "1.5.9")}`,
   ],
   [
-    { "rust.crates.serde.install": "serde@2 --features derive" },
-    /serde: .*serde@2.* is the tested/,
+    { "web.alpha.min": ">=3.0.0 <2.0.0" },
+    "web.alpha.min: nothing is in >=3.0.0 <2.0.0",
+  ],
+  // The minimum has the correction that its note names, also when it goes down by a major version.
+  [
+    { "web.safe.min": ">=6.2.0 <7.0.0" },
+    'web.safe.min: the note says "6.2.1 fixes GHSA-aaaa-bbbb-cccc", and the range is >=6.2.0 <7.0.0',
   ],
   [
-    { "i18n.formatjs.install": "react-intl@^13.0.0" },
-    /formatjs: .*installs 13\.0\.0/,
-    /formatjs: .*react-intl@\^13\.0\.0.* is the tested/,
+    { "web.safe.min": ">=5.0.0 <7.0.0" },
+    'web.safe.min: the note says "6.2.1 fixes GHSA-aaaa-bbbb-cccc", and the range is >=5.0.0 <7.0.0',
   ],
   [
-    { [`${huma}.install`]: humaAt("2.41.5") },
-    /huma: .*huma\/v2@v2\.41\.5.*2\.41\.0 is the tested/,
+    { "rust.crates.one.min": ">=1.4.9 <2.0.0" },
+    'rust.crates.one.min: the note says "1.5.0 excludes RUSTSEC-2026-1", and the range is >=1.4.9 <2.0.0',
   ],
   [
-    {
-      [agent]:
-        read().advanced_capabilities.agents.vercel_ai_sdk.install.replace(
-          "ai@7.1.20",
-          "ai@6.0.0",
-        ),
-    },
-    /vercel_ai_sdk: .*installs 6\.0\.0/,
-    /vercel_ai_sdk: .*ai@6\.0\.0.*7\.1\.20 is the tested/,
-  ],
-  [
-    { [traces]: "@opentelemetry/api@~1.10.0 @opentelemetry/sdk-trace@^2.0.0" },
-    /opentelemetry: .*sdk-trace@\^2\.0\.0.*3\.2\.0 is the tested/,
-  ],
-  [
-    { [traces]: "@opentelemetry/api@~1.9.0 @opentelemetry/sdk-trace@^3.2.0" },
-    /opentelemetry: .*api@~1\.9\.0.*1\.10\.0 is the tested/,
-  ],
-  [
-    { "ui.shadcn_ui.init": "pnpm dlx shadcn@3.0.0 init" },
-    /shadcn has the version 3\.0\.0.*ui\.shadcn_ui has 4\.24\.1/,
-  ],
-  [
-    { [`${worker}.vite_plugin_current`]: "1.5.9" },
-    /vite_plugin_current: .*vite-plugin@\^1\.72\.0.*1\.5\.9 is the tested/,
-    /vite_plugin.*1\.5\.9 is not in/,
-  ],
-  // A range that nothing can satisfy, or that nobody can read.
-  [
-    { [`${huma}.min`]: ">=3.0.0 <2.0.0" },
-    /huma: ">=3\.0\.0 <2\.0\.0" is not a range/,
-  ],
-  [{ [`${huma}.min`]: "2.41" }, /huma: "2\.41" is not a range/],
-  // The minimum has the correction that its own note names.
-  [
-    { "rust.crates.tokio.min": ">=1.0.0 <2.0.0" },
-    /tokio: .*1\.54\.1 fixes.*minimum is 1\.0\.0/,
-  ],
-  [
-    { "auth.better_auth.min": ">=1.6.0 <2.0.0" },
-    /better_auth: .*1\.7\.16 fixes.*minimum is 1\.6\.0/,
-  ],
-  [
-    { [`${worker}.tooling_min`]: ">=4.59.0 <5.0.0" },
-    /static_assets: .*4\.59\.1 fixes.*minimum is 4\.59\.0/,
-  ],
-  // The same package has the same values in each place.
-  [
-    { [`${manager}.current`]: "12.28.0" },
-    /pnpm has the version 12\.29\.0, and tooling\.package_manager has 12\.28\.0/,
+    { "host.one.tooling_min": ">=4.5.0 <5.0.0" },
+    'host.one.tooling_min: the note says "4.5.1 fixes CVE-2026-1", and the range is >=4.5.0 <5.0.0',
   ],
   [
     {
-      "tooling.pnpm.provision_without_corepack":
-        "npm install --global pnpm@12.1.0",
+      "host.one.note": "Nothing.",
+      "host.one.plugin_note": "1.6.1 fixes CVE-2026-2.",
     },
-    /pnpm.*12\.1\.0.*12\.29\.0/,
+    'host.one.plugin_min: the note says "1.6.1 fixes CVE-2026-2", and the range is >=1.6.0 <2.0.0',
+  ],
+  // Each form of a command installs the tested version, and nothing below the minimum.
+  ...[
+    ["web.caret.install", "caret@^3.0.0", "2.4.1"],
+    ["web.caret.install", "caret@^2.5.0", "2.4.1"],
+    ["web.caret.install", "caret@3", "2.4.1"],
+    ["web.caret.install", "caret@latest", "2.4.1"],
+    ["web.exact.install", "exact@2.4.2", "2.4.1"],
+    ["web.pair.install", "@pair/api@~1.9.0", "1.10.0"],
+    ["web.pair.install", "@pair/sdk-trace@^2.0.0", "3.2.0"],
+    ["web.plugin.install", "@form/resolvers@^6.0.0", "7.0.1"],
+    ["web.kit.init", "started@3", "4.2.0"],
+    ["web.kit.alternatives", "started@4.1.0", "4.2.0"],
+    ["rust.crates.zero.install", "zero@0.7", "0.8.9"],
+    ["rust.crates.one.install", "one@2", "1.7.0"],
+    ["rust.crates.pinned.install", "pinned@=0.5.1", "0.5.0"],
+    ["go.modules.api.install", "example.com/a/api/v2@v2.4.0", "2.4.1"],
+    ["python.packages.web.install", "web[async]>=0.17.0,<0.18", "0.16.4"],
+    ["python.packages.tool.install", "tool==1.6.0", "1.5.0"],
+  ].map(([path, command, version]) => [
+    { [path]: commandWith(path, command) },
+    `${path}: ${tested(command, version)}`,
+  ]),
+  [
+    { "web.caret.install": "caret@^2.2.0" },
+    "web.caret.install: caret@^2.2.0 accepts a version below >=2.3.0 <3.0.0",
   ],
   [
-    {
-      "targets.vercel.tooling_current": undefined,
-      "targets.cloudflare_pages.tooling_current": "4.0.0",
-    },
-    /wrangler.*4\.0\.0.*4\.173\.1/,
+    { "python.packages.web.install": "web>=0.10.0,<0.17" },
+    "python.packages.web.install: web>=0.10.0,<0.17 accepts a version below >=0.16.3 <0.17.0",
   ],
-  // A number that cannot be.
-  [{ "reliability.core_web_vitals.lcp_good_ms": -1 }, /lcp_good_ms: -1/],
-  // A name with a typing mistake is not a new field.
-  [{ "core.react.curent": "19.2.9" }, /react: unknown field "curent"/],
-]) {
-  const found = valueFailures(changed(values));
-  const name = `${JSON.stringify(values)}\n${found.join("\n")}`;
-  for (const message of messages) match(found.join("\n"), message, name);
-  // And nothing else: a repeated value can be wrong in more than one place.
-  equal(
-    found.filter((one) => !messages.some((message) => message.test(one))),
-    [],
-    name,
-  );
+  // The same package of the same registry has one version and one range.
+  [
+    { "host.two.tooling_current": "4.8.0" },
+    "host.two.tooling_current: deployer has 4.8.0 here, and 4.9.0 in host.one",
+  ],
+  [
+    { "host.two.tooling_min": ">=4.6.0 <5.0.0" },
+    "host.two.tooling_min: deployer has >=4.6.0 <5.0.0 here, and >=4.5.1 <5.0.0 in host.one",
+  ],
+])
+  equal(valueFailures(changed(values)), messages, JSON.stringify(values));
+
+/** The command of a path, with this package in place of the one that has the same name. */
+function commandWith(path, command) {
+  const nameOf = (word) => word.match(/^@?[\w./-]+/)?.[0];
+  return path
+    .split(".")
+    .reduce((node, key) => node[key], read())
+    .split(" ")
+    .map((word) => (nameOf(word) === nameOf(command) ? command : word))
+    .join(" ");
 }
 
 for (const values of [
-  // The lowest version that the range accepts, and the last one below its limit.
-  { [`${huma}.current`]: "2.41.0", [`${huma}.install`]: humaAt("2.41.0") },
-  { [`${huma}.current`]: "2.99.9", [`${huma}.install`]: humaAt("2.99.9") },
-  { [`${huma}.min`]: ">=2.40.0 <3.0.0" },
-  { "rust.crates.tokio.min": ">=1.54.2 <2.0.0" },
-  // Cargo reads a version as a caret, and `~` lets only the last number grow.
-  { "rust.crates.axum.install": "axum@0.8.1" },
-  { "rust.crates.serde.install": "serde@1.0 --features derive" },
-  { "i18n.formatjs.install": "react-intl@^12.0.0" },
-  { [traces]: "@opentelemetry/api@~1.10.0 @opentelemetry/sdk-trace@^3.0.0" },
-  { "styling.clsx.current": "2.1.2" },
-  { "reliability.core_web_vitals.lcp_good_ms": 2000 },
-  { "core.react.note": "A text about nothing." },
+  // Both ends of a range.
+  { "web.alpha.current": "2.3.0" },
+  { "web.alpha.current": "2.99.9" },
+  // Ordinary updates.
+  { "web.caret.current": "2.9.0" },
+  { "web.exact.current": "2.5.0", "web.exact.install": "exact@2.5.0" },
+  { "web.safe.min": ">=7.0.0 <8.0.0", "web.safe.current": "7.0.1" },
+  {
+    "rust.crates.zero.min": ">=0.9.0 <0.10.0",
+    "rust.crates.zero.current": "0.9.1",
+    "rust.crates.zero.install": "zero@0.9",
+  },
+  {
+    "host.one.tooling_current": "4.10.0",
+    "host.two.tooling_current": "4.10.0",
+  },
+  // Cargo reads a version as a caret, a part of a version stays open, and another package has its own version.
+  { "rust.crates.one.install": "one@1.5.0" },
+  { "rust.crates.one.install": "one@1.6" },
+  { "web.caret.install": "caret@2" },
+  { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
+  { "web.kit.scaffold": "pnpm create started@9.9.9" },
+  { "web.pair.install": "@pair/sdk-trace@^3.0.0 @pair/api@^1.0.0" },
+  // A note without an advisory, and one about another package of the command.
+  { "web.safe.note": "6.4.0 fixes a slow type." },
+  {
+    "web.plugin.min": ">=1.0.0 <2.0.0",
+    "web.plugin.note": "@form/resolvers 7.0.1 fixes GHSA-aaaa-bbbb-cccc.",
+  },
+  // Two packages with the same major version: one of them has the correction.
+  {
+    "host.one.plugin_min": ">=4.0.0 <5.0.0",
+    "host.one.plugin_current": "4.0.1",
+    "host.one.plugin_install": "@host/plugin@^4.0.0",
+    "host.one.note": "Deployer 4.5.1 fixes CVE-2026-1.",
+  },
+  // An entry without a command, and one without a tested version.
+  { "web.shared.install": undefined },
+  { "web.safe.current": undefined },
 ])
   equal(valueFailures(changed(values)), [], JSON.stringify(values));
 
-// Between two releases, a minimum only goes down with a reason that somebody wrote.
-const axum = "rust.crates.axum.min";
-const lower = { [axum]: ">=0.7.0 <0.9.0" };
-equal(loweredMinimums(read(), read()), []);
-equal(loweredMinimums(changed({ [axum]: ">=0.8.5 <0.9.0" }), read()), []);
-match(
-  loweredMinimums(changed(lower), read())[0],
-  /axum\.min: .*0\.8\.0.*0\.7\.0/,
-);
+// Between two releases, a minimum only goes down with a reason that names the last one.
+const since = (values) => loweredMinimums(changed(values), read());
+const lower = { "web.alpha.min": ">=2.2.0 <3.0.0" };
+const say = 'Say why in "lowered": "after 1.4.0: <reason>"';
+equal(since({}), []);
+equal(since({ "web.alpha.min": ">=2.4.0 <3.0.0" }), []);
+equal(since({ "web.alpha": undefined }), []);
+equal(since(lower), [
+  `web.alpha.min: it is >=2.3.0 <3.0.0 in v1.4.0, and >=2.2.0 <3.0.0 here. ${say}`,
+]);
+equal(since({ "web.alpha.min": undefined }), [
+  `web.alpha.min: it is >=2.3.0 <3.0.0 in v1.4.0, and none here. ${say}`,
+]);
 equal(
-  loweredMinimums(
-    changed({
-      ...lower,
-      "rust.crates.axum.lowered": "0.7 still gets fixes (ADR-099)",
-    }),
-    read(),
-  ),
+  since({ ...lower, "web.alpha.lowered": "after 1.4.0: 2.2 has the same API" }),
   [],
 );
-equal(loweredMinimums(changed({ "rust.crates.axum": undefined }), read()), []);
-// A reason that stays would excuse the next lower minimum too.
-const old = changed({ "rust.crates.axum.lowered": "A reason of another day" });
-match(
-  loweredMinimums(old, read())[0],
-  /axum: nothing is lower.*Take "lowered" out/,
+// The reason can stay after that release, and it does not excuse the next one, or the other minimum of the entry.
+equal(since({ "web.alpha.lowered": "after 1.3.0: another day" }), []);
+equal(
+  since({ ...lower, "web.alpha.lowered": "after 1.3.0: another day" }).length,
+  1,
 );
-equal(loweredEntries(read()), []);
-equal(loweredEntries(old), ["rust.crates.axum"]);
+equal(
+  since({
+    "host.one.plugin_min": ">=1.5.0 <2.0.0",
+    "host.one.tooling_lowered": "after 1.4.0: the other one",
+  }).length,
+  1,
+);
+equal(
+  since({
+    "host.one.plugin_min": ">=1.5.0 <2.0.0",
+    "host.one.plugin_lowered": "after 1.4.0: 1.5 has the same API",
+  }),
+  [],
+);
+
+// The validator and the generator stop, say where, and write nothing: in a copy of the repository, with one wrong value.
+const folder = mkdtempSync(resolve(tmpdir(), "blueprint-manifest-"));
+try {
+  const copy = (...path) => resolve(folder, "copy", ...path);
+  const files = execFileSync(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    { cwd: root, encoding: "utf8" },
+  );
+  for (const file of files.split("\0").filter(Boolean)) {
+    // A link of the repository, or a file that this change removes.
+    if (!lstatSync(resolve(root, file), { throwIfNoEntry: false })?.isFile())
+      continue;
+    mkdirSync(dirname(copy(file)), { recursive: true });
+    cpSync(resolve(root, file), copy(file));
+  }
+  symlinkSync(resolve(root, "node_modules"), copy("node_modules"));
+  const source = readFileSync(resolve(root, "stack.yaml"), "utf8");
+  const generated = ["agents/any-stack.md", "agents/frontend.md", "llms.txt"];
+  const contents = () =>
+    generated.map((file) => readFileSync(copy(file), "utf8"));
+  for (const file of generated) writeFileSync(copy(file), "old");
+  const run = (script, ...args) =>
+    spawnSync(process.execPath, [copy("scripts", script), ...args], {
+      cwd: folder,
+      encoding: "utf8",
+    });
+
+  for (const [values, message] of [
+    [
+      { "core.react.min": ">=1.0.0 <2.0.0" },
+      /core\.react\.current: .* is not in/,
+    ],
+    [{ "core.react.min": "19" }, /\/core\/react\/min: must match/],
+    [{ "core.react.current": "latest" }, /\/core\/react\/current: must match/],
+    [
+      { "core.react.install": ["react"] },
+      /\/core\/react\/install: must be string/,
+    ],
+    [{ "core.react.curent": "19.0.0" }, /\/core\/react: .*curent/],
+    [{ "tooling.bun.mim": ">=1.0.0 <2.0.0" }, /\/tooling\/bun: .*mim/],
+    [
+      { "reliability.core_web_vitals.lcp_god_ms": 2500 },
+      /vitals: .*lcp_god_ms/,
+    ],
+    [
+      { "reliability.core_web_vitals.lcp_good_ms": -1 },
+      /lcp_good_ms: must be > 0/,
+    ],
+    [
+      { "agent_contracts.canonical": "package.json" },
+      /canonical: must be equal/,
+    ],
+    [
+      { "reliability.policy": "stack/nothing.md" },
+      /stack\/nothing\.md does not exist/,
+    ],
+  ]) {
+    writeFileSync(
+      copy("stack.yaml"),
+      YAML.stringify(changed(values, YAML.parse(source))),
+    );
+    for (const { status, stderr } of [
+      run("validate-machine-contracts.mjs"),
+      run("generate-agent-entrypoints.mjs", "--write"),
+    ]) {
+      equal(status, 1, JSON.stringify(values));
+      match(stderr, message);
+      ok(!/^\s+at /m.test(stderr), `This is a crash:\n${stderr}`);
+    }
+    equal(contents(), ["old", "old", "old"], JSON.stringify(values));
+  }
+
+  // With the real file the same copy works and writes, so the ones above stopped because of the value.
+  writeFileSync(copy("stack.yaml"), source);
+  equal(run("validate-machine-contracts.mjs").stderr, "");
+  equal(run("generate-agent-entrypoints.mjs", "--write").status, 0);
+  ok(!contents().includes("old"));
+} finally {
+  rmSync(folder, { recursive: true, force: true });
+}
 
 // With `--released`, which CI runs, the minimums of this checkout against the ones that people have.
 if (process.argv.includes("--released")) {
-  const isPublished = withChecker(({ folder }) =>
-    equal(
-      loweredMinimums(
-        read(),
-        YAML.parse(readFileSync(resolve(folder, "stack.yaml"), "utf8")),
-      ),
-      [],
-    ),
+  const stackOf = (path) =>
+    YAML.parse(readFileSync(resolve(path, "stack.yaml"), "utf8"));
+  withNewestRelease((files) =>
+    equal(loweredMinimums(stackOf(root), stackOf(files)), []),
   );
-  // The pull request of a release takes the reasons out.
-  if (!isPublished) equal(loweredEntries(read()), []);
 }
 
 console.log("Manifest values OK.");

@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compareSemver, parseSemver } from "./semver.mjs";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const { version } = JSON.parse(
@@ -74,24 +75,31 @@ export function failuresOf(checker, project) {
     .sort();
 }
 
+const git = (...args) =>
+  execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+const hasTag = (tag) => git("tag", "--list", tag) === tag;
+
+/** The tags of the releases on GitHub, which needs the network. */
+const publishedTags = () =>
+  [
+    ...git("ls-remote", "--tags", "--refs", "origin", "v*").matchAll(
+      /refs\/tags\/(v\d+\.\d+\.\d+)$/gm,
+    ),
+  ].map(([, tag]) => tag);
+
 /**
- * The files of the release that the pages tell people to run, or null when it is not published yet, as in the pull request of a
- * release. Without the tag in this checkout it needs the network, and clones the release into the folder: a fetch with a depth here
- * would cut the history of the person.
+ * The files of a release. Without the tag in this checkout it needs the network, and clones the release into the folder: a fetch with
+ * a depth here would cut the history of the person.
  */
-function releasedFiles(folder) {
-  const tag = `v${version}`;
+function releasedFiles(folder, tag) {
   const files = resolve(folder, "release");
-  const git = (...args) =>
-    execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
-  if (git("tag", "--list", tag) === tag) {
+  if (hasTag(tag)) {
     const archive = resolve(folder, "release.tar");
     git("archive", "--output", archive, tag);
     mkdirSync(files);
     execFileSync("tar", ["-x", "-f", archive, "-C", files]);
   } else {
     const origin = git("remote", "get-url", "origin");
-    if (git("ls-remote", origin, `refs/tags/${tag}`) === "") return null;
     git(
       ...["-c", "advice.detachedHead=false", "clone", "--quiet"],
       ...["--depth", "1", "--branch", tag, origin, files],
@@ -101,28 +109,48 @@ function releasedFiles(folder) {
   return files;
 }
 
+/** Runs `use` with a temporary folder, which does not stay after a failure. */
+function withFolder(use) {
+  const folder = mkdtempSync(resolve(tmpdir(), "blueprint-examples-"));
+  try {
+    return use(folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** Gives a proof the files of the newest release. In the pull request of a release, that is the one before it. */
+export function withNewestRelease(prove) {
+  const tag = `v${version}`;
+  const [newest] = hasTag(tag)
+    ? [tag]
+    : publishedTags().sort((a, b) =>
+        compareSemver(parseSemver(b), parseSemver(a)),
+      );
+  if (!newest) throw new Error("GitHub gave no release to compare with.");
+  withFolder((folder) => prove(releasedFiles(folder, newest)));
+}
+
 /**
  * Gives a proof the checker of this checkout, or the one of the last release with `--released`, and new projects. Everything goes to a
  * temporary folder, which does not stay after a failure. Returns false when there is no such release yet.
  */
 export function withChecker(prove) {
   const released = process.argv.includes("--released");
-  const folder = mkdtempSync(resolve(tmpdir(), "blueprint-examples-"));
-  try {
-    const files = released ? releasedFiles(folder) : root;
-    if (files === null) {
-      console.log(`Skipped: v${version} is not published yet.`);
-      return false;
-    }
+  const tag = `v${version}`;
+  if (released && !hasTag(tag) && !publishedTags().includes(tag)) {
+    console.log(`Skipped: ${tag} is not published yet.`);
+    return false;
+  }
+  return withFolder((folder) => {
+    const files = released ? releasedFiles(folder, tag) : root;
     prove({
       checker: checkerOf(files),
       newProject: () => browserProject(files, folder),
       released,
       folder: files,
-      source: released ? `v${version}` : "this checkout",
+      source: released ? tag : "this checkout",
     });
     return true;
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  });
 }

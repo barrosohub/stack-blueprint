@@ -1,22 +1,10 @@
-// Values of stack.yaml that must agree with each other. Each rule looks at every entry of the file, so a new entry has it too.
-import { compareSemver, parseSemver, satisfiesRange } from "./semver.mjs";
-
-const RANGE = /^>=(\d+\.\d+\.\d+) <(\d+\.\d+\.\d+)$/;
-// One version, or one of each package: "api 1.10.0; sdk-trace 3.2.0".
-const TESTED =
-  /^(?:\d+\.\d+\.\d+|[\w-]+ \d+\.\d+\.\d+(?:; [\w-]+ \d+\.\d+\.\d+)+)$/;
-// The names that an entry with a version can have. A typing mistake would be a new name, and nothing would read it.
-const FIELDS = new Set(
-  `add add_dev alternative alternatives binary bundler canonical choose_existing_when choose_new_when commit css_minifier current
-   default disable_scripts dlx edition engine eslint_js_current evaluated exec export file forge_current forge_min
-   foundation init install install_plugins lowered min mode model_current name naming node_requires note
-   package_manifest performance_policy plugin_react_current plugins policy pre_1_0 priority provider provision_bundled_corepack provision_without_corepack react_hooks_current react_refresh_current
-   required_checks resolvers_current role scaffold scope source spec_version ssr_policy state_current status terminal tool
-   tooling tooling_current tooling_min transformer tsgolint_current type types typescript_eslint_current updater updater_current updater_install updater_min
-   updater_note use variants verify vite_plugin vite_plugin_current vite_plugin_install vite_plugin_min`.split(
-    /\s+/,
-  ),
-);
+// Values of stack.yaml that must agree with each other. The schema says which fields exist and their form, and it comes first.
+import {
+  compareSemver,
+  lowestVersion,
+  parseSemver,
+  satisfiesRange,
+} from "./semver.mjs";
 
 /** Every object of the file, with its path. */
 function* entriesOf(node, path = "") {
@@ -26,232 +14,222 @@ function* entriesOf(node, path = "") {
     yield* entriesOf(child, path ? `${path}.${key}` : key);
 }
 
-/** The minimums of an entry with what belongs to each one: `min` with `current`, and `tooling_min` with `tooling_current`. */
+const isBelow = (a, b) => compareSemver(a, b) < 0;
+const isIn = (version, range) => satisfiesRange(parseSemver(version), range);
+const registryOf = (path) => path.match(/^(?:rust|go|python)(?=\.)/)?.[0];
+
+/** The minimums of an entry, with the fields that have the same start: `min` with `current`, and `tooling_min` with `tooling_current`. */
 const minimumsOf = (entry) =>
   Object.keys(entry)
     .filter((key) => /(?:^|_)min$/.test(key))
-    .map((key) => {
-      const of = (field) => entry[key.replace(/min$/, field)];
-      return {
-        key,
-        range: String(entry[key]),
-        current: of("current"),
-        install: of("install"),
-      };
-    });
+    .map((key) => ({
+      key,
+      range: entry[key],
+      currentKey: key.replace(/min$/, "current"),
+      reasonKey: key.replace(/min$/, "lowered"),
+    }));
 
-const lowestOf = (range) => parseSemver(range.match(RANGE)[1]);
-
-function isRange(range) {
-  const [, lowest, limit] = range.match(RANGE) ?? [];
-  return (
-    lowest !== undefined &&
-    compareSemver(parseSemver(lowest), parseSemver(limit)) < 0
-  );
+/** The packages of a command: `vite@^8.3.7`, `axum@0.8`, `github.com/a/b/v2@v2.41.0`, `sqlalchemy[asyncio]>=2.1.9,<3`. */
+function packagesIn(command = "") {
+  const words = command.split(/\s+/);
+  return words.flatMap((text, index) => {
+    const [, name, version, range] =
+      text.match(/^(@?\w[\w./-]*)(?:\[[^\]]*\])?(?:@([^\s@]+)|([=<>~].*))?$/) ??
+      [];
+    if (!name) return [];
+    // "create vite@9" is the package create-vite.
+    const start = words[index - 1] === "create" ? "create-" : "";
+    return [{ text, name: `${start}${name}`, spec: version ?? range }];
+  });
 }
 
-/** The packages that a command names with a version, in its order: `axum@0.8`, `vite@^8.3.7`, `github.com/a/b/v2@v2.41.0`. */
-const namedBy = (command) =>
-  [
-    ...String(command ?? "").matchAll(
-      /(?<!\S)(@?[^\s@]+)@v?([\^~]?)(\d+(?:\.\d+){0,2})(?!\S)/g,
-    ),
-  ].map(([text, name, sign, version]) => ({ text, name, sign, version }));
-
-/** If a command that names `axum@0.8` can install this version. Cargo reads a version without a sign as a caret. */
-function accepts({ sign, version }, tested, isCargo) {
-  const parts = version.split(".");
-  const firstOfCaret = parts.findIndex((part) => part !== "0") + 1;
-  const held =
-    sign === "~"
-      ? 2
-      : sign === "^" || isCargo
-        ? firstOfCaret || parts.length
-        : parts.length;
-  return (
-    parts
-      .slice(0, held)
-      .every((part, index) => part === tested.split(".")[index]) &&
-    compareSemver(parseSemver(tested), parseSemver(version)) >= 0
-  );
+/** What a command accepts, as a range. A tag such as `latest` can be any version, so it has none. */
+function rangeOf(spec, registry) {
+  if (/^(?:==|[<>])/.test(spec)) return spec.replaceAll(",", " ");
+  const [, sign, version] =
+    spec.match(/^v?([\^~=]?)(\d+(?:\.\d+){0,2})$/) ?? [];
+  if (!version) return null;
+  // Cargo reads a version without a sign as a caret.
+  const isCaret = sign === "^" || (sign === "" && registry === "rust");
+  const parts = version.split(".").map(Number);
+  const last = parts.length - 1;
+  if (last === 2 && !isCaret && sign !== "~") return `=${version}`;
+  // The number that cannot grow: with a caret, the first one that is not zero, and with `~`, the second one.
+  const firstSet = parts.findIndex((part) => part > 0);
+  const held = isCaret && firstSet >= 0 ? firstSet : Math.min(last, 1);
+  const next = [...parts.slice(0, held), parts[held] + 1];
+  return `>=${version} <${next.join(".")}`;
 }
 
-/** Each tested version is a version, and the command beside it installs that one. */
-function testedFailures(path, entry) {
+/**
+ * The tested packages of an entry. `current` is of the first package of the command, `tooling_current` is of the package that
+ * `tooling` names, and `resolvers_current` is of the one that ends with "resolvers".
+ */
+function testedOf(path, entry) {
+  const packages = packagesIn(entry.install);
+  const started = packagesIn(entry.init).find(({ spec }) => spec);
+  const first =
+    (packages[0] ?? started)?.name ??
+    entry.tool ??
+    entry.default ??
+    path.split(".").at(-1);
+  const endingWith = (label) =>
+    packages.find(({ name }) =>
+      `-${name.replaceAll("/", "-")}`.endsWith(`-${label}`),
+    )?.name;
   return Object.keys(entry)
     .filter((key) => /(?:^|_)current$/.test(key))
     .flatMap((key) => {
-      const current = String(entry[key]);
-      const place = key === "current" ? path : `${path}.${key}`;
-      if (!TESTED.test(current))
-        return [`${place}: "${current}" is not a version, such as "1.2.0"`];
-      const named = namedBy(entry[key.replace(/current$/, "install")]);
-      return current
-        .match(/\d+\.\d+\.\d+/g)
-        .map((tested, index) => ({ tested, one: named[index] }))
-        .filter(
-          ({ tested, one }) =>
-            one && !accepts(one, tested, path.startsWith("rust.")),
-        )
-        .map(
-          ({ tested, one }) =>
-            `${place}: the command has ${one.text}, and ${tested} is the tested version`,
-        );
+      const start = key.replace(/_?current$/, "");
+      const range = entry[key.replace(/current$/, "min")];
+      // Two packages in one value: "api 1.10.0; sdk-trace 3.2.0".
+      return entry[key].split("; ").map((value) => {
+        const [version, label = start.replaceAll("_", "-")] = value
+          .split(" ")
+          .reverse();
+        const name = label
+          ? (entry[start] ??
+            packagesIn(entry[`${start}_install`])[0]?.name ??
+            endingWith(label) ??
+            `${path}.${label}`)
+          : first;
+        return { key, name, version, range };
+      });
     });
 }
 
 function rangeFailures(path, entry) {
-  return minimumsOf(entry).flatMap(({ key, range, current, install }) => {
-    const place = key === "min" ? path : `${path}.${key}`;
-    if (!isRange(range)) {
-      return [`${place}: "${range}" is not a range, such as ">=1.2.0 <2.0.0"`];
-    }
-    // A part of a version, such as `axum@0.8`, installs the newest one of it.
-    const pinned = namedBy(install)
-      .slice(0, 1)
-      .find(({ version }) => version.split(".").length === 3)?.version;
-    return [
-      ...(TESTED.test(current) && !satisfiesRange(parseSemver(current), range)
-        ? [`${place}: ${current} is not in ${range}`]
-        : []),
-      ...(pinned && !satisfiesRange(parseSemver(pinned), range)
-        ? [`${place}: the command installs ${pinned}, which is not in ${range}`]
-        : []),
-    ];
+  return minimumsOf(entry).flatMap(({ key, range, currentKey }) => {
+    if (!isBelow(lowestVersion(range), parseSemver(range.split("<")[1])))
+      return [`${path}.${key}: nothing is in ${range}`];
+    const current = entry[currentKey];
+    return current && !isIn(current, range)
+      ? [`${path}.${currentKey}: ${current} is not in ${range}`]
+      : [];
   });
 }
 
 /** A note such as "1.54.1 fixes RUSTSEC-2026-0384" is why the minimum is there, so the minimum has that version. */
 function noteFailures(path, entry) {
-  const lowest = minimumsOf(entry)
-    .filter(({ range }) => isRange(range))
-    .map(({ range }) => ({ range, version: lowestOf(range) }));
+  const minimums = minimumsOf(entry).map((one) => ({
+    ...one,
+    lowest: lowestVersion(one.range),
+  }));
+  const others = packagesIn(entry.install)
+    .slice(1)
+    .map(({ name }) => name);
   const notes = Object.keys(entry)
-    .filter((key) => key.endsWith("note"))
+    .filter((key) => /(?:^|_)note$/.test(key))
     .map((key) => entry[key])
     .join("\n");
-  return [...notes.matchAll(/(\d+\.\d+\.\d+) (?:fixes|excludes)\b/g)].flatMap(
-    ([text, corrected]) => {
-      const version = parseSemver(corrected);
-      // An entry with two packages has two minimums, and a note about each one.
-      const same = lowest.filter((one) => one.version.major === version.major);
-      return same
-        .filter((one) => compareSemver(one.version, version) < 0)
-        .map(
-          (one) =>
-            `${path}: the note says "${text}", and the minimum is ${one.range.match(RANGE)[1]}`,
-        );
-    },
-  );
-}
-
-/** The packages that an entry is about, with the version of each one. */
-function* packagesOf(path, entry) {
-  if (entry.tooling_current)
-    yield [entry.tooling, entry.tooling_current, entry.tooling_min];
-  if (!entry.current) return;
-  // The entries of pnpm have no command that installs it. They say its name in another way. A toolchain is of its language.
-  const last = path.split(".").at(-1);
-  const command = entry.install ?? entry.init;
-  const name =
-    namedBy(command)[0]?.name ??
-    entry.install?.split(" ").find((word) => !word.startsWith("-")) ??
-    entry.default ??
-    (last === "toolchain" ? path : last);
-  yield [name, entry.current, entry.min];
-}
-
-/** The same package has one version and one range in the whole file, also inside of a command such as `corepack use pnpm@12.29.0`. */
-function repeatFailures(entries) {
-  const known = new Map();
-  const failures = [];
-  const compare = (name, value, what, path) => {
-    const first = known.get(`${name} ${what}`);
-    if (!first) known.set(`${name} ${what}`, { value, path });
-    else if (first.value !== value)
-      failures.push(
-        `${path}: ${name} has the ${what} ${value}, and ${first.path} has ${first.value}`,
-      );
-  };
-  for (const [path, entry] of entries)
-    for (const [name, version, range] of packagesOf(path, entry)) {
-      compare(name, version, "version", path);
-      if (range) compare(name, range, "range", path);
-    }
-  for (const [path, entry] of entries)
-    for (const [key, value] of Object.entries(entry)) {
-      if (typeof value !== "string" || /note$|install$/.test(key)) continue;
-      for (const [, name, version] of value.matchAll(
-        // "create vite@9" is the package create-vite.
-        /(?<!create )(?<![\w./-])(@?[\w./-]+)@(\d+\.\d+\.\d+)(?![\w.-])/g,
-      ))
-        if (known.has(`${name} version`))
-          compare(name, version, "version", `${path}.${key}`);
-    }
-  return failures;
-}
-
-function shapeFailures(path, entry) {
-  const unknown =
-    entry.install || entry.min || entry.current || entry.evaluated
-      ? Object.keys(entry).filter(
-          (key) => !FIELDS.has(key) && typeof entry[key] !== "object",
-        )
-      : [];
   return [
-    ...unknown.map((key) => `${path}: unknown field "${key}"`),
-    ...Object.entries(entry)
-      .filter(([, value]) => typeof value === "number" && value < 0)
-      .map(([key, value]) => `${path}.${key}: ${value} cannot be`),
-  ];
-}
-
-/** What is wrong with the values of stack.yaml, with the path of each one. */
-export function valueFailures(stack) {
-  const entries = [...entriesOf(stack)];
-  return [
-    ...entries.flatMap(([path, entry]) => [
-      ...shapeFailures(path, entry),
-      ...testedFailures(path, entry),
-      ...rangeFailures(path, entry),
-      ...noteFailures(path, entry),
-    ]),
-    ...repeatFailures(entries),
-  ];
-}
-
-/**
- * The minimums that went down since a release. The checker reads some of them, so a lower one accepts a project that it refused before.
- * An entry can say why in `lowered`. A reason that explains nothing must go, or it would also excuse the next one.
- */
-export function loweredMinimums(stack, released) {
-  const before = new Map(entriesOf(released));
-  return [...entriesOf(stack)].flatMap(([path, entry]) => {
-    const lower = minimumsOf(entry).filter(({ key, range }) => {
-      const old = before.get(path)?.[key];
-      return (
-        old &&
-        isRange(range) &&
-        isRange(old) &&
-        compareSemver(lowestOf(range), lowestOf(old)) < 0
-      );
-    });
-    if (entry.lowered) {
-      return lower.length > 0
-        ? []
-        : [
-            `${path}: nothing is lower than in the last release. Take "lowered" out.`,
-          ];
-    }
-    return lower.map(
+    ...notes.matchAll(
+      /(?:(\S+) )?((\d+\.\d+\.\d+) (?:fixes|excludes) (?:GHSA|CVE|RUSTSEC|PYSEC|GO)-[\w-]+)/g,
+    ),
+  ].flatMap(([, before, text, fixed]) => {
+    if (others.includes(before)) return [];
+    const version = parseSemver(fixed);
+    // An entry with two packages has two minimums, and the major version says which one the note is about.
+    const same = minimums.filter(
+      ({ lowest }) => lowest.major === version.major,
+    );
+    const below = (same.length > 0 ? same : minimums).filter(({ lowest }) =>
+      isBelow(lowest, version),
+    );
+    if (below.length < same.length) return [];
+    return below.map(
       ({ key, range }) =>
-        `${path}.${key}: the last release has ${before.get(path)[key].match(RANGE)[1]}, and now it is ${range.match(RANGE)[1]}. Say why in "lowered".`,
+        `${path}.${key}: the note says "${text}", and the range is ${range}`,
     );
   });
 }
 
-/** The entries that explain a lower minimum. A release has none, because the next one compares with it. */
-export const loweredEntries = (stack) =>
-  [...entriesOf(stack)]
-    .filter(([, entry]) => entry.lowered)
-    .map(([path]) => path);
+/** The same package of the same registry has one version and one range, and every command that names it installs that version. */
+function packageFailures(entries) {
+  const failures = [];
+  const known = new Map();
+  const idOf = (path, name) => `${registryOf(path) ?? "npm"} ${name}`;
+  for (const [path, entry] of entries)
+    for (const { key, name, version, range } of testedOf(path, entry)) {
+      const first = known.get(idOf(path, name));
+      if (!first || (range && !first.range))
+        known.set(idOf(path, name), {
+          version,
+          range,
+          path,
+          ...first,
+          ...(range && { range }),
+        });
+      for (const [field, here, there] of [
+        [key, version, first?.version],
+        [key.replace(/current$/, "min"), range, first?.range],
+      ])
+        if (here && there && here !== there)
+          failures.push(
+            `${path}.${field}: ${name} has ${here} here, and ${there} in ${first.path}`,
+          );
+    }
+
+  for (const [path, entry] of entries)
+    for (const [key, value] of Object.entries(entry)) {
+      if (typeof value !== "string" || /(?:^|_)note$/.test(key)) continue;
+      for (const { text, name, spec } of packagesIn(value)) {
+        const tested = known.get(idOf(path, name));
+        if (!spec || !tested) continue;
+        const accepted = rangeOf(spec, registryOf(path));
+        if (!accepted || !isIn(tested.version, accepted))
+          failures.push(
+            `${path}.${key}: the command has ${text}, and ${tested.version} is the tested version`,
+          );
+        // A part of a version, such as `axum@0.8`, leaves the lowest one to the lock file.
+        const lowest = spec.match(/\d+\.\d+\.\d+/)?.[0];
+        if (
+          lowest &&
+          tested.range &&
+          isBelow(parseSemver(lowest), lowestVersion(tested.range))
+        )
+          failures.push(
+            `${path}.${key}: ${text} accepts a version below ${tested.range}`,
+          );
+      }
+    }
+  return failures;
+}
+
+/** What is wrong with the values of a stack.yaml that its schema accepts, with the path of each one. */
+export function valueFailures(stack) {
+  const entries = [...entriesOf(stack)];
+  return [
+    ...entries.flatMap(([path, entry]) => [
+      ...rangeFailures(path, entry),
+      ...noteFailures(path, entry),
+    ]),
+    ...packageFailures(entries),
+  ];
+}
+
+/**
+ * The minimums that are lower than in a release, or that are gone. The checker reads some of them, so a lower one accepts a project that
+ * it refused before. The entry can say why in `lowered`, with the version of that release. So the reason can stay, and it does not excuse
+ * the next one.
+ */
+export function loweredMinimums(stack, released) {
+  const now = new Map(entriesOf(stack));
+  const last = released.blueprint_version;
+  return [...entriesOf(released)].flatMap(([path, before]) => {
+    const entry = now.get(path);
+    if (!entry) return [];
+    return minimumsOf(before)
+      .filter(
+        ({ key, range, reasonKey }) =>
+          !(
+            entry[key] &&
+            !isBelow(lowestVersion(entry[key]), lowestVersion(range))
+          ) && !entry[reasonKey]?.startsWith(`after ${last}: `),
+      )
+      .map(
+        ({ key, range, reasonKey }) =>
+          `${path}.${key}: it is ${range} in v${last}, and ${entry[key] ?? "none"} here. Say why in "${reasonKey}": "after ${last}: <reason>"`,
+      );
+  });
+}
