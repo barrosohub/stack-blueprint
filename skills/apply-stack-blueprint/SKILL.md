@@ -13,7 +13,7 @@ This skill works on its own, without a clone of the blueprint:
 
 - The reference for the project's stack has the rules, defaults, versions, bans, and
   profiles. Read it before step 3:
-  [references/frontend.md](references/frontend.md) for a web or desktop UI,
+  [references/frontend.md](references/frontend.md) for React, and for TypeScript with no user interface,
   [references/rust.md](references/rust.md) for a Rust API, tool, or library,
   [references/go.md](references/go.md) for a Go one,
   [references/python.md](references/python.md) for a Python one,
@@ -23,7 +23,7 @@ This skill works on its own, without a clone of the blueprint:
   <https://github.com/barrosohub/stack-blueprint>, in `stack/` and `templates/`. Open
   only the page for the layer you are changing.
 
-- A repository with a web app and an API in Rust, Go, or Python has two projects. Follow the workflow for each
+- A repository with a web app, and an API or a Worker in its own folder, has two projects. Follow the workflow for each
   folder, such as `apps/web` and `apps/api`, with its own reference and configuration.
 
 ## Workflow
@@ -43,8 +43,7 @@ This skill works on its own, without a clone of the blueprint:
    `python-api` includes `python`; list a
    stack profile only when no such profile applies. Activate an optional profile only when product requirements or
    repository evidence support it. Ask first when an ambiguous profile would change
-   the architecture or the installed capabilities. A TypeScript Worker with no page uses `frontend`, with a
-   recorded decision for each React and Vite requirement.
+   the architecture or the installed capabilities.
 4. Write the selection to `blueprint.config.json`, in the format below. Leave decisions and waivers out of the first run, because their
    IDs come from its report. If creating the
    file is not authorized yet, or nobody trusts the project, work on a copy of the project or ask.

@@ -17,7 +17,7 @@ it is language-neutral, so it cannot be selected alone.
 | Profile                 | Activate when                                                              |
 | ----------------------- | -------------------------------------------------------------------------- |
 | `core`                  | Always                                                                     |
-| `frontend`              | A React UI is built and no UI profile below applies                        |
+| `frontend`              | React code, or TypeScript with no UI, when no UI profile below applies     |
 | `rust`                  | A Rust command-line tool, MCP server, or library is built                  |
 | `rust-api`              | A Rust project serves an HTTP API                                          |
 | `go`                    | A Go command-line tool, operator, or library is built                      |
@@ -29,7 +29,7 @@ it is language-neutral, so it cannot be selected alone.
 | `production-service`    | Real users or business operations depend on a deployment                   |
 | `component-platform`    | The repository owns reusable components or a design system                 |
 | `design-system`         | The product activates an explicit root `DESIGN.md` visual contract         |
-| `cloudflare-worker-app` | The product deploys static assets or an edge runtime to Cloudflare Workers |
+| `cloudflare-worker-app` | A React app deploys static assets or an edge runtime to Cloudflare Workers |
 | `electron-app`          | Desktop/native Electron capabilities are required                          |
 | `tauri-app`             | Desktop/mobile Tauri capabilities with a Rust backend are required         |
 | `pwa`                   | Installability, offline behavior, or service workers are required          |

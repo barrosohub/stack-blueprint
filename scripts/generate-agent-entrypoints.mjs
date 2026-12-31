@@ -302,7 +302,7 @@ function anyStackGuide() {
 
 ## Say this first
 
-- "The Stack Blueprint does not cover this technology yet." It covers React with TypeScript, Rust, Go, and Python. For
+- "The Stack Blueprint does not cover this technology yet." It covers TypeScript with React or with no user interface, Rust, Go, and Python. For
   anything else, such as C#, Ruby on Rails, PHP, Angular, or Vue, only this page applies.
 - Select no profile, do not run the checker, and give no score. Do not say that the project follows or passes the blueprint.
 - Do not propose another language or framework. When a part of the repository is in a covered one, use its guide for that part.
@@ -462,7 +462,7 @@ ${generated.map(([, text]) => text).join("\n")}`,
     `# Stack Blueprint
 
 > Technology decisions, rules, and checks for coding agents. Version ${stack.blueprint_version}
-> (${stack.updated}). It covers frontends in React, and backends and tools in Rust, Go, or Python. ${notice}
+> (${stack.updated}). It covers frontends in React, and backends and tools in Rust, Go, Python, or TypeScript. ${notice}
 > ${license}
 
 Using the blueprint in a project? Read only the guide for its stack first, then open the

@@ -196,11 +196,11 @@ In TypeScript, the [Oxlint configuration](templates/oxlint.config.md) also reads
 
 A profile is a set of requirements for one kind of project. The [list of profiles](profiles/README.md) says when to use each one.
 
-| Choose                   | Profiles                                                                                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One for the project      | React: `browser-app`, `electron-app`, `tauri-app`, or `frontend` for another kind. API: `rust-api`, `go-api`, or `python-api`. Tool or library: `rust`, `go`, or `python` |
-| More for a React project | `networked-app` when it calls an API, `cloudflare-worker-app`, `pwa`, `component-platform`, `design-system`                                                               |
-| More for any project     | `production-service` when it has real users. It does not work alone                                                                                                       |
+| Choose                   | Profiles                                                                                                                                                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| One for the project      | React: `browser-app`, `electron-app`, `tauri-app`, or `frontend` for another kind. API: `rust-api`, `go-api`, or `python-api`. Tool or library: `rust`, `go`, or `python`. API, Worker, or tool in TypeScript: `frontend`, with [three decisions](docs/adr/0041-frontend-profile-scope.md) |
+| More for a React project | `networked-app` when it calls an API, `cloudflare-worker-app`, `pwa`, `component-platform`, `design-system`                                                                                                                                                                                |
+| More for any project     | `production-service` when it has real users. It does not work alone                                                                                                                                                                                                                        |
 
 `core` always applies, and you do not write it.
 

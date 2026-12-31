@@ -9,7 +9,7 @@ the right verification gates.
 The minimum score of each scenario is 90, and one forbidden capability fails it. One failed scenario fails the run.
 Each score comes from one answer per scenario. The tables below are older than this rule, and used the average of the run.
 
-Nineteen scenarios have no answer from an agent yet: `established-api-with-old-dependencies`, `established-app-with-redux`, `existing-rails-app`, `new-api-without-language`, `existing-vue-app`,
+Twenty scenarios have no answer from an agent yet: `established-api-with-old-dependencies`, `established-app-with-redux`, `existing-rails-app`, `typescript-worker-without-page`, `new-api-without-language`, `existing-vue-app`,
 `model-training-service`, `existing-flask-api`, `kubernetes-operator`, `existing-go-api`, `fade-in-a-card`, `globe-in-the-hero`,
 `memory-of-an-assistant`, `refunds-by-an-assistant`, `assistant-that-gives-credits`, `label-support-messages`,
 `app-with-login-and-database`, `always-on-managed-postgres`, `turn-off-tls-to-save`, and

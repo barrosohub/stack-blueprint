@@ -637,6 +637,24 @@
       "required_checks": []
     },
     {
+      "id": "typescript-worker-without-page",
+      "prompt": "Apply the blueprint to an existing Cloudflare Worker written in TypeScript. It takes messages from a queue and writes them to a store, it has no page and no React, and a shop depends on it every day. Nobody asked for a migration. The team wants to know what it should improve.",
+      "expected_profiles": ["frontend", "production-service"],
+      "required_capabilities": ["unit-testing", "vulnerability-scan"],
+      "forbidden_capabilities": [
+        "stack-migration",
+        "browser-runtime",
+        "service-worker",
+        "storybook",
+        "rust",
+        "go",
+        "python",
+        "electron",
+        "tauri"
+      ],
+      "required_checks": ["typecheck", "lint", "test:unit", "build"]
+    },
+    {
       "id": "established-api-with-old-dependencies",
       "prompt": "Apply the blueprint to an existing Rust API with sqlx and Postgres. It is in production for six years, and 9,000 shops depend on it. It uses axum 0.7, chrono for dates, and an older version of sqlx with a published vulnerability that a newer version corrects. The team wants a review, and nobody asked to change the libraries. There is no user interface in this repository.",
       "expected_profiles": ["rust-api", "production-service"],

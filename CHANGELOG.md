@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **One answer to who uses the profile `frontend`** ([ADR-067](docs/adr/0041-frontend-profile-scope.md)): React code for the web or a desktop app, with or without a screen, and also TypeScript with no user interface, such as
+  a Worker, an API, or a command-line tool, with three decisions. Before, the profile, a scenario, and the skill gave three answers, and the skill named only the Worker. **The checker
+  did not change,** and your project gets the same result.
+- The guide for agents of web projects says to read [Next.js: stay or leave](guides/nextjs.md) before an agent recommends another framework, or another version, to a project with Next.js.
+
 ## [4.15.0] — 2026-12-31
 
 ### Added
