@@ -23,6 +23,7 @@ import { pathToFileURL } from "node:url";
 import YAML from "yaml";
 import { root, withNewestRelease } from "./lib/example-project.mjs";
 import { loweredMinimums, valueFailures } from "./lib/manifest-values.mjs";
+import "./lib/own-git.mjs";
 
 const read = () =>
   YAML.parse(`
@@ -386,11 +387,11 @@ try {
     writeFileSync(copy("stack.yaml"), tag);
     git("add", "--force", "stack.yaml");
     const author = ["-c", "user.name=test", "-c", "user.email=test@localhost"];
-    git(...author, "commit", "--quiet", "--no-verify", "--message", tag);
+    git(...author, "commit", "--quiet", "--message", tag);
     git("tag", tag);
   }
   equal(await isComparedWith("1.9.0"), "v1.9.0");
-  equal(await isComparedWith("1.11.0"), "v1.10.0");
+  equal(await isComparedWith("2.0.0"), "v1.10.0");
   // With the tag here, nobody needs the network.
   git("remote", "remove", "origin");
   equal(await isComparedWith("1.10.0"), "v1.10.0");

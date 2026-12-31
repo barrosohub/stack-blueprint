@@ -20,6 +20,7 @@ import {
 } from "./lib/external-links.mjs";
 import { anchors, links, parse } from "./lib/markdown.mjs";
 import { checklist, levelOf, review } from "./lib/pull-request.mjs";
+import "./lib/own-git.mjs";
 
 const form = readFileSync(".github/PULL_REQUEST_TEMPLATE.md", "utf8");
 const contributing = readFileSync(".github/CONTRIBUTING.md", "utf8");
@@ -318,7 +319,7 @@ const commit = (files) => {
     writeFileSync(join(folder, path), content);
   }
   git("add", ".");
-  git("commit", "--quiet", "--no-gpg-sign", "--message", "test");
+  git("commit", "--quiet", "--message", "test");
   return git("rev-parse", "HEAD");
 };
 const command = resolve("scripts/check-pull-request.mjs");

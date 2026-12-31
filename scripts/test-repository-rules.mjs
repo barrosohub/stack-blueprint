@@ -1,6 +1,17 @@
 // Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, sibling rules, addresses
 // of a release, bans, and gaps.
 import { deepStrictEqual as equal, match } from "node:assert";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { decisionProblems, decisionRows } from "./lib/decision-records.mjs";
 import { nameProblem, titleProblem } from "./lib/page-names.mjs";
 import { bansWithoutScope, filledGaps } from "./lib/page-claims.mjs";
@@ -451,5 +462,43 @@ equal(filledGaps("# Rust\n", "rust", ["rust-jobs"]), []);
 equal(filledGaps("# Go\n", "go", []).length, 1);
 equal(filledGaps(gaps, "go", ["go-auth", "go-queue"]).length, 2);
 equal(filledGaps(gaps.replace("Login", "Rapid tests"), "go", ["go-api"]), []);
+
+// A test that makes its own Git repository does not write in the one of the person, also when a hook runs the test. This file only has
+// the command inside of a text, for the proof below.
+const scripts = readdirSync("scripts", { recursive: true }).filter(
+  (name) => name.endsWith(".mjs") && name !== "test-repository-rules.mjs",
+);
+const sourceOf = (name) => readFileSync(join("scripts", name), "utf8");
+const makesRepository = /\(\s*(?:"git",\s*\[\s*)?"init",/;
+equal(
+  scripts
+    .filter((name) => makesRepository.test(sourceOf(name)))
+    .filter(
+      (name) => !/^import "[./\w]*\/own-git\.mjs";$/m.test(sourceOf(name)),
+    ),
+  [],
+);
+const folder = mkdtempSync(join(tmpdir(), "blueprint-git-"));
+try {
+  const [person, own] = ["person", "own"].map((name) => join(folder, name));
+  for (const path of [person, own]) mkdirSync(path);
+  const module = new URL("lib/own-git.mjs", import.meta.url);
+  const script = (first) =>
+    `${first} const { execFileSync } = await import("node:child_process"); execFileSync("git", ["init", "--quiet"]);`;
+  const run = (first) =>
+    execFileSync(
+      process.execPath,
+      ["--input-type=module", "--eval", script(first)],
+      { cwd: own, env: { ...process.env, GIT_DIR: person } },
+    );
+  run(`await import("${module}");`);
+  equal(readdirSync(person), []);
+  equal(existsSync(join(own, ".git")), true);
+  // Without the module, Git writes in the other folder, so the lines above prove something.
+  run("");
+  equal(existsSync(join(person, "HEAD")), true);
+} finally {
+  rmSync(folder, { recursive: true, force: true });
+}
 
 console.log("Repository rules OK.");
