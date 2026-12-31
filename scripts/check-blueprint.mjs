@@ -7,6 +7,7 @@ import { anchors, links, parse } from "./lib/markdown.mjs";
 import { nameProblem, oldAddresses, titleProblem } from "./lib/page-names.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
+import { bansWithoutScope, filledGaps } from "./lib/page-claims.mjs";
 import { releasePages, startProblems } from "./lib/release-addresses.mjs";
 import {
   documentedVersions,
@@ -497,6 +498,32 @@ for (const path of [
   if (commits.length === 0 || commits.some((sha) => sha !== reviewCommit)) {
     failures.push(`${path}: must pin ${reviewSkill} to ${reviewCommit}`);
   }
+}
+
+// A page that forbids a library says for which projects, and a gap leaves the list when it has a template.
+const templates = readdirSync(resolve(root, "templates")).map((name) =>
+  name.replace(/\.md$/, ""),
+);
+for (const path of [
+  "README.md",
+  "CONTEXT.md",
+  ...["stack", "guides", "targets", "templates", "rationale"].flatMap(
+    (folder) =>
+      readdirSync(resolve(root, folder))
+        .filter((name) => name.endsWith(".md"))
+        .map((name) => `${folder}/${name}`),
+  ),
+]) {
+  for (const part of bansWithoutScope(
+    read(path),
+    YAML.parse(stackYaml).banned,
+  )) {
+    failures.push(`${path}: say for which projects this is: "${part}"`);
+  }
+  const language = path.match(/^stack\/(go|python|rust)\.md$/)?.[1];
+  if (!language) continue;
+  for (const gap of filledGaps(read(path), language, templates))
+    failures.push(`${path}: ${gap}`);
 }
 
 // What stack.yaml only watches must not come back as a recommendation somewhere else.

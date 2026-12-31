@@ -33,13 +33,16 @@ rules in `agents/` describe consuming projects, not this one.
 | The Worker for Cloudflare Containers      | `worker/index.ts` in `templates/rust-api.md`                                                    | `pnpm test:container-worker`    |
 | A queue template in TypeScript            | `templates/cloudflare-queues.md`, `templates/postgres-jobs.md`                                  | `pnpm test:queue-templates`     |
 
-`agents/*.md`, `llms.txt`, `llms-full.txt`, the tables of `guides/package-versions.md`, the decisions of `docs/adr/` in `DECISIONS.md`, and the `references/`, `LICENSE`, and
+`agents/*.md`, `llms.txt`, `llms-full.txt`, the tables of `guides/package-versions.md`, the texts of `guides/agent-consumption.md`, the decisions of `docs/adr/` in `DECISIONS.md`, and the `references/`, `LICENSE`, and
 `NOTICE` of the skill are generated.
 Never edit them by hand.
 
 ## Checks
 
 - `pnpm check` runs everything that works offline. Run it before every commit.
+- `pnpm test:readme --released` and `pnpm test:examples --released` run the examples of the pages with the last release, which is what
+  people have. They need the network when the checkout does not have the tag. When the last release answers an
+  example in another way, the page says so, and the case enters `NOT_IN_LAST_RELEASE` until the next release.
 - `pnpm test:templates` runs the commands of the guide for a new project in an empty folder, copies the files that it
   shows or links, and adds the other frontend templates. It opens a browser. It needs the network, and port 4173 free.
 - `pnpm test:animation-templates` opens a page from the animation and 3D templates in Chromium. It needs
@@ -90,6 +93,8 @@ the commit types, and the version of each change.
   - a decision without a date, without who decided, or that changes another one that does not say so
   - a new word of `status` in `stack.yaml`
   - a rule that only one of Rust, Go, and Python has, without a reason in `scripts/lib/sibling-rules.mjs`
+  - some forms of a ban of an npm library in a page that does not say for which projects, and a gap of a language that already has a template
+  - an example of `blueprint.config.json` without a case in `scripts/test-examples.mjs`
   - an address of a release that leads to a page that is not here, and a text for agents that starts the checker without saying where
 - When you rename a page, keep a short one at the old address until the next major version, and add it to `scripts/lib/page-names.mjs`.
 - Record architecture decisions in `docs/adr/`, with who decided. When a decision changes another, that one says so. The index in

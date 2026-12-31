@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [The guide of the checker](guides/agent-consumption.md#code-rules) lists the texts that the profiles ask for in a file.
+
+### Fixed
+
+- Eight pages forbade a library or a class component without saying for which projects. Now they say that it is for a new one, as the guide about the
+  [stage of the project](guides/project-stage.md) does.
+
 ## [4.14.0] — 2026-12-31
 
 ### Added

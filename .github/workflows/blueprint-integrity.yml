@@ -40,6 +40,10 @@ jobs:
       - name: Verify blueprint integrity
         run: pnpm check
 
+      # People run the last release, and not this code.
+      - name: Run the examples of the pages with the last release
+        run: pnpm test:readme --released && pnpm test:examples --released
+
       - name: Look for insecure settings in the workflows
         run: pnpm check:workflows
 

@@ -1,6 +1,6 @@
 ---
 title: "Why React Hook Form + Zod"
-updated: "2026-02-28"
+updated: "2026-12-31"
 tier: 3
 ---
 
@@ -32,4 +32,4 @@ Any form with 2+ fields MUST use React Hook Form + Zod.
 
 ## Status
 
-✅ Core — Formik is explicitly banned.
+✅ Core — Formik is banned in a new project.

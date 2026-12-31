@@ -17,9 +17,9 @@ another language needs the same two things: a time limit for each outgoing call,
 
 ## Default
 
-Use the platform `fetch` API behind a small project-owned boundary. Do not add
+Use the platform `fetch` API behind a small project-owned boundary. In a new project, do not add
 Axios or another request client unless a concrete requirement cannot be met by
-`fetch`, `AbortSignal`, and the approved stack.
+`fetch`, `AbortSignal`, and the approved stack. A project that exists can keep the client that works.
 
 The boundary owns transport concerns only:
 

@@ -31,7 +31,7 @@ tier: 2
 ## Step 1: Scaffold with Vite (mandatory)
 
 Vite is the mandatory, top-priority build foundation (Vite-First Build Policy).
-Do not scaffold with Create React App, Next.js, webpack, Rspack, or Parcel.
+Do not scaffold a new project with Create React App, Next.js, webpack, Rspack, or Parcel.
 
 ```bash
 node --version  # v26, and the newest release of it

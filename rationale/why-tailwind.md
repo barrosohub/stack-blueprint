@@ -1,6 +1,6 @@
 ---
 title: "Why Tailwind CSS"
-updated: "2026-12-11"
+updated: "2026-12-31"
 tier: 3
 ---
 
@@ -31,4 +31,4 @@ Tailwind CSS ≥4 as the sole styling solution. No CSS-in-JS.
 
 ## Status
 
-✅ Core — CSS-in-JS libraries are explicitly banned.
+✅ Core — CSS-in-JS libraries are banned in a new project.
