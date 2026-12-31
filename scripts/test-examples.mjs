@@ -2,7 +2,7 @@
 // page teaches an exception that nobody needs. With `--released`, the checker is the one of the last release, which is what people run.
 import { deepStrictEqual as equal, ok, throws } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   failuresOf,
@@ -10,6 +10,9 @@ import {
   version,
   withChecker,
 } from "./lib/example-project.mjs";
+import { endingExamples } from "./lib/external-links.mjs";
+import { anchors, parse } from "./lib/markdown.mjs";
+import { releasePages } from "./lib/release-addresses.mjs";
 
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 // In any kind of block, so that an example in another form also needs a case.
@@ -67,7 +70,7 @@ const withNext = (project) => {
   project.rename("vitest.config.ts", "vitest.config.mts");
 };
 
-// The table of the page about Next.js: what each row is about, and the package that the decision must also name.
+// The table of the page about Next.js: what each row is about. The page says which package the decision must also name.
 const NEXT = {
   "The unit tests do not use Vitest": {
     change(project) {
@@ -80,7 +83,6 @@ const NEXT = {
       project.manifest(({ devDependencies }) => {
         devDependencies.jest = "30.2.0";
       }),
-    names: "jest",
   },
   "The project cannot use TypeScript 7 yet": {
     change: (project) =>
@@ -89,18 +91,27 @@ const NEXT = {
       }),
   },
 };
+const nextTable = read("guides/nextjs.md")
+  .split(/^\| When .*\n\| -.*\n/m)[1]
+  .split("\n\n")[0]
+  .split("\n")
+  .map((line) => line.split("|").map((cell) => cell.trim()))
+  .map(([, when, decisions]) => [
+    when,
+    [...decisions.matchAll(/`([^`]+)`/g)].map(([, code]) => code),
+  ]);
 const nextRows = Object.fromEntries(
-  read("guides/nextjs.md")
-    .split(/^\| When .*\n\| -.*\n/m)[1]
-    .split("\n\n")[0]
-    .split("\n")
-    .map((line) => line.split("|").map((cell) => cell.trim()))
-    .map(([, when, decisions]) => [
-      when,
-      (decisions.match(/`[a-z]+\.[a-z-]+`/g) ?? []).map((id) =>
-        id.slice(1, -1),
-      ),
-    ]),
+  nextTable.map(([when, codes]) => [
+    when,
+    codes.filter((code) => code.includes(".")),
+  ]),
+);
+/** A name without a dot is a package, and `packages` is the field where it goes. */
+const nextPackages = Object.fromEntries(
+  nextTable.map(([when, codes]) => [
+    when,
+    codes.filter((code) => !code.includes(".") && code !== "packages"),
+  ]),
 );
 
 // For each example of a page, in its order: the project that it is for, the whole configuration, and what fails without the exceptions.
@@ -164,7 +175,7 @@ const EXAMPLES = {
 };
 
 // The examples of `evals/` are answers of an agent, and `pnpm eval:self-test` reads them.
-const pages = execFileSync(
+const tracked = execFileSync(
   "git",
   ["-C", root, "ls-files", "*.md", "blueprint.config.example.json"],
   {
@@ -173,12 +184,10 @@ const pages = execFileSync(
 )
   .trim()
   .split("\n")
-  .filter(
-    (path) =>
-      !/^(?:docs|evals|agents|skills\/.*\/references)\/|^CHANGELOG\.md$/.test(
-        path,
-      ),
-  );
+  .filter((path) => !/^(?:docs|evals)\/|^CHANGELOG\.md$/.test(path));
+const pages = tracked.filter(
+  (path) => !/^(?:agents|skills\/.*\/references)\//.test(path),
+);
 equal(
   Object.fromEntries(
     pages
@@ -197,7 +206,10 @@ equal(
   "each row of guides/nextjs.md",
 );
 
-/** The exceptions of an example. One with a date in the past still shows the form, so the clock does not break the test. */
+/**
+ * The exceptions of an example. One with a date in the past still shows the form, so the clock does not break a pull request. The weekly run
+ * lists the examples that end soon, and a release does not leave with one that ended.
+ */
 const exceptionsOf = ({ decisions = [], waivers = [] }) => ({
   decisions,
   waivers: waivers.map((one) =>
@@ -207,7 +219,8 @@ const exceptionsOf = ({ decisions = [], waivers = [] }) => ({
   ),
 });
 
-const isPublished = withChecker(({ checker, newProject, released, source }) => {
+const isPublished = withChecker((proof) => {
+  const { checker, newProject, released, source, folder } = proof;
   let count = 0;
   const waiting = released ? NOT_IN_LAST_RELEASE : [];
   const found = new Set();
@@ -221,9 +234,10 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
   function prove(name, { change, complete, needs }) {
     const project = newProject();
     change?.(project);
-    const { blueprint_version, profiles } = complete;
+    // All that the page shows goes to the checker, so a field that does not exist is refused.
+    const { decisions: _, waivers: __, ...rest } = complete;
     const exceptions = exceptionsOf(complete);
-    project.configure({ blueprint_version, profiles, ...exceptions });
+    project.configure({ ...rest, ...exceptions });
     equal(failuresOf(checker, project), [], name);
     equal(
       Object.values(exceptions)
@@ -233,7 +247,7 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
       needs,
       `${name}: an exception that nobody needs`,
     );
-    project.configure({ blueprint_version, profiles });
+    project.configure(rest);
     equal(failuresOf(checker, project), needs, `${name}, without exceptions`);
     count += 1;
     return project;
@@ -249,9 +263,10 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
   }
 
   const example = JSON.parse(examplesIn("guides/nextjs.md")[0]);
-  for (const [when, { change, names }] of Object.entries(NEXT)) {
+  for (const [when, { change }] of Object.entries(NEXT)) {
+    const names = nextPackages[when];
     const ids = [...new Set([...nextRows.Always, ...nextRows[when]])];
-    const packages = [...example.packages, ...(names ? [names] : [])];
+    const packages = [...example.packages, ...names];
     const name = `Next.js: ${when}`;
     const project = run(name, () =>
       prove(name, {
@@ -266,7 +281,7 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
         needs: ids.toSorted(),
       }),
     );
-    if (!names || !project) continue;
+    if (names.length === 0 || !project) continue;
     project.configure({ ...base, decisions: decisionsFor(example, ids) });
     equal(failuresOf(checker, project), [example.id], `${when}, not named`);
   }
@@ -296,6 +311,21 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
       run(`${path}: ${option}`, () =>
         ok(help[name].includes(option), `${path}: ${name} has no ${option}`),
       );
+    // The whole command, in a project that conforms. The place of the project is ours, and `--run` would run its scripts.
+    if (name === "check") {
+      const args = (
+        rest.replace(/\s#\s.*$|\)\s*$/, "").match(/"[^"]*"|\S+/g) ?? []
+      )
+        .filter((arg) => arg !== "--run")
+        .map((arg, index, all) => (all[index - 1] === "--project" ? "." : arg));
+      const options = args.filter((arg) => arg.startsWith("--"));
+      if (options.some((option) => waiting.includes(`${path}: ${option}`)))
+        continue;
+      const project = newProject();
+      project.configure(base);
+      const { status, stderr } = checker([name, ...args], project);
+      equal(status, 0, `${path}: ${name}${rest}: ${stderr}`);
+    }
     const [first] = rest.trim().split(" ");
     if (name === "package" && !first.startsWith("<"))
       ok(
@@ -303,9 +333,37 @@ const isPublished = withChecker(({ checker, newProject, released, source }) => {
         `${path}: no registry ${first}`,
       );
   }
-  equal([...found], waiting, "NOT_IN_LAST_RELEASE has a name that no case has");
+  // `check-blueprint` compares these addresses with this checkout, which can have a part of a page that the release does not.
+  if (released) {
+    const has = (page, anchor) => {
+      const file = resolve(folder, page);
+      return (
+        existsSync(file) &&
+        (!anchor ||
+          !page.endsWith(".md") ||
+          anchors(parse(readFileSync(file, "utf8"))).has(anchor))
+      );
+    };
+    for (const path of tracked)
+      for (const { version: tag, page, anchor } of releasePages(read(path))) {
+        const place = anchor ? `${page}#${anchor}` : page;
+        if (tag === version)
+          run(`${path}: ${place}`, () =>
+            ok(has(page, anchor), `${path}: ${source} has no ${place}`),
+          );
+      }
+  }
+  equal(
+    [...found].sort(),
+    waiting.toSorted(),
+    "NOT_IN_LAST_RELEASE has a name that no case has",
+  );
   console.log(
     `Examples OK: ${count} configurations and ${commands.length} commands, with the checker of ${source}.`,
   );
 });
-if (!isPublished) equal(NOT_IN_LAST_RELEASE, [], "a release has no such case");
+if (!isPublished) {
+  equal(NOT_IN_LAST_RELEASE, [], "a release has no such case");
+  for (const path of pages)
+    equal(endingExamples(read(path), 0), [], `${path}: an example that ended`);
+}

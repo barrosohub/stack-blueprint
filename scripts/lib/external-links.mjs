@@ -31,6 +31,13 @@ export function oldDates(text, maxDays, now = Date.now()) {
     .filter((date) => now - Date.parse(date) > maxDays * 86_400_000);
 }
 
+/** The dates of the exceptions in the examples of a text that end before the limit. A person who copies one gets a check that fails. */
+export function endingExamples(text, days, now = Date.now()) {
+  return [...text.matchAll(/"expires": "(\d{4}-\d{2}-\d{2})"/g)]
+    .map(([, date]) => date)
+    .filter((date) => Date.parse(date) - now < days * 86_400_000);
+}
+
 /** What an answer or an error proves about the page. Many sites refuse a script with 403 or 429. */
 export function verdict({ status, code }) {
   if (status >= 200 && status < 300) return "ok";

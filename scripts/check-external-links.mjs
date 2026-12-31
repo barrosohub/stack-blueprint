@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import {
+  endingExamples,
   externalLinks,
   isOffline,
   oldDates,
@@ -10,6 +11,7 @@ import {
 } from "./lib/external-links.mjs";
 
 const MAX_DAYS = 90;
+const EXAMPLE_DAYS = 90;
 const CONNECTIONS = 24;
 const TIMEOUT_MS = 10_000;
 
@@ -19,6 +21,7 @@ const files = execFileSync(
   "git",
   [
     ...["ls-files", "*.md", "stack.yaml", "agent-contract.json"],
+    "blueprint.config.example.json",
     ...[
       ":!CHANGELOG.md",
       ":!docs/adr",
@@ -35,6 +38,7 @@ const files = execFileSync(
 
 const places = new Map();
 const old = [];
+const ending = [];
 for (const file of files) {
   const text = readFileSync(file, "utf8");
   for (const url of externalLinks(text)) {
@@ -42,6 +46,9 @@ for (const file of files) {
   }
   for (const date of oldDates(text, MAX_DAYS)) {
     old.push(`${file}: prices and limits of ${date}`);
+  }
+  for (const date of endingExamples(text, EXAMPLE_DAYS)) {
+    ending.push(`${file}: ${date}`);
   }
 }
 
@@ -86,6 +93,9 @@ const report = [
     : []),
   ...gone.map((line) => `- Broken link in ${line}`),
   ...old.map((line) => `- Older than ${MAX_DAYS} days in ${line}`),
+  ...ending.map(
+    (line) => `- An example ends in less than ${EXAMPLE_DAYS} days in ${line}`,
+  ),
 ].join("\n");
 if (report) console.log(report);
 if (process.env.GITHUB_OUTPUT) {

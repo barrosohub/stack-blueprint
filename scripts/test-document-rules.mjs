@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import {
   externalLinks,
   isOffline,
+  endingExamples,
   oldDates,
   verdict,
 } from "./lib/external-links.mjs";
@@ -470,6 +471,16 @@ equal(
   ),
   ["https://docs.sentry.io/a", "https://www.anthropic.com/b"],
 );
+// An example that somebody copies has a date that still helps. The day of the limit is still good.
+const example = `{ "expires": "2027-06-30" }, { "decided": "2020-01-01" }`;
+for (const [now, days, count] of [
+  ["2026-12-31", 90, 0],
+  ["2027-05-01", 90, 1],
+  ["2027-06-29", 0, 0],
+  ["2027-07-01", 0, 1],
+]) {
+  equal(endingExamples(example, days, Date.parse(now)).length, count, now);
+}
 equal(
   oldDates(
     "Read on 2026-01-01. Limits were read\non 2026-01-02. Read on the official pages on " +
