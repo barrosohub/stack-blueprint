@@ -8,7 +8,7 @@ tier: 3
 # ADR-064: Trust Comes Before the Code of a Project
 
 - **Status:** Accepted (`2026-12-31`)
-- **Decided by:** the owner, on `2026-12-31`: "Sim", after a proposal with the points below. Written by Claude Code with
+- **Decided by:** the owner, on `2026-12-31`: "Sim", and "sim, aprovo o texto final, pode enviar e fazer o merge" after the text about the code of a stranger, in answer to proposals with the points below. Written by Claude Code with
   Claude Opus 5.6
 - **Updates:** [ADR-044](0018-choose-a-stack.md), where an agent follows the instructions of the project
 - **Related:** [ADR-063](0037-project-stage.md), [the guide of the checker](../../guides/agent-consumption.md#check-a-project-that-you-do-not-trust)
