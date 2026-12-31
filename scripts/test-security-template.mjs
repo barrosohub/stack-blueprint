@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import "./lib/own-git.mjs";
+import "./lib/use-own-git.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const temporary = mkdtempSync(resolve(tmpdir(), "blueprint-security-"));

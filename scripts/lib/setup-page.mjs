@@ -13,6 +13,7 @@ import {
   writeFile,
 } from "../template-project.mjs";
 import { nodes, parse, plainText } from "./markdown.mjs";
+import { ownGit } from "./own-git.mjs";
 
 // On Windows, the first `bash` of the PATH can be the one of WSL.
 const BASH =
@@ -55,7 +56,8 @@ export function runCommands(code, directory) {
     timeout: 300_000,
     maxBuffer: 50_000_000,
     env: {
-      ...process.env,
+      // The page runs `git init`, and the hook that it installs must work.
+      ...ownGit(process.env, { keepsHooks: true }),
       SHELL: "/bin/bash",
       // A person does not have these. With them, some tools ask nothing, and Playwright does not build.
       CI: undefined,

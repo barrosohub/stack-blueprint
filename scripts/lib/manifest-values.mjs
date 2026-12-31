@@ -64,6 +64,14 @@ function rangeOf(spec, registry) {
   return `>=${version} <${next.join(".")}`;
 }
 
+/** How the command of a registry names a package with its tested version. */
+function formOf(registry, name, version) {
+  if (registry === "go") return `${name}@v${version}`;
+  if (registry !== "python") return `${name}@^${version}`;
+  const { major, minor } = parseSemver(version);
+  return `${name}>=${version},<${major === 0 ? `0.${minor + 1}` : major + 1}`;
+}
+
 /**
  * The tested packages of an entry. `current` is of the first package of the command, and `resolvers_current` is of the one with
  * "resolvers" in its name. No name means that the entry has no such package.
@@ -79,9 +87,11 @@ function testedOf(path, entry) {
     entry.tool ??
     entry.default ??
     path.split(".").at(-1);
+  const nameOf = ({ name }) => `-${name.replace(/[@/]+/g, "-")}-`;
   const withName = (label) =>
-    packages.find(({ name }) =>
-      `-${name.replace(/[@/]+/g, "-")}-`.includes(`-${label}-`),
+    (
+      packages.find((one) => nameOf(one).endsWith(`-${label}-`)) ??
+      packages.find((one) => nameOf(one).includes(`-${label}-`))
     )?.name;
   return Object.keys(entry)
     .filter((key) => /(?:^|_)current$/.test(key))
@@ -189,9 +199,7 @@ function packageFailures(entries) {
         if (!spec || !tested) continue;
         const accepted = rangeOf(spec, registryOf(path));
         if (!accepted) {
-          const form = /^[!=<>~]/.test(spec)
-            ? `${name}>=${tested.version},<${parseSemver(tested.version).major + 1}`
-            : `${name}@^${tested.version}`;
+          const form = formOf(registryOf(path), name, tested.version);
           failures.push(
             `${path}.${key}: ${text} has no version to compare with ${tested.version}. Use a form such as ${form}`,
           );
@@ -216,11 +224,12 @@ function packageFailures(entries) {
   return failures;
 }
 
-/** A crate, and a package of Python, has the name of its entry, so a typing mistake does not install another one. */
+/** A crate, and a package of Python, has the name of its entry, so a typing mistake does not install another one. Both read "_" as "-". */
 function entryNameFailures(path, { install }) {
   const entry = path.match(/^(?:rust|python)\.\w+\.([^.]+)$/)?.[1];
   const [first] = packagesIn(install);
-  return entry && first && first.name !== entry
+  const same = (name) => name.replaceAll("_", "-");
+  return entry && first && same(first.name) !== same(entry)
     ? [
         `${path}.install: the command installs ${first.name}, and the entry is ${entry}`,
       ]

@@ -1,16 +1,35 @@
-// For a test that makes its own Git repository. Import it before the test runs Git.
-// A hook, and `git rebase --exec`, say in GIT_DIR which repository they are about. Then `git init` in a temporary folder changes the
-// repository of the person. The settings of the person can also ask for a signature, or run a hook, for a commit of the test.
-for (const name of Object.keys(process.env))
-  if (name.startsWith("GIT_")) delete process.env[name];
+// For a test that makes its own Git repository. A hook, and `git rebase --exec`, say in GIT_DIR and in other variables which repository
+// they are about. Then `git init` in a temporary folder changes the repository of the person.
+import { execFileSync } from "node:child_process";
 
-const settings = {
-  "commit.gpgSign": "false",
-  "tag.gpgSign": "false",
-  "core.hooksPath": "/dev/null",
-};
-process.env.GIT_CONFIG_COUNT = String(Object.keys(settings).length);
-for (const [index, [key, value]] of Object.entries(settings).entries()) {
-  process.env[`GIT_CONFIG_KEY_${index}`] = key;
-  process.env[`GIT_CONFIG_VALUE_${index}`] = value;
+// Git has the list. The settings in it are of the person, and the network can need them.
+const aboutRepository = execFileSync("git", ["rev-parse", "--local-env-vars"], {
+  encoding: "utf8",
+})
+  .split("\n")
+  .filter((name) => name && !name.startsWith("GIT_CONFIG"));
+
+/**
+ * An environment in which Git looks for the repository from its folder, as in a terminal. A commit has no signature, and no hook of the
+ * person runs. A test that installs its own hook keeps them.
+ */
+export function ownGit(env, { keepsHooks = false } = {}) {
+  const first = Number(env.GIT_CONFIG_COUNT ?? 0);
+  const settings = [
+    ["commit.gpgSign", "false"],
+    ["tag.gpgSign", "false"],
+    ...(keepsHooks ? [] : [["core.hooksPath", "/dev/null"]]),
+  ];
+  return {
+    ...Object.fromEntries(
+      Object.entries(env).filter(([name]) => !aboutRepository.includes(name)),
+    ),
+    ...Object.fromEntries(
+      settings.flatMap(([key, value], index) => [
+        [`GIT_CONFIG_KEY_${first + index}`, key],
+        [`GIT_CONFIG_VALUE_${first + index}`, value],
+      ]),
+    ),
+    GIT_CONFIG_COUNT: String(first + settings.length),
+  };
 }
