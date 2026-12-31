@@ -10,26 +10,22 @@ const aboutRepository = execFileSync("git", ["rev-parse", "--local-env-vars"], {
   .filter((name) => name && !name.startsWith("GIT_CONFIG"));
 
 /**
- * An environment in which Git looks for the repository from its folder, as in a terminal. A commit has no signature, and no hook of the
- * person runs. A test that installs its own hook keeps them.
+ * Makes each Git command of this process, and of what it starts, look for the repository from its folder, as in a terminal. A commit has
+ * no signature, and no hook of the person runs, except what the person gives with `git -c`. A test that installs its own hook keeps
+ * the hooks.
  */
-export function ownGit(env, { keepsHooks = false } = {}) {
+export function useOwnGit({ keepsHooks = false } = {}) {
+  const { env } = process;
+  for (const name of aboutRepository) delete env[name];
   const first = Number(env.GIT_CONFIG_COUNT ?? 0);
   const settings = [
     ["commit.gpgSign", "false"],
     ["tag.gpgSign", "false"],
     ...(keepsHooks ? [] : [["core.hooksPath", "/dev/null"]]),
   ];
-  return {
-    ...Object.fromEntries(
-      Object.entries(env).filter(([name]) => !aboutRepository.includes(name)),
-    ),
-    ...Object.fromEntries(
-      settings.flatMap(([key, value], index) => [
-        [`GIT_CONFIG_KEY_${first + index}`, key],
-        [`GIT_CONFIG_VALUE_${first + index}`, value],
-      ]),
-    ),
-    GIT_CONFIG_COUNT: String(first + settings.length),
-  };
+  for (const [index, [key, value]] of settings.entries()) {
+    env[`GIT_CONFIG_KEY_${first + index}`] = key;
+    env[`GIT_CONFIG_VALUE_${first + index}`] = value;
+  }
+  env.GIT_CONFIG_COUNT = String(first + settings.length);
 }

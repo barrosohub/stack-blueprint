@@ -3,6 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { useOwnGit } from "./lib/own-git.mjs";
+
+// A page runs `git init`, and the packages of a project can change its repository, as Husky does. Its own hook must work.
+useOwnGit({ keepsHooks: true });
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const stack = YAML.parse(

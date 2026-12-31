@@ -156,6 +156,10 @@ for (const [values, ...messages] of [
     "python.packages.web.install: web!=0.16.0,>=0.10.0,<0.11 has no version to compare with 0.16.4. Use a form such as web>=0.16.4,<0.17",
   ],
   [
+    { "python.packages.tool.install": "tool==1.5.*" },
+    "python.packages.tool.install: tool==1.5.* has no version to compare with 1.5.0. Use a form such as tool>=1.5.0,<2",
+  ],
+  [
     { "go.modules.api.install": "example.com/a/api/v2@latest" },
     "go.modules.api.install: example.com/a/api/v2@latest has no version to compare with 2.4.1. Use a form such as example.com/a/api/v2@v2.4.1",
   ],

@@ -515,8 +515,8 @@ equal(filledGaps(gaps, "go", ["go-auth", "go-queue"]).length, 2);
 equal(filledGaps(gaps.replace("Login", "Rapid tests"), "go", ["go-api"]), []);
 
 // A test that makes its own Git repository does not write in the one of the person, also when a hook runs the test. This reads the
-// calls that start with `init`. A script that makes a repository in another way, as setup-page.mjs does, needs a case below. This file
-// has the command only inside of a text.
+// calls that start with `init`. A test that builds the project of a page is safe through template-project.mjs, and another way needs a
+// case below. This file has the command only inside of a text.
 const scripts = readdirSync(resolve(root, "scripts"), { recursive: true });
 const sourceOf = (name) =>
   readFileSync(resolve(root, "scripts", name), "utf8").replace(
@@ -527,7 +527,9 @@ const makesRepository =
   /(?:\bgit\(|"git",\s*\[)\s*(?:"-C",[^,]+,\s*)?"init"|["`]git init\b/;
 equal(
   scripts
-    .filter((name) => /\.mjs$/.test(name) && !name.endsWith("-rules.mjs"))
+    .filter(
+      (name) => /\.mjs$/.test(name) && name !== "test-repository-rules.mjs",
+    )
     .filter((name) => makesRepository.test(sourceOf(name)))
     .filter(
       (name) => !/^import "[./\w]*\/use-own-git\.mjs";$/m.test(sourceOf(name)),
@@ -536,50 +538,71 @@ equal(
 );
 const folder = mkdtempSync(join(tmpdir(), "blueprint-git-"));
 try {
-  const module = (name) => new URL(`lib/${name}`, import.meta.url);
-  const exec = `const { execFileSync } = await import("node:child_process"); const git = (...args) => execFileSync("git", args, { encoding: "utf8" });`;
-  const isUsed = [
-    // A commit, on the computer of a person who signs with a key that is not here, and whose name is in the environment.
-    `await import("${module("use-own-git.mjs")}"); ${exec} git("init", "--quiet"); git("commit", "--quiet", "--allow-empty", "--message", "x"); console.log(git("log", "-1", "--format=%an"));`,
-    `const { runCommands } = await import("${module("setup-page.mjs")}"); runCommands("git init --quiet && git commit --quiet --allow-empty --message x", process.cwd());`,
+  const module = (name) => `import "${new URL(name, import.meta.url)}";`;
+  const init = `
+    const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+    git("init", "--quiet");`;
+  const commit = `
+    git("commit", "--quiet", "--allow-empty", "--message", "x");
+    git("tag", "--message", "x", "v1");
+    console.log(git("config", "user.name"), git("config", "user.email"));`;
+  // A hook that refuses each commit.
+  const hooks = join(folder, "hooks");
+  mkdirSync(hooks);
+  writeFileSync(join(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n", {
+    mode: 0o755,
+  });
+  // On the computer of a person who signs with a key that is not here.
+  const signs = [
+    ["user.email", "person@localhost"],
+    ["commit.gpgSign", "true"],
+    ["tag.gpgSign", "true"],
+    ["gpg.program", "false"],
   ];
-  // Without a module, Git writes in the folder of the person, so the two above prove something.
-  for (const [index, script] of [
-    ...isUsed,
-    `${exec} git("init", "--quiet");`,
-  ].entries()) {
-    const [person, own] = ["person", "own"].map((name) =>
-      join(folder, `${name}-${index}`),
+  for (const [name, start, settings, isProtected] of [
+    [
+      "alone",
+      module("lib/use-own-git.mjs"),
+      [...signs, ["core.hooksPath", hooks]],
+      true,
+    ],
+    ["project", module("template-project.mjs"), signs, true],
+    // Without a module, Git writes in the folder of the person, so the two above prove something.
+    ["unprotected", "", [], false],
+  ]) {
+    const [person, own] = ["person", "own"].map((one) =>
+      join(folder, `${name}-${one}`),
     );
     for (const path of [person, own]) mkdirSync(path);
-    const settings = [
-      ["user.email", "person@localhost"],
-      ["commit.gpgSign", "true"],
-      ["gpg.program", "false"],
-    ].flatMap(([key, value], at) => [
-      [`GIT_CONFIG_KEY_${at}`, key],
-      [`GIT_CONFIG_VALUE_${at}`, value],
-    ]);
     const written = execFileSync(
       process.execPath,
-      ["--input-type=module", "--eval", script],
+      [
+        "--input-type=module",
+        "--eval",
+        `${start} import { execFileSync } from "node:child_process"; ${init} ${isProtected ? commit : ""}`,
+      ],
       {
         cwd: own,
         encoding: "utf8",
         env: {
           ...process.env,
-          ...Object.fromEntries(settings),
-          GIT_CONFIG_COUNT: "3",
+          ...Object.fromEntries(
+            settings.flatMap(([key, value], at) => [
+              [`GIT_CONFIG_KEY_${at}`, key],
+              [`GIT_CONFIG_VALUE_${at}`, value],
+            ]),
+          ),
+          GIT_CONFIG_COUNT: String(settings.length),
           // As in a hook of `git -c user.name="A person" push`.
           GIT_CONFIG_PARAMETERS: "'user.name'='A person'",
           GIT_DIR: person,
+          GIT_INDEX_FILE: join(person, "index"),
         },
       },
     );
-    const isProtected = index < isUsed.length;
-    equal(readdirSync(person).length === 0, isProtected, script);
-    equal(existsSync(join(own, ".git")), isProtected, script);
-    if (index === 0) equal(written.trim(), "A person");
+    equal(readdirSync(person).length === 0, isProtected, name);
+    equal(existsSync(join(own, ".git")), isProtected, name);
+    equal(written.trim(), isProtected ? "A person person@localhost" : "", name);
   }
 } finally {
   rmSync(folder, { recursive: true, force: true });
