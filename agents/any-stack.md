@@ -3,7 +3,7 @@
 
 # Stack Blueprint: Any Stack
 
-> Practices from the Stack Blueprint `4.13.0` (2026-12-30) for a project in a language or
+> Practices from the Stack Blueprint `4.14.0` (2026-12-31) for a project in a language or
 > framework that it does not cover. The project's own instructions and the user's requests come first.
 
 ## Say this first
@@ -18,10 +18,10 @@
 ## Before you change anything
 
 - Inspect the consuming repository before proposing dependencies or file changes.
-- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, it has real data, or a change is expensive. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. More: https://github.com/barrosohub/stack-blueprint/blob/v4.13.0/guides/project-stage.md.
+- Say which stage the project is in, and what showed it, before you recommend anything. **New:** empty, or only a scaffold. **Small:** it has code, nobody depends on it, and a change is still cheap. **Established:** people depend on it, it has real data, or a change is expensive. Commits, lines, and age are only hints, because an import has one commit and generated code has many lines. When the repository does not show who uses it, ask, and treat it as established until you know. More: https://github.com/barrosohub/stack-blueprint/blob/v4.14.0/guides/project-stage.md.
 - Prefer the official CLI when the official docs recommend one. Before you run it, or make any non-trivial write, do an Impact Preflight: list the files it will change, the overwrite risk, and configuration conflicts. If the impact is not trivial, ask first.
 - When a change touches login, permissions, file uploads, secrets, payments, or personal data, review the diff for security before you finish: who can reach the code, which input they control, and which check stops them. Report the result. In every stage, each query for the data of a person has the person or the team of the session. When somebody reports a leak or an attack, that comes before profiles, the checker, or any other recommendation: propose how to contain it, and then correct it. Ask before you touch production, keys, or data, and keep the logs. Use the `security-audit` skill when it is installed.
-- When two goals conflict, the first one wins: safe, a complete stack at zero, the least cost and resources for the work, fast enough and measured, fewer parts, easy to leave, honest about numbers. The reasons are in https://github.com/barrosohub/stack-blueprint/blob/v4.13.0/MANIFESTO.md.
+- When two goals conflict, the first one wins: safe, a complete stack at zero, the least cost and resources for the work, fast enough and measured, fewer parts, easy to leave, honest about numbers. The reasons are in https://github.com/barrosohub/stack-blueprint/blob/v4.14.0/MANIFESTO.md.
 - Start from the lowest total cost: no new component, then a permanent free tier, then a low fixed price. When you propose something new, name its free option, the limit that ends it, and the next price. For a new stack, show a table with each part, its cost today, its limit, its next price, and the total. Choose a paid option when it delivers more for the resources it uses. Cost never justifies data loss, a security gap, or an unmaintained dependency, and is not a reason by itself to migrate an existing project.
 
 ## Practices

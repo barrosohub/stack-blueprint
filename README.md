@@ -13,7 +13,7 @@
 </p>
 
 <p>
-  <a href="CHANGELOG.md"><img alt="Version 4.13.0" src="https://img.shields.io/badge/version-4.13.0-2563EB?style=flat-square&labelColor=111827"></a>
+  <a href="CHANGELOG.md"><img alt="Version 4.14.0" src="https://img.shields.io/badge/version-4.14.0-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="#the-stacks"><img alt="Stacks: React, Rust, Go, and Python" src="https://img.shields.io/badge/Stacks-React%20%C2%B7%20Rust%20%C2%B7%20Go%20%C2%B7%20Python-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="llms.txt"><img alt="Available as llms.txt" src="https://img.shields.io/badge/LLMs-llms.txt-2563EB?style=flat-square&labelColor=111827"></a>
   <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache--2.0-2563EB?style=flat-square&labelColor=111827"></a>
@@ -79,7 +79,7 @@ It needs Git and a [version of Node.js with support](guides/package-versions.md)
 
 ```json
 {
-  "blueprint_version": "4.13.0",
+  "blueprint_version": "4.14.0",
   "profiles": ["browser-app"]
 }
 ```
@@ -89,7 +89,7 @@ For an API, use `rust-api`, `go-api`, or `python-api`.
 **2.** Run the checker in the folder of the project. If you do not trust the project, read [what happens before the checker](#what-happens-to-your-code) first. npm 12 needs `--allow-git=root` to download it from GitHub, and older versions accept it:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project .
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 check --project .
 ```
 
 It ends with `0` when the project conforms, with `1` when it does not, and with `2` when it could not check, so the same command works in CI. For a program, add `--format json`. [The guide of the checker](guides/agent-consumption.md) has the other options, and what to do in a monorepo.
@@ -103,7 +103,7 @@ It ends with `0` when the project conforms, with `1` when it does not, and with 
 Install the skill. The installer asks which agents you use:
 
 ```sh
-npx skills add 'barrosohub/stack-blueprint#v4.13.0' --skill apply-stack-blueprint
+npx skills add 'barrosohub/stack-blueprint#v4.14.0' --skill apply-stack-blueprint
 ```
 
 Then ask for what you want. To start a project:
@@ -121,7 +121,7 @@ To look at one that exists:
 
 ```md
 Before you change dependencies, configuration, or project structure, read
-https://raw.githubusercontent.com/barrosohub/stack-blueprint/v4.13.0/agents/frontend.md
+https://raw.githubusercontent.com/barrosohub/stack-blueprint/v4.14.0/agents/frontend.md
 ```
 
 The number is a release: the guide changes only when you raise it. That address is for a React frontend. For a backend or a tool, end it with `agents/rust.md`, `agents/go.md`, or `agents/python.md`.
@@ -138,7 +138,7 @@ Codex, Cursor, Copilot, opencode, and Claude Code (v2.1.277 or later) read `AGEN
 A model can invent the name of a package, and somebody can publish a malicious one with that name. This command asks the public registry of npm, crates.io, PyPI, or Go. Do not use it with the name of a private package:
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package npm zod
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 package npm zod
 ```
 
 A package that exists [can still be bad](stack/security.md#packages-that-nobody-published).

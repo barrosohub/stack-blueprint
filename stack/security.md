@@ -1,6 +1,6 @@
 ---
 title: "Security & Supply Chain"
-version: "4.12.0"
+version: "4.14.0"
 updated: "2026-12-31"
 tier: 1
 scope: "mandatory"
@@ -93,7 +93,7 @@ of these names and wait. This is called slopsquatting.
 repository, because `npx` [obeys its `.npmrc`](../guides/agent-consumption.md#check-a-project-that-you-do-not-trust):
 
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package npm zod react-hook-form
+npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 package npm zod react-hook-form
 ```
 
 It asks `npm`, `crates`, `pypi`, or `go`, without a key and without a cost. The exit code is the answer:

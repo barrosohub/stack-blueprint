@@ -1,7 +1,7 @@
 ---
 title: "vite.config.ts Template"
-version: "4.4.1"
-updated: "2026-12-30"
+version: "4.14.0"
+updated: "2026-12-31"
 tier: 2
 ---
 

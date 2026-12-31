@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.14.0] — 2026-12-31
+
 ### Added
 
 - **The report of the checker lists what [a person must read](guides/agent-consumption.md),** because it cannot say if a document is true. In JSON, the

@@ -1,7 +1,7 @@
 ---
 title: "Migration Paths"
-version: "4.13.0"
-updated: "2026-12-30"
+version: "4.14.0"
+updated: "2026-12-31"
 tier: 2
 ---
 
@@ -11,6 +11,37 @@ tier: 2
 
 **First see [the stage of the project](project-stage.md).** An established project keeps what works. These steps are for a team that
 already decided to move.
+
+## Blueprint 4.13 → 4.14
+
+Configurations stay valid. **A project can start to fail, when it passed by mistake,** so run the new version once before you change the version
+in your CI. A template that you copied does not change by itself: do each step that names something you use.
+
+1. **The skill, first:** install it again. The old one does not say where to start the checker, and inside of a repository one line of its
+   `.npmrc` [can run a program](agent-consumption.md#check-a-project-that-you-do-not-trust).
+2. **Correct what the check now sees:**
+   - a workflow that is not in the root of the repository, or that does not run for a pull request
+   - a document without a title and a text below it, or without a text of 20 letters
+   - an installed version above the limit, also when the range accepts it
+   - `@google/design.md` with a range, because it needs one exact version, and `wrangler` outside of `devDependencies`
+3. **An API behind Cloudflare, in any language:** send `Cache-Control: no-store` in each private answer.
+   [Cloudflare keeps some files](../stack/security.md#private-files-and-the-cache-of-cloudflare) for two hours, and can give them to another person.
+4. **A session or a permission through Hyperdrive:** [turn its cache off](../stack/managed-services.md#hyperdrive-cache).
+5. **An API in Rust:** copy [`src/guard.rs`](../templates/rust-api.md#srcguardrs) and its tests, and the changes of `src/lib.rs` and `src/main.rs`. It refuses a
+   change from another site, and gives an answer after a panic.
+   - With Postgres, copy [`src/db.rs`](../templates/rust-postgres.md#srcdbrs) too. A query ends after 7 seconds, and the end of a password stays out of the log.
+   - With SQLite, never change a migration that a database already applied. [The page](../templates/rust-sqlite.md) says what to add instead.
+   - With jobs, copy [the worker](../templates/rust-jobs.md#srcbinworkerrs). A provider that is down for 30 seconds no longer uses up every attempt.
+   - With the agent, copy [`src/agent.rs`](../templates/rust-agent.md#srcagentrs), and call `agent::forget` when a person asks you to delete their data.
+6. **Cloudflare Containers:** copy [the Worker](../templates/rust-api.md#cloudflare-containers). The old one goes on with the previous version after a deploy.
+7. **Sentry in the browser:** copy [the example](../stack/observability.md#setup) again. The old one sends the IP address of the person.
+8. **Your own server:** use the scripts to [deploy](../targets/own-server.md#deploysh) and to [back up](../targets/own-server.md#backupsh), and restore a copy once.
+9. **Versions:** the newest release of Node.js 26, 24, or 22, pnpm 12.10, Bun 1.4.4, Wrangler 4.59.1, `@cloudflare/vite-plugin` 1.6, and electron-updater
+   6.3, or later. Older ones have a published vulnerability.
+10. **Commands:** run `pnpm run ci`, because `pnpm ci` runs no check. In the commit hook, use
+    [`pnpm exec lint-staged --concurrent false`](../templates/husky-setup.md).
+11. **Secrets:** add `.env.*`, `!.env.example`, and `.dev.vars*` to [`.gitignore`](../templates/rust-api.md#gitignore), and to `.dockerignore` when you build an image.
+12. **A program that reads the JSON report:** a finding can have a new field, `needs_reading`.
 
 ## Blueprint 4.12 → 4.13
 
@@ -307,7 +338,7 @@ Configurations for 4.0 stay valid.
 2. **Permanent choices:** move waivers that you keep renewing on purpose to `decisions`.
 3. **Placeholder scripts:** replace required scripts such as `echo ok` with real ones.
 4. **CI:** you can drop the clone and run
-   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project .`.
+   `npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.14.0 check --project .`.
 5. **Lint, optional:** add `stack-blueprint/eslint` from the
    [ESLint template](../templates/eslint.config.md).
 
