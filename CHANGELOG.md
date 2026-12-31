@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [back up Postgres](targets/own-server.md#backupsh), the commands to [restore a copy](targets/own-server.md#restore-a-copy), and
   [alerts](targets/own-server.md#alerts). A version that does not start gives its place back to the previous one, and a backup that fails
   tells a person. CI runs the scripts and the commands.
-- How to [check a project that you do not trust](guides/agent-consumption.md): start `npx` outside of its folder, because one line in
+- How to [check a project that you do not trust](guides/agent-consumption.md#check-a-project-that-you-do-not-trust): start `npx` outside of its repository, because one line in
   its `.npmrc` runs a program of the project.
 - **[Rust with SQLite](templates/rust-sqlite.md):** a request that repeats its `Idempotency-Key` saves one note, as with Postgres.
 - [Jobs in Rust](templates/rust-jobs.md#what-happens-to-a-job): the command that runs the failed jobs again.
@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **An agent could run a program of a project that it only had to check.** `npx` obeys the `.npmrc` of the repository where it starts.
+  The [skill](skills/apply-stack-blueprint/SKILL.md) and the guides of each stack now tell the agent to start the checker outside of it.
 - **An API in Rust accepted a change from another site.** Another subdomain of the same domain could act with the cookies of the person. The
   [template](templates/rust-api.md#srcguardrs) now refuses it, as the ones of Go and Python already did.
 - **A deletion that a person asked for could be undone** in the [agent in Rust](templates/rust-agent.md#what-to-run-and-when): an answer that the model
@@ -45,6 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Pages that said something else than the checker does:** it looks for a text in some source files
+  ([what it reads](guides/agent-consumption.md#code-rules)), `vitest.config.mts` needs no decision in [Next.js](guides/nextjs.md), and one
+  requirement can have a decision and a waiver.
+- The rules about the structure of folders, styles, forms, components, state, and dates now say that a
+  [project that exists](guides/project-stage.md) can keep what works, with a decision of its owner for a library.
 - **The checker approved what it did not prove.** A project that passed by mistake can fail now:
   - **CI:** a workflow inside a package of a monorepo, which GitHub never runs, counted as the CI of the project. Now a workflow counts only in the root of
     the repository, with any file name, and `production.ci` needs one that runs for a pull request, or the file of another CI service.

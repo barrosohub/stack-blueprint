@@ -1,7 +1,9 @@
-// Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, and sibling rules.
+// Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, sibling rules, and addresses
+// of a release.
 import { deepStrictEqual as equal, match } from "node:assert";
 import { decisionProblems, decisionRows } from "./lib/decision-records.mjs";
 import { nameProblem, titleProblem } from "./lib/page-names.mjs";
+import { releasePages, startProblems } from "./lib/release-addresses.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
 import { repeatedVersions, versionDrift } from "./lib/version-drift.mjs";
@@ -281,5 +283,58 @@ equal(
   ),
   [],
 );
+
+// An address of a release leads to a page that the next one has, in every form that GitHub accepts.
+const site = "github.com/barrosohub/stack-blueprint";
+const why = { version: "4.13.0", page: "rationale/why-go.md" };
+for (const [text, ...expected] of [
+  [
+    `See [why](https://${site}/blob/v4.13.0/rationale/why-go.md#when).`,
+    { ...why, anchor: "when" },
+  ],
+  [`https://${site}/tree/v4.13.0/rationale/why-go.md.`, why],
+  [`https://${site}/raw/refs/tags/v4.13.0/rationale/why-go.md`, why],
+  [`https://${site}/blame/v4.13.0/rationale/why-go.md`, why],
+  [
+    "https://raw.githubusercontent.com/barrosohub/stack-blueprint/v4.13.0/rationale/why-go.md",
+    why,
+  ],
+  [`<https://${site}/blob/v4.13.0/rationale/why-go.md>`, why],
+  [`<td>https://${site}/blob/v4.13.0/rationale/why-go.md</td>`, why],
+  [`|https://${site}/blob/v4.13.0/rationale/why-go.md?plain=1|`, why],
+  [`https://${site}/blob/v4.13.0/rationale/why-<name>.md`],
+  [`https://${site}/blob/main/rationale/why-go.md`],
+  ["github:barrosohub/stack-blueprint#v4.13.0 check"],
+]) {
+  const pages = releasePages(text).map(({ anchor, ...rest }) =>
+    anchor ? { ...rest, anchor } : rest,
+  );
+  equal(pages, expected, text);
+}
+
+// The command of an agent is safe as it is, because the agent can lose a `cd` of an earlier call, or forget a sentence.
+const start = `cd "$(mktemp -d)" && echo '{}' > package.json && `;
+const npx = "npx --yes github:barrosohub/stack-blueprint#v4.13.0";
+const check = `${npx} check --project "<absolute path>" --format json`;
+for (const text of [
+  start + check,
+  `   ${start}${npx} package npm <name>`,
+  `${start}npx --yes \\\n  github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path>"`,
+  "The checker of the Stack Blueprint reads files.",
+])
+  equal(startProblems(text), [], text);
+for (const text of [
+  check,
+  `${npx} package npm <name>`,
+  `Start it outside of the repository, in an empty folder.\n${check}`,
+  `cd "$(mktemp -d)"\n${check}`,
+  `cd "$(mktemp -d)" && ${check}`,
+  `Run \`${start}${check}\` first.`,
+  `pnpm dlx github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path>"`,
+  `${start}${npx} check --project .`,
+  `${start}${npx} check --format json --project=.`,
+  `${start}${npx} check`,
+])
+  equal(startProblems(text).length, 1, text);
 
 console.log("Repository rules OK.");

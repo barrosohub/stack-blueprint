@@ -1,7 +1,7 @@
 ---
 title: "Security & Supply Chain"
 version: "4.12.0"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 1
 scope: "mandatory"
 ---
@@ -89,7 +89,8 @@ A language model can invent the name of a package. In a [study of 2025](https://
 with 16 models, at least 5.2% of the packages that commercial models named did not exist, and 21.7% with open models. An attacker can register one
 of these names and wait. This is called slopsquatting.
 
-**Ask before you install,** because the script of a malicious package can run during the install:
+**Ask before you install,** because the script of a malicious package can run during the install. An agent starts the command outside of the
+repository, because `npx` [obeys its `.npmrc`](../guides/agent-consumption.md#check-a-project-that-you-do-not-trust):
 
 ```sh
 npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 package npm zod react-hook-form

@@ -1,7 +1,7 @@
 ---
 title: "UI Components"
 version: "4.12.0"
-updated: "2026-12-29"
+updated: "2026-12-31"
 tier: 1
 ---
 
@@ -93,7 +93,8 @@ out of the box.
 - Run **Impact Preflight** before CLI (overwrite + structural compatibility checks)
 - If impact is non-trivial or uncertain, ask developer confirmation before running CLI
 - Never manually recreate shadcn base setup that `pnpm dlx shadcn@4.24.1 init` can generate
-- NEVER install a competing UI library (Material UI, Ant Design, Chakra)
+- NEVER add a competing UI library (Material UI, Ant Design, Chakra)
+- **In a project that exists,** a library that works can stay. When [`stack.yaml`](../stack.yaml) bans it, the owner records a [decision](../guides/agent-consumption.md#decisions).
 
 **Setup:**
 

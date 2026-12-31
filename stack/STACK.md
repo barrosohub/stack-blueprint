@@ -1,7 +1,7 @@
 ---
 title: "Frontend Stack: Complete Reference"
 version: "4.11.0"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 1
 tokens: "~3000"
 ---
@@ -207,6 +207,9 @@ See [Agent-Native Consumption](../guides/agent-consumption.md).
   generates (example: shadcn/ui base setup).
 
 ## Banned Technologies
+
+They are banned in a new project. In one that exists, a library that works can stay, with a
+[decision of its owner](../guides/agent-consumption.md#decisions). One marked `unsafe` in [`stack.yaml`](../stack.yaml) accepts only a waiver with a date.
 
 | Banned                      | Use Instead                                             |
 | --------------------------- | ------------------------------------------------------- |

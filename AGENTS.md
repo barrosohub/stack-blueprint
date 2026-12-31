@@ -90,6 +90,7 @@ the commit types, and the version of each change.
   - a decision without a date, without who decided, or that changes another one that does not say so
   - a new word of `status` in `stack.yaml`
   - a rule that only one of Rust, Go, and Python has, without a reason in `scripts/lib/sibling-rules.mjs`
+  - an address of a release that leads to a page that is not here, and a text for agents that starts the checker without saying where
 - When you rename a page, keep a short one at the old address until the next major version, and add it to `scripts/lib/page-names.mjs`.
 - Record architecture decisions in `docs/adr/`, with who decided. When a decision changes another, that one says so. The index in
   `DECISIONS.md` is generated.

@@ -1,7 +1,7 @@
 ---
 title: "Frontend Architecture Principles"
 version: "4.4.1"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 1
 scope: "mandatory"
 ---
@@ -12,10 +12,13 @@ scope: "mandatory"
 > generates frontend code from this blueprint MUST apply them. Code that violates
 > these principles is **wrong**. A project in [Rust](../agents/rust.md),
 > [Go](../agents/go.md), or [Python](../agents/python.md) follows its own guide.
+>
+> **In a [project that exists](../guides/project-stage.md),** the structure that works stays, and new code follows it. Do not move files only to
+> reach the structure below.
 
 ## 1. Modular by Feature
 
-Structure by **feature/domain**, NEVER by file type. Each feature
+In a new project, structure by **feature/domain**, NEVER by file type. Each feature
 contains its components, hooks, utils, types, and tests — co-located.
 
 ```

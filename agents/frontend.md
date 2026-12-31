@@ -142,9 +142,14 @@ Details and examples for each layer: https://github.com/barrosohub/stack-bluepri
 
 ## Check the project
 
+Use this whole command in one call. It starts in an empty folder outside of the repository, because `npx` obeys the `.npmrc` of the
+repository where it starts, and one line there can run a program. The new `package.json` keeps npm from looking in the folders above.
+
 ```sh
-npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project <path>
+cd "$(mktemp -d)" && echo '{}' > package.json && npx --yes --allow-git=root github:barrosohub/stack-blueprint#v4.13.0 check --project "<absolute path>"
 ```
+
+Without a report and without a message of the checker, `npx` failed, and the project has no result.
 
 Add `--run` to also execute the project's typecheck, lint, unit test, and build
 scripts. Without it, the score only shows that files, versions, and scripts exist.

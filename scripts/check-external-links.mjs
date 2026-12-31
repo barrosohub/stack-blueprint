@@ -13,7 +13,8 @@ const MAX_DAYS = 90;
 const CONNECTIONS = 24;
 const TIMEOUT_MS = 10_000;
 
-// Past records keep the links of their date, and generated files repeat their sources.
+// Past records keep the links of their date. Of the generated files, only `agents/` has addresses that its sources do not have: the
+// pages of the last release. The others repeat them.
 const files = execFileSync(
   "git",
   [
@@ -25,7 +26,7 @@ const files = execFileSync(
       ":!docs/specs",
       ":!evals/results",
     ],
-    ...[":!agents", ":!llms*.txt", ":!skills/*/references/*"],
+    ...[":!llms*.txt", ":!skills/*/references/*"],
   ],
   { encoding: "utf8" },
 )

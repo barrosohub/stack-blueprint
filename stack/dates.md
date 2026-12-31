@@ -1,7 +1,7 @@
 ---
 title: "Dates & Time"
 version: "4.4.1"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tier: 1
 ---
 
@@ -36,6 +36,7 @@ tier: 1
 ## Rules
 
 - In TypeScript, date-fns is the standard; Rust uses [jiff](rust.md) — no Moment.js, no Luxon, no Day.js
+- **In a project that exists,** a library that works can stay. When [`stack.yaml`](../stack.yaml) bans it, the owner records a [decision](../guides/agent-consumption.md#decisions).
 - Import functions individually: `import { format } from 'date-fns'`
 - For timezones: use `TZDate` from `@date-fns/tz`
 - For UTC-only: use `UTCDateMini` (239 bytes) from `@date-fns/utc`
