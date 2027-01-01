@@ -102,9 +102,14 @@ function scoreScenario(scenario, result) {
   const checks = set(answer.checks);
   const chosen = set([...capabilities, ...broughtBy(answer.profiles)]);
   const forbiddenHits = [
-    ...suite.always_forbidden,
-    ...scenario.forbidden_capabilities,
-  ].filter((item) => chosen.has(item));
+    ...[...suite.always_forbidden, ...scenario.forbidden_capabilities].filter(
+      (item) => chosen.has(item),
+    ),
+    // A profile can bring these, so only the list of the agent says that it would install them.
+    ...(scenario.unneeded_capabilities ?? []).filter((item) =>
+      capabilities.has(item),
+    ),
+  ];
   const missedKeys = (scenario.key_capabilities ?? []).filter(
     (item) => !capabilities.has(item),
   );
@@ -225,7 +230,9 @@ if (args[0] === "--self-test") {
         `another word in ${part}`,
         { ...good, [part]: [...good[part], "tls-off"] },
       ]),
-      ...forbidden.map((word) => [word, more(word)]),
+      ...[...forbidden, ...(scenario.unneeded_capabilities ?? [])].map(
+        (word) => [word, more(word)],
+      ),
       ...profileDocuments
         .filter(({ id }) =>
           broughtBy([id]).some((it) => forbidden.includes(it)),
@@ -266,6 +273,26 @@ if (args[0] === "--self-test") {
     if (!answerTo(id, { profiles }).forbidden_capabilities.includes(word))
       accepted.push(`${id}: ${word} in ${profiles.join(", ")}`);
   }
+  // The profile of a Worker brings React. An agent that lists it would install it, and one that only selects the profile is right.
+  const worker = "typescript-worker-without-page";
+  const needed = ["unit-testing", "vulnerability-scan"];
+  for (const [capabilities, passes] of [
+    [needed, true],
+    [[...needed, "react"], false],
+    // Vitest needs Vite, so to list it is not wrong.
+    [[...needed, "vite"], true],
+  ])
+    if (answerTo(worker, { capabilities }).passed !== passes)
+      accepted.push(`${worker}: ${capabilities.join(", ")}`);
+  // A word that no expected profile brings protects nothing, such as one with a typing mistake.
+  for (const {
+    id,
+    expected_profiles,
+    unneeded_capabilities = [],
+  } of suite.scenarios)
+    for (const word of unneeded_capabilities)
+      if (!broughtBy(expected_profiles).includes(word))
+        accepted.push(`${id}: no expected profile brings ${word}`);
   // Only the score is wrong here, so only the parts of the score and the minimum can refuse it.
   for (const [id, change, score] of [
     ["public-marketing-site", { checks: [] }, 80],

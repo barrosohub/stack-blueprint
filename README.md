@@ -124,7 +124,7 @@ Before you change dependencies, configuration, or project structure, read
 https://raw.githubusercontent.com/barrosohub/stack-blueprint/v4.15.1/agents/frontend.md
 ```
 
-The number is a release: the guide changes only when you raise it. That address is for a React frontend. For a backend or a tool, end it with `agents/rust.md`, `agents/go.md`, or `agents/python.md`.
+The number is a release: the guide changes only when you raise it. That address is for React, and for TypeScript with no user interface. For Rust, Go, or Python, end it with `agents/rust.md`, `agents/go.md`, or `agents/python.md`.
 
 Codex, Cursor, Copilot, opencode, and Claude Code (v2.1.277 or later) read `AGENTS.md`. If your project also has a `CLAUDE.md`, add the line `@AGENTS.md` to it, because Claude Code then reads only that file by default.
 
@@ -196,11 +196,11 @@ In TypeScript, the [Oxlint configuration](templates/oxlint.config.md) also reads
 
 A profile is a set of requirements for one kind of project. The [list of profiles](profiles/README.md) says when to use each one.
 
-| Choose                   | Profiles                                                                                                                                                                                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| One for the project      | React: `browser-app`, `electron-app`, `tauri-app`, or `frontend` for another kind. API: `rust-api`, `go-api`, or `python-api`. Tool or library: `rust`, `go`, or `python`. API, Worker, or tool in TypeScript: `frontend`, with [three decisions](docs/adr/0041-frontend-profile-scope.md) |
-| More for a React project | `networked-app` when it calls an API, `cloudflare-worker-app`, `pwa`, `component-platform`, `design-system`                                                                                                                                                                                |
-| More for any project     | `production-service` when it has real users. It does not work alone                                                                                                                                                                                                                        |
+| Choose                   | Profiles                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One for the project      | React: `browser-app`, `electron-app`, `tauri-app`, or `frontend` for another kind. API: `rust-api`, `go-api`, or `python-api`. Tool or library: `rust`, `go`, or `python`. API, Worker, or tool in TypeScript: `frontend`, with [a decision](docs/adr/0041-frontend-profile-scope.md) for each part of React and Vite that it does not have |
+| More for a React project | `networked-app` when it calls an API, `cloudflare-worker-app`, `pwa`, `component-platform`, `design-system`                                                                                                                                                                                                                                 |
+| More for any project     | `production-service` when it has real users. It does not work alone                                                                                                                                                                                                                                                                         |
 
 `core` always applies, and you do not write it.
 

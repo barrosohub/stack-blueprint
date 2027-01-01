@@ -8,9 +8,12 @@ import {
 import {
   commandsOf,
   entriesOf,
+  isCommandField,
   packagesIn,
+  packagesOfField,
   registryOf,
   testedOf,
+  unreadWordsOf,
 } from "./manifest-packages.mjs";
 
 const isBelow = (a, b) => compareSemver(a, b) < 0;
@@ -112,8 +115,18 @@ function noteFailures(path, entry) {
 }
 
 /** The same package of the same registry has one version and one range, and every command that names it installs that version. */
-function packageFailures(entries) {
+function packageFailures(all) {
   const failures = [];
+  const entries = [];
+  for (const [path, entry] of all) {
+    const unread = unreadWordsOf(entry);
+    // Without one of its words, the rest of an entry can look wrong.
+    if (unread.length === 0) entries.push([path, entry]);
+    for (const { key, word } of unread)
+      failures.push(
+        `${path}.${key}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters scripts/lib/manifest-packages.mjs`,
+      );
+  }
   const known = new Map();
   const idOf = (path, name) => `${registryOf(path)} ${name}`;
   for (const [path, entry] of entries)
@@ -143,11 +156,23 @@ function packageFailures(entries) {
           );
     }
 
-  for (const [path, entry] of entries)
+  for (const [path, entry] of entries) {
     for (const [key, value] of commandsOf(entry)) {
-      for (const { text, name, spec } of packagesIn(value)) {
+      for (const { text, name, spec } of packagesOfField(key, value)) {
         const tested = known.get(idOf(path, name));
-        if (!spec || !tested) continue;
+        if (!spec) continue;
+        if (!tested) {
+          // The program that starts a project is not a part of it, so it has no entry.
+          if (isCommandField(key) && key !== "scaffold")
+            failures.push(
+              `${path}.${key}: the command has ${text}, and no entry has the tested version of ${name}. ${
+                registryOf(path) === "npm"
+                  ? 'Add a field that ends in "_current", which starts in the schema'
+                  : "Give it an entry"
+              }`,
+            );
+          continue;
+        }
         const accepted = rangeOf(spec, registryOf(path));
         if (!accepted) {
           const form = formOf(registryOf(path), name, tested.version);
@@ -156,6 +181,13 @@ function packageFailures(entries) {
           );
           continue;
         }
+        // Go reads the major version in the path too, and the command fails when they are not the same one.
+        const inPath =
+          registryOf(path) === "go" && name.match(/\/v(\d+)(?:\/|$)/)?.[1];
+        if (inPath && Number(inPath) !== lowestVersion(accepted).major)
+          failures.push(
+            `${path}.${key}: ${text} has v${inPath} in its path, and another major version`,
+          );
         if (!isIn(tested.version, accepted))
           failures.push(
             `${path}.${key}: the command has ${text}, and ${tested.version} is the tested version`,
@@ -176,6 +208,7 @@ function packageFailures(entries) {
           );
       }
     }
+  }
   return failures;
 }
 

@@ -9,7 +9,7 @@ page for the layer you are changing.
 
 ## Start here
 
-- [Frontend guide](agents/frontend.md): rules, defaults, versions, and profiles
+- [Frontend guide](agents/frontend.md): rules, defaults, versions, and profiles for React, and for TypeScript with no user interface
 - [Rust guide](agents/rust.md): the same for Rust APIs, tools, and libraries
 - [Go guide](agents/go.md): the same for Go, the second choice for a backend
 - [Python guide](agents/python.md): the same for Python, for work that depends on its libraries

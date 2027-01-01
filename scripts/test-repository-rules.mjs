@@ -623,6 +623,27 @@ await withRepositoryCopy(({ copy, run }) => {
   equal(generate().stderr, "");
   match(index(), /### Go\n\n[^#]*\(stack\/go-dates\.md\)/);
 
+  // A text with a bar or a line break would break its row, and a reader would see another version in the column.
+  const source = readFileSync(copy("stack.yaml"), "utf8");
+  for (const role of ['"HTTP | framework"', '"HTTP\\nframework"']) {
+    writeFileSync(
+      copy("stack.yaml"),
+      source.replace(/(?<=  axum:\n +role: ).*/, role),
+    );
+    const { status, stderr } = generate();
+    equal(status, 1, stderr);
+    match(stderr, /^- .*HTTP.*: a cell of a table/m);
+    equal(/^\s+at /m.test(stderr), false, stderr);
+  }
+  writeFileSync(copy("stack.yaml"), source);
+  // The title of a decision can have a bar, which its row writes as "\\|".
+  const adr = copy("docs/adr/0041-frontend-profile-scope.md");
+  const decision = readFileSync(adr, "utf8");
+  writeFileSync(adr, decision.replaceAll("Who Uses", "Workers | Who Uses"));
+  equal(generate().stderr, "");
+  match(readFileSync(copy("DECISIONS.md"), "utf8"), /Workers \\\| Who Uses/);
+  writeFileSync(adr, decision);
+
   // A folder, and a link to one, together with what was already wrong.
   mkdirSync(copy("stack/web"));
   renameSync(copy("stack/go-dates.md"), copy("stack/web/dates.md"));
@@ -634,16 +655,46 @@ await withRepositoryCopy(({ copy, run }) => {
       version: "0.0.1",
     }),
   );
-  const { status, stderr } = run("check-blueprint.mjs");
-  equal(status, 1, stderr);
-  for (const expected of [
-    /^- Version drift: /m,
+  const folders = [
     /^- stack\/web: this is a folder or a link/m,
     /^- templates\/linked: this is a folder or a link/m,
-  ])
-    match(stderr, expected);
-  equal(/^\s+at /m.test(stderr), false, stderr);
+  ];
+  const before = index();
+  for (const [{ status, stderr }, expected] of [
+    [run("check-blueprint.mjs"), [/^- Version drift: /m, ...folders]],
+    // The generator alone said that all was well, without the page.
+    [run("generate-agent-entrypoints.mjs", "--check"), folders],
+    [generate(), folders],
+  ]) {
+    equal(status, 1, stderr);
+    for (const message of expected) match(stderr, message);
+    equal(/^\s+at /m.test(stderr), false, stderr);
+  }
+  equal(index(), before);
 });
+
+// A Worker with no page reads the frontend guide too. So only these are for every project, and a package for React says so.
+const rows = readFileSync(resolve(root, "agents/frontend.md"), "utf8")
+  .split("\n")
+  .filter((line) => /^\| .*\|$/.test(line))
+  .map((line) => line.split("|").map((cell) => cell.trim()))
+  .filter((cells) => cells.length === 7);
+equal(
+  rows
+    .filter((cells) => /^(?:Always|Every)/.test(cells[4]))
+    .map(([, name]) => name),
+  ["TypeScript", "Vitest", "pnpm", "Oxlint", "Prettier"],
+);
+equal(
+  rows
+    .filter(
+      ([, , , , when, install]) =>
+        /\b(?:react|vite)\b/.test(install) &&
+        !/React|UI|Icons|Styling|components|page|app/.test(when),
+    )
+    .map(([, name]) => name),
+  [],
+);
 
 await withRepositoryCopy(({ copy, run }) => {
   // The check reads the values of stack.yaml, and not how somebody wrote them. A page with another version of a package that only has a

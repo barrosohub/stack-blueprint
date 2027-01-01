@@ -24,10 +24,10 @@ web:
     loose: { current: 3.1.0, install: loose }
   alpha: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "alpha @alpha/types" }
   caret: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: caret@^2.4.0 }
-  exact: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "--save-exact exact@2.4.1 @exact/react@1.0.0" }
+  exact: { min: ">=2.3.0 <3.0.0", current: 2.4.1, react_current: 1.0.0, install: "--save-exact exact@2.4.1 @exact/react@1.0.0" }
   pair: { current: "api 1.10.0; sdk-trace 3.2.0", install: "@pair/api@~1.10.0 @pair/sdk-trace@^3.2.0" }
   plugin: { current: 1.0.5, resolvers_current: 7.0.1, install: "plugin @form/resolvers" }
-  kit: { current: 4.2.0, init: pnpm dlx started@4.2.0 init, alternatives: pnpm dlx started@4.2.0 init --other }
+  kit: { current: 4.2.0, init: pnpm dlx started@4.2.0 init, alternatives: pnpm dlx started@4.2.0 init --base other }
   safe: { min: ">=6.2.1 <7.0.0", current: 6.5.0, install: safe, note: "6.2.1 fixes GHSA-aaaa-bbbb-cccc, in the reader." }
   shared: { current: 5.0.0, install: shared }
   storybook: { min: ">=11.0.0 <12.0.0", current: 11.0.5, install: "storybook @storybook/react-vite @storybook/addon-a11y" }
@@ -66,6 +66,10 @@ function changed(values, stack = read()) {
 
 equal(valueFailures(read()), []);
 
+const unread = (path, word) =>
+  `${path}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters scripts/lib/manifest-packages.mjs`;
+const untested = (path, name, version) =>
+  `${path}: the command has ${name}@${version}, and no entry has the tested version of ${name}. Add a field that ends in "_current", which starts in the schema`;
 const tested = (command, version) =>
   `the command has ${command}, and ${version} is the tested version`;
 for (const [values, ...messages] of [
@@ -212,10 +216,134 @@ for (const [values, ...messages] of [
     { "web.scan.run": "scanner@1.8.0" },
     `web.scan.run: ${tested("scanner@1.8.0", "1.9.0")}`,
   ],
+  // A word that is no package and no known option would leave the command without a check, so it is refused. An outside review found the
+  // quotes, and the other forms came from the same question: what else disappears?
+  ...[
+    "'example.com/a/api/v2@v2.3.9'",
+    '"example.com/a/api/v2@v2.3.9"',
+    "\u2018example.com/a/api/v2@v2.3.9\u2019",
+    "`example.com/a/api/v2@v2.3.9`",
+    "https://example.com/a/api/v2@v2.3.9",
+    "(example.com/a/api/v2@v2.3.9)",
+    "{example.com/a/api/v2}@v2.3.9",
+    "example.com/a/api/v2@@v2.3.9",
+    "example.com/a/api/v2\\@v2.3.9",
+    "example.com/a/api/v2\u200b@v2.3.9",
+    "example.com/a/api/v2:v2.3.9",
+    "example.com/a/api/v2#v2.3.9",
+    "--package=example.com/a/api/v2@v2.3.9",
+    "$MODULE",
+  ].map((word) => [
+    { "go.modules.api.install": word },
+    unread("go.modules.api.install", word),
+  ]),
+  ...[
+    // The word that is wrong comes after one that is right, before it, or far from its name.
+    [
+      "example.com/a/api/v2@v2.4.1 'example.com/b@v1.0.0'",
+      "'example.com/b@v1.0.0'",
+    ],
+    ["-u example.com/a/api/v2@v2.4.1", "-u"],
+    ["example.com/a/api/v2 @v2.3.9", "@v2.3.9"],
+    ["example.com/a/api/v2 v2.3.9", "v2.3.9"],
+    ["example.com/a/api/v2 2.3", "2.3"],
+    // An option with a value takes one word, and that word is not a package with a version.
+    ["example.com/a/api/v2@v2.4.1 --features", "--features"],
+    ["example.com/a/api/v2@v2.4.1 --features b@v1.0.0", "--features b@v1.0.0"],
+    // A review found these: a version that looks like a name.
+    ["example.com/a/api/v2 v2.3.9-rc.1", "v2.3.9-rc.1"],
+    ["example.com/a/api/v2 V2.3.9", "V2.3.9"],
+    ["example.com/a/api/v2 V2", "V2"],
+    ["example.com/a/api/v2 2.x", "2.x"],
+    ["example.com/a/api/v2 version-2.3.9", "version-2.3.9"],
+    ["example.com/a/api/v2/v2.3.9", "example.com/a/api/v2/v2.3.9"],
+    ["example.com/a/api/v2-v2.3.9", "example.com/a/api/v2-v2.3.9"],
+    ["api-2.3.9.tgz", "api-2.3.9.tgz"],
+    ["example.com/a/api/v2 2-3-9", "2-3-9"],
+    ["example.com/a/api/v2 v2-rc1", "v2-rc1"],
+    ["example.com/a/api/v2 latest", "latest"],
+    // It also hides as the value of an option, and a command without a package says nothing.
+    ["example.com/a/api/v2 --features v2.3.9", "--features v2.3.9"],
+    [" ", " "],
+    ["--dev", "--dev"],
+    // A line break or a bar would also break the table of the guide.
+    ["example.com/a/api/v2@v2.4.1\n", "example.com/a/api/v2@v2.4.1\n"],
+    ["example.com/a/api/v2@v2.4.1 | other", "|"],
+    ["example.com/a/api/v2['b']@v2.4.1", "example.com/a/api/v2['b']@v2.4.1"],
+  ].map(([command, word]) => [
+    { "go.modules.api.install": command },
+    unread("go.modules.api.install", word),
+  ]),
+  // Every field with a command, and not only the one that somebody tried.
+  ...[
+    ...["add", "add_dev", "alternatives", "dlx", "exec", "init"],
+    ...["package_manifest", "plugins", "provision_here", "scaffold"],
+    ...["theme_install", "types"],
+  ].map((key) => [
+    { [`web.kit.${key}`]: "pnpm dlx 'started@4.2.0' init" },
+    unread(`web.kit.${key}`, "'started@4.2.0'"),
+  ]),
+  [
+    { "host.two.tooling": "'deployer'" },
+    unread("host.two.tooling", "'deployer'"),
+  ],
+  // A version of a package that no entry tested.
+  [
+    { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
+    untested("web.alpha.install", "@alpha/types", "^1.0.0"),
+  ],
+  ...["theme_install", "plugins", "alternatives", "types"].map((key) => [
+    { [`web.kit.${key}`]: "other@1.0.0" },
+    untested(`web.kit.${key}`, "other", "1.0.0"),
+  ]),
+  [
+    { "rust.crates.zero.install": "zero@0.8 h2@0.4" },
+    "rust.crates.zero.install: the command has h2@0.4, and no entry has the tested version of h2. Give it an entry",
+  ],
+  // The version in `tooling` is the one of `tooling_current`. Before, the text of the field was the name, and nothing compared them.
+  [
+    {
+      "host.two": { tooling: "sender@1.0.0", tooling_current: "68.6.0" },
+    },
+    `host.two.tooling: ${tested("sender@1.0.0", "68.6.0")}`,
+  ],
+  [
+    {
+      "host.two": { tooling: "sender@latest", tooling_current: "68.6.0" },
+    },
+    "host.two.tooling: sender@latest has no version to compare with 68.6.0. Use a form such as sender@^68.6.0",
+  ],
+  // The path of a Go module has its major version too.
+  [
+    {
+      "go.modules.api": {
+        min: ">=3.0.0 <4.0.0",
+        current: "3.0.1",
+        install: "example.com/a/api/v2@v3.0.1",
+      },
+    },
+    "go.modules.api.install: example.com/a/api/v2@v3.0.1 has v2 in its path, and another major version",
+  ],
+  // A text that the guides show, with marks around the package.
+  [
+    { "web.caret.role": "Add (caret@2.4.1-rc.1)." },
+    "web.caret.role: caret@2.4.1-rc.1 has no version to compare with 2.4.1. Use a form such as caret@^2.4.1",
+  ],
+  [
+    { "python.packages.web.role": "Routes (web<0.16)." },
+    `python.packages.web.role: ${tested("web<0.16", "0.16.4")}`,
+    "python.packages.web.role: web<0.16 accepts a version below >=0.16.3 <0.17.0",
+  ],
+  [
+    { "web.caret.role": "Add (`other@1,caret@^1.0.0`)." },
+    `web.caret.role: ${tested("caret@^1.0.0", "2.4.1")}`,
+    "web.caret.role: caret@^1.0.0 accepts a version below >=2.3.0 <3.0.0",
+  ],
   // Each tested version is of a package that the entry names, and a crate has the name of its entry.
   [
     { "web.pair.current": "apy 1.10.0; sdk-trace 3.2.0" },
     'web.pair.current: no package of this entry has the name "apy"',
+    untested("web.pair.install", "@pair/api", "~1.10.0"),
   ],
   [
     { "web.plugin.install": "plugin" },
@@ -262,7 +390,10 @@ for (const values of [
   { "web.alpha.current": "2.99.9" },
   // Ordinary updates.
   { "web.caret.current": "2.9.0" },
-  { "web.exact.current": "2.5.0", "web.exact.install": "exact@2.5.0" },
+  {
+    "web.exact.current": "2.5.0",
+    "web.exact.install": "--save-exact exact@2.5.0 @exact/react@1.0.0",
+  },
   { "web.safe.min": ">=7.0.0 <8.0.0", "web.safe.current": "7.0.1" },
   {
     "rust.crates.zero.min": ">=0.9.0 <0.10.0",
@@ -279,14 +410,39 @@ for (const values of [
   { "web.caret.install": "caret@2" },
   { "web.caret.install": "caret@>=2.4.0,<2.9" },
   { "web.caret.install": "caret@>=2.4.0,<=2.99.0" },
-  { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
+  // The same command with the options that the file uses, in another order, and with more spaces.
+  { "web.exact.install": "exact@2.4.1  @exact/react@1.0.0 --save-exact" },
+  {
+    "rust.crates.one.install":
+      "one@1 --no-default-features --features json,dep:tls,tls/full,c++ --dev",
+  },
+  { "web.kit.init": "pnpm dlx started@4.2.0 init --base base --preset nova" },
+  { "web.kit.alternatives": "started@4.2.0 --base a | started@4.2.0 --base b" },
+  // The last part of a name wins, in any order.
+  {
+    "web.plugin.install": "plugin @form/other-resolvers @form/resolvers@^7.0.0",
+  },
+  { "web.kit.dlx": "pnpm dlx <package>@<validated-major> <command>" },
+  // A text that is no command can have any word.
+  { "web.alpha.role": 'It\'s "fast" (v2) & small' },
+  { "python.packages.web.role": "Routes (web>=0.16.3,<0.17)." },
+  {
+    "go.modules.api": {
+      min: ">=3.0.0 <4.0.0",
+      current: "3.0.1",
+      install: "example.com/a/api/v3@v3.0.1",
+    },
+  },
+  {
+    "web.caret.role":
+      "[caret@^2.4.0](https://example.com/caret@1.0.0), **caret@^2.4.1**.",
+  },
   { "web.kit.scaffold": "pnpm create started@9.9.9" },
   { "web.pair.install": "@pair/sdk-trace@^3.0.0 @pair/api@^1.0.0" },
   // The name at the end wins over the same word in the middle, and "_" is "-" in a crate and in a package of Python.
   { "rust.crates.two_words": { current: "1.0.0", install: "two_words@1" } },
   {
-    "web.plugin.install":
-      "plugin @form/resolvers-old@^1.0.0 @form/resolvers@^7.0.0",
+    "web.plugin.install": "plugin @form/resolvers-old @form/resolvers@^7.0.0",
   },
   {
     "python.packages.two-words": {

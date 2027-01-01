@@ -148,6 +148,8 @@ A scenario passes with the minimum score of `scenarios.json`, and with none of t
 
 - **A forbidden capability,** also when a selected profile brings it. `always_forbidden` has the ones that no scenario
   allows, such as to turn off the verification of TLS. Such an answer can have a score of 90, and it fails.
+- **An unneeded capability that the agent lists itself.** A profile can bring more than a project needs: `frontend` brings React, and a Worker with no page
+  does not install it. To select the profile is right, and to list `react` is not. A scenario names them in `unneeded_capabilities`.
 - **A key capability that is missing.** It is the point of the scenario.
 - **A word that is not in the lists of the question,** or an unknown profile. It could be another name for something forbidden.
 

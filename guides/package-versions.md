@@ -25,14 +25,17 @@ Install a package only when the project needs it.
 
 <!-- versions:core -->
 
-| Package         | Minimum | Tested  | Install                                                                        |
-| --------------- | ------- | ------- | ------------------------------------------------------------------------------ |
-| TypeScript      | ≥7.0    | 7.0.2   | `typescript`                                                                   |
-| React           | ≥19.2.9 | 19.3.1  | `react react-dom`                                                              |
-| TanStack Router | ≥1.0    | 1.171.0 | `@tanstack/react-router @tanstack/react-router-devtools`                       |
-| React Router    | ≥8.5.1  | 8.5.4   | `react-router`                                                                 |
-| Vite            | ≥8.3.7  | 8.4.2   | `vite`                                                                         |
-| Vitest          | ≥5.0.5  | 5.1.2   | `vitest @testing-library/react @testing-library/dom @testing-library/jest-dom` |
+| Package                               | Minimum | Tested  | Install                                                                 |
+| ------------------------------------- | ------- | ------- | ----------------------------------------------------------------------- |
+| TypeScript                            | ≥7.0    | 7.0.2   | `typescript`                                                            |
+| React                                 | ≥19.2.9 | 19.3.1  | `react react-dom`                                                       |
+| TanStack Router                       | ≥1.0    | 1.171.0 | `@tanstack/react-router @tanstack/react-router-devtools`                |
+| React Router                          | ≥8.5.1  | 8.5.4   | `react-router`                                                          |
+| Vite                                  | ≥8.3.7  | 8.4.2   | `vite`                                                                  |
+| Vitest                                | ≥5.0.5  | 5.1.2   | `vitest`                                                                |
+| Testing Library, for React components | any     | 16.3.3  | `@testing-library/react @testing-library/dom @testing-library/jest-dom` |
+| @testing-library/dom                  | any     | 10.4.2  | `@testing-library/dom`                                                  |
+| @testing-library/jest-dom             | any     | 8.0.0   | `@testing-library/jest-dom`                                             |
 
 <!-- /versions -->
 
@@ -178,8 +181,8 @@ Its command-line tool is the package `auth`, with the same version. With a Rust 
 | ------------------- | ------- | ------- | ------------------------------------------------------ |
 | Zustand             | ≥5.0    | 5.1.0   | `zustand`                                              |
 | TanStack Query      | ≥5.60   | 5.108.7 | `@tanstack/react-query @tanstack/react-query-devtools` |
-| React Hook Form     | ≥7.55   | 7.93.0  | `react-hook-form`                                      |
-| Zod                 | ≥4.6.6  | 4.6.7   | `zod @hookform/resolvers`                              |
+| React Hook Form     | ≥7.55   | 7.93.0  | `react-hook-form @hookform/resolvers`                  |
+| Zod                 | ≥4.6.6  | 4.6.7   | `zod`                                                  |
 | @hookform/resolvers | any     | 7.0.13  | `@hookform/resolvers`                                  |
 | date-fns            | ≥4.1    | 4.4.0   | `date-fns`                                             |
 | @date-fns/tz        | any     | 1.5.0   | `@date-fns/tz`                                         |

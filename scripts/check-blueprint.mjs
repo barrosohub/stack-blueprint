@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { decisionProblems, readDecisions } from "./lib/decision-records.mjs";
 import { anchors, links, parse } from "./lib/markdown.mjs";
+import { notFiles, pageFolders } from "./lib/page-kinds.mjs";
 import { nameProblem, oldAddresses, titleProblem } from "./lib/page-names.mjs";
 import { siblingProblems } from "./lib/sibling-rules.mjs";
 import { statusProblems } from "./lib/status-words.mjs";
@@ -291,30 +292,13 @@ function walk(directory) {
   });
 }
 
-const frontmatterDirs = [
-  "stack",
-  "targets",
-  "guides",
-  "backlog",
-  "rationale",
-  "templates",
-];
-// The index has only the files of these folders, and the rest of this file reads only files. So a folder or a link stops here.
-const notFiles = frontmatterDirs.flatMap((dir) =>
-  readdirSync(resolve(root, dir), { withFileTypes: true })
-    .filter((entry) => !entry.isFile())
-    .map(({ name }) => `${dir}/${name}`),
-);
-if (notFiles.length > 0) {
-  failures.push(
-    ...notFiles.map(
-      (path) =>
-        `${path}: this is a folder or a link. Put each page as a file in the folder above`,
-    ),
-  );
+// The rest of this file reads only files, so a folder or a link stops here.
+const unreadPlaces = notFiles(root);
+if (unreadPlaces.length > 0) {
+  failures.push(...unreadPlaces);
   stopWithFailures();
 }
-for (const dir of frontmatterDirs) {
+for (const dir of pageFolders) {
   for (const name of readdirSync(resolve(root, dir)).sort()) {
     if (!name.endsWith(".md")) continue;
     const relPath = `${dir}/${name}`;
@@ -334,7 +318,7 @@ for (const dir of frontmatterDirs) {
   }
 }
 
-for (const dir of [...frontmatterDirs, "docs/adr", "docs/research"]) {
+for (const dir of [...pageFolders, "docs/adr", "docs/research"]) {
   for (const name of readdirSync(resolve(root, dir)).sort()) {
     if (!name.endsWith(".md")) continue;
     const path = `${dir}/${name}`;

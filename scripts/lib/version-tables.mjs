@@ -12,6 +12,17 @@ const sections = {
     ["React Router", "core.routing.react_router"],
     ["Vite", "build.vite"],
     ["Vitest", "test.vitest"],
+    ["Testing Library, for React components", "test.testing_library"],
+    [
+      "@testing-library/dom",
+      "test.testing_library",
+      { current: "dom_current" },
+    ],
+    [
+      "@testing-library/jest-dom",
+      "test.testing_library",
+      { current: "jest_dom_current" },
+    ],
   ],
   reliability: [
     ["Playwright", "test.playwright"],
@@ -78,7 +89,11 @@ const sections = {
     ["TanStack Query", "state.tanstack_query"],
     ["React Hook Form", "forms.react_hook_form"],
     ["Zod", "forms.zod"],
-    ["@hookform/resolvers", "forms.zod", { current: "resolvers_current" }],
+    [
+      "@hookform/resolvers",
+      "forms.react_hook_form",
+      { current: "resolvers_current" },
+    ],
     ["date-fns", "dates.date_fns"],
     ["@date-fns/tz", "dates.date_fns_tz"],
   ],

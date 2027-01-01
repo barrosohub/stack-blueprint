@@ -1,4 +1,27 @@
 // For which projects each page of stack/ and templates/ is. llms.txt shows them in this order.
+import { readdirSync } from "node:fs";
+import { resolve } from "node:path";
+
+/** The folders with pages. */
+export const pageFolders = [
+  "stack",
+  "targets",
+  "guides",
+  "backlog",
+  "rationale",
+  "templates",
+];
+
+/** What is in a folder of pages and is not a file. The index and the checks read only files, so a page in there would disappear. */
+export const notFiles = (root) =>
+  pageFolders.flatMap((folder) =>
+    readdirSync(resolve(root, folder), { withFileTypes: true })
+      .filter((entry) => !entry.isFile())
+      .map(
+        ({ name }) =>
+          `${folder}/${name}: this is a folder or a link. Put each page as a file in the folder above`,
+      ),
+  );
 
 /** The name of a page says its language: `rust.md`, `rust-api.md`. A new language needs one line here. */
 export const languages = { rust: "Rust", go: "Go", python: "Python" };
