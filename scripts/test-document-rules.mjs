@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import YAML from "yaml";
 import {
   externalLinks,
   isOffline,
@@ -147,6 +148,9 @@ for (const [name, after, from = start] of [
   ["another order", fence("npx a@1.2.3 check --project b\nset -e")],
   ["a tag in place of a version", start.replace("1.2.3", "latest")],
   ["a wider range", start.replace("a@", "a@^")],
+  ["a part of a version", start.replace("1.2.3", "1")],
+  ["a part of an action", "`uses: a/b@v7`", "`uses: a/b@v7.0.1`"],
+  ["a prerelease", start.replace("1.2.3", "1.3.0-rc.1")],
   ["a wider range of a part", "`pnpm add a@^8`", "`pnpm add a@8`"],
   ["a comment that is now a command", start.replace("set", "# set")],
   ["no block any more", "Text.\n"],
@@ -183,6 +187,7 @@ for (const [before, after] of [
 for (const [before, after] of [
   ["`serve --host 127.0.0.1`", "`serve --host 0.0.0.0`"],
   ["`ping 10.0.0.1`", "`ping 10.0.0.2`"],
+  ["`ping 10.0.0.1`", "`ping 192.168.0.1`"],
   ["`run --cpus 0.5`", "`run --cpus 2.5`"],
   ["`serve -p 8080:80`", "`serve -p 80:80`"],
   ["`FROM node:26.1.0-slim`", "`FROM node:26.1.0-alpine`"],
@@ -191,6 +196,10 @@ for (const [before, after] of [
   equal(change(before, after), "more", after);
 equal(change("", start), "more");
 equal(change(start, ""), "more");
+// Other names for the same kind of page, and a file that nobody could read, such as a submodule with the name of a page.
+for (const path of ["guides/a.markdown", "guides/a.mdx", "guides/A.MD"])
+  equal(change(start, fence("rm -r b"), path), "more", path);
+equal(change(undefined, start), "more");
 // The record of the past teaches nobody what to run.
 for (const path of ["CHANGELOG.md", "docs/adr/0001-a.md", "docs/research/a.md"])
   equal(change(start, "Text.\n", path), "nothing", path);
@@ -208,7 +217,12 @@ const inPackage = (before, after) =>
   change(JSON.stringify(before), JSON.stringify(after), "package.json");
 equal(inPackage({ scripts: { a: "b" } }, { scripts: { a: "b c" } }), "more");
 equal(inPackage({ bin: { a: "b" } }, { bin: { a: "c" } }), "more");
-equal(inPackage({ version: "1.0.0" }, { version: "1.0.1" }), "nothing");
+const installs = (version) => ({ dependencies: { a: version } });
+equal(inPackage(installs("1.2.3"), installs("1.2.4")), "version");
+equal(inPackage(installs("1.2.3"), installs("npm:b@1.2.3")), "more");
+equal(inPackage({}, installs("1.2.3")), "more");
+equal(inPackage({ files: ["a"] }, { files: ["a", "b"] }), "more");
+equal(inPackage({ description: "a" }, { description: "b" }), "nothing");
 
 // What only a person can tell is a warning, until the author chooses that level.
 const warnings = (level, path, status) =>
@@ -332,18 +346,19 @@ for (const path of [
   ...["CHANGELOG.md", "backlog/ROADMAP.md", "evals/README.md"],
 ])
   equal(again(path), 0, path);
-// Also in a page that is in no list, when somebody can copy what changed. Here the version counts too.
-for (const [code, problems] of [
+// Also in a page that is in no list, when somebody can copy what changed. Here the version counts too. A generated page has its source here.
+for (const [code, problems, path = "guides/migration-paths.md"] of [
   ["more", 1],
   ["version", 1],
   ["nothing", 0],
+  ["more", 0, "agents/rust.md"],
 ]) {
   const { failures: found } = review({
     body: text(3, complete),
     files: script,
     questions,
     commits,
-    filesAfter: () => changed("guides/migration-paths.md", "M", code),
+    filesAfter: () => changed(path, "M", code),
   });
   equal(found.length, problems, code);
 }
@@ -403,6 +418,26 @@ equal(
   failures(text(3, complete).replace("Not verified", "Not Verified"), script),
   [],
 );
+
+// The rules of the base run before any step that can run code of the pull request.
+const { steps } = YAML.parse(
+  readFileSync(".github/workflows/commit-messages.yml", "utf8"),
+).jobs["conventional-commits"];
+const own = steps.filter(({ run }) => run);
+equal(
+  own.slice(0, 2).map((step) => [step.run, step["working-directory"] ?? "."]),
+  [
+    ["pnpm install --frozen-lockfile --ignore-scripts", "base"],
+    ["node base/scripts/check-pull-request.mjs", "."],
+  ],
+);
+equal(
+  steps.find((step) => step.with?.path === "base").with.ref,
+  "${{ github.event.pull_request.base.sha }}",
+);
+// What comes after it also runs when it fails, so one run shows every problem.
+for (const step of own.slice(2))
+  equal(step.if, "${{ !cancelled() }}", step.name);
 
 // The real command, in a repository with real commits.
 const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
@@ -504,6 +539,15 @@ try {
   // A script that the reviewer read, and that the author took away after it.
   git("rm", "--quiet", "scripts/ação.mjs");
   match(run(reviewed(accent), base, commit({})), /^1 [^]*ação\.mjs changed/);
+  git("reset", "--quiet", "--hard", words);
+  // A submodule with the name of a page is no file, and its name does not reach the log as it is.
+  const name = "x\n::error::hello\ny.md";
+  const unknown = "1".repeat(40);
+  git("update-index", "--add", "--cacheinfo", `160000,${unknown},${name}`);
+  git("commit", "--quiet", "--message", "test");
+  const module = run(text(1), words, git("rev-parse", "HEAD"));
+  match(module, /^1 [^]*level 3 .* x\?\?\?error/);
+  equal(/^::error/m.test(module), false, module);
   git("reset", "--quiet", "--hard", words);
   git("switch", "--quiet", "main");
   const ahead = commit({ "scripts/of-main.mjs": "" });

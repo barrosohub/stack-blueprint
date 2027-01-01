@@ -35,22 +35,8 @@ jobs:
           node-version: 26
           cache: pnpm
 
-      - name: Install repository tooling
-        run: pnpm install --frozen-lockfile
-
-      - name: Check the pull request title
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose
-
-      - name: Check every commit
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
-
-      # The rules come from the base, so a pull request cannot make easier the ones that it must follow. In this job because the protection
-      # of `main` asks for it.
+      # The rules come from the base, and run before any code of the pull request, so a change cannot make its own rules easier. In this job
+      # because the protection of `main` asks for it.
       - name: Check out the rules of the base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,3 +50,21 @@ jobs:
 
       - name: Check the text of the pull request
         run: node base/scripts/check-pull-request.mjs
+
+      # From here on, the code is of the pull request. These steps also run after a failure above, so one run shows every problem.
+      - name: Install repository tooling
+        if: ${{ !cancelled() }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the pull request title
+        if: ${{ !cancelled() }}
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose
+
+      - name: Check every commit
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose

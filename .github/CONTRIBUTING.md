@@ -25,7 +25,10 @@ The rules grow with the risk. When in doubt, use the higher level.
   notes, and wait for the CI.
 - **CI reads what changed.** It asks for level 2 when a version changes in the code of a page, and for level 3 or higher when anything else changes there, or a script, a schema, a lint
   rule, a hook, or a workflow changes. It asks for level 4 when an ADR is new or removed. It checks the form of the text, and warns about the changes that only a person can judge.
-- **The code of a page** is each block of code, and each short code with a space, such as `pnpm ci --prod`. The commands of `stack.yaml` and the scripts of `package.json` count too.
+- **The code of a page** is each block of code, and each short code with a space, such as `pnpm ci --prod`, in any page apart from the changelog, the decisions, and the research. The
+  commands of `stack.yaml` and the fields of `package.json` count too.
+- **Only its version changed** when the numbers of `1.2.3` changed, or the ones after an "@", and there are as many as before. Anything else is level 3, also the hash of an action, the tag
+  of an image, a date, and `a@1` in place of `a@1.2.3`, because a reader cannot see from the number alone what it runs.
 - **A step of the migration guide with a command** enters with the change that needs it, and not with the release. So one review reads both.
 - **An urgent security fix** can merge before its review, when the owner says so. CI stays red, because no text can show what the owner said. Only the owner lifts the protection of `main`
   for that merge, in the settings of GitHub, and puts it back. An agent never does it. The review follows, and each finding gets another pull request.
@@ -109,7 +112,7 @@ A build, lint, or test tool must also be measurably faster without losing correc
 - **A review is of one commit** of the pull request. After it, add commits, and do not amend or rebase the one that was read. Say what changed.
 - **Nobody decides that their own change needs no other read.** A later change in the behaviour, the security, a permission, a rule of this repository, or a text
   that an agent obeys is read again, only that part. CI asks for it for the files in `READ_AGAIN` of
-  [`pull-request.mjs`](../scripts/lib/pull-request.mjs). List any other change in the section, such as a typo in a page or the words of the owner in a decision,
+  [`pull-request.mjs`](../scripts/lib/pull-request.mjs), and for each page whose code changed, also only in its version. List any other change in the section, such as a typo in a page or the words of the owner in a decision,
   so that the owner can ask for a read too.
 - Only the owner approves pull requests. Nobody approves their own.
 - The owner's own pull request also needs a green CI. It is the only one that merges without an approval,
@@ -118,7 +121,7 @@ A build, lint, or test tool must also be measurably faster without losing correc
 ## Changing these rules
 
 - A new rule says in its ADR which failure it prevents, what shows that it works, and what it costs the people who follow it.
-- Every six months, and before a MAJOR version, the owner looks at what each rule caught. One that caught nothing, or that a check replaced, leaves. The next time is 2027-07-01.
+- Every six months, and before a MAJOR version, the owner looks at what each rule caught, which the public reports say, and decides which ones leave. The next time is 2027-07-01.
 
 ## Agents and AI
 

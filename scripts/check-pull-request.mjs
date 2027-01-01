@@ -1,8 +1,8 @@
 // Checks the text of a pull request against CONTRIBUTING.md. It reads the event file of
 // GitHub Actions, because the text comes from a stranger and must not enter a command.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { changeOfCode } from "./lib/copied-code.mjs";
+import { changeOfCode, readerOf } from "./lib/copied-code.mjs";
 import { changedLines, checklist, review } from "./lib/pull-request.mjs";
 
 const MAX_LINES = 400;
@@ -22,12 +22,21 @@ function filesBetween(from, to) {
   const found = [];
   for (let i = 0; i < names.length; i += 2) {
     const [status, path] = names.slice(i, i + 2);
-    const textIn = (commit) => git("show", `${commit}:${path}`);
-    const before = status === "A" ? "" : textIn(from);
-    const after = status === "D" ? "" : textIn(to);
+    const before = status === "A" ? "" : textIn(from, path);
+    const after = status === "D" ? "" : textIn(to, path);
     found.push({ status, path, code: changeOfCode(path, before, after) });
   }
   return found;
+}
+
+/** The text of a file in a commit, or nothing when it is no file, such as a submodule. Git would write the name of the file in the log. */
+function textIn(commit, path) {
+  if (!readerOf(path)) return "";
+  const { status, stdout } = spawnSync("git", ["show", `${commit}:${path}`], {
+    encoding: "utf8",
+    maxBuffer: 2 ** 28,
+  });
+  return status === 0 ? stdout : undefined;
 }
 
 // A change on the base after the start of this pull request is not a part of it.

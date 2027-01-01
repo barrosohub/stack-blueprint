@@ -24,16 +24,18 @@ An outside reading found two more problems in the check of pull requests:
 
 ## Decision
 
-1. **What people can copy is code, in any page:** a block of code, a short code with a space, a command of `stack.yaml`, and a script of `package.json`.
-   - Only a version inside of it changed: level 2, with the official source and the tests.
-   - Anything else changed, such as a name, an argument, the order, or a line that is gone: level 3, with the checklist and an independent review.
+1. **What people can copy is code, in any page:** a block of code, and a short code with a space. The commands of `stack.yaml` and the fields of `package.json` count too. The changelog, the
+   decisions, and the research do not, because nobody starts a project from them.
+   - Only a version inside of it changed: level 2, with the official source and the tests. A version is `1.2.3`, or the numbers after an "@".
+   - Anything else changed, such as a name, an argument, the order, a line that is gone, the hash of an action, or an exact version that is now a part of one: level 3, with the checklist
+     and an independent review.
    - The words around it: level 1, as before.
 2. **CI reads what changed,** and not only the name of the file. After a review, any change in this code is read again, also a version.
 3. **No text allows a merge before the review.** An urgent security fix can still do it, and then CI stays red: the owner lifts the protection of `main` in the settings of GitHub for that merge, and puts it back.
    That is an act that only the owner does, and not a sentence that somebody reads.
-4. **The rules that judge a pull request come from its base.**
+4. **The rules that judge a pull request come from its base,** and run before any of its code.
 5. **A rule justifies its cost.** A new rule of CONTRIBUTING says in its ADR which failure it prevents, what shows that it works, and what it costs. Every six months, and before a MAJOR
-   version, the owner looks at what each rule caught. One that caught nothing leaves. The first time is 2027-07-01.
+   version, the owner looks at what each rule caught, and decides which ones leave. The public reports say what each review found. The first time is 2027-07-01.
 
 ## Evidence
 
@@ -61,9 +63,10 @@ The failure that the rule prevents is real, and the rule would not have seen eve
 
 ## Consequences
 
-- A correction of one argument in a guide takes one more session. The review reads a few lines.
-- **What CI still does not see:** a command written as plain text, a rule that changes only in words, and the workflow itself, which comes from the pull request. A change there is level 3, and the owner reads it.
-  For a text that an agent obeys, such as a skill, CI gives a warning, because a person has to judge the words.
+- A correction of one argument in a guide takes one more session. The review reads a few lines. So does a page with commands that only gets another name, and a new hash of an action.
+- **What CI still does not see:** a command or a name in one word, such as the name of a package, a command written as plain text, where a link to a script leads, a rule that changes only in
+  words, and the workflow itself, which comes from the pull request. A change of a workflow is level 3, and the owner reads it. For a text that an agent obeys, such as a skill, CI gives a
+  warning, because a person has to judge the words.
 - A pull request that changes these rules follows the old ones until it merges.
 - Two warnings leave, for `templates/` and for `package.json`, because CI now sees what they asked a person to look for.
 
