@@ -14,20 +14,24 @@ conflict. This page is the only place with the rules for a contribution; other d
 
 The rules grow with the risk. When in doubt, use the higher level.
 
-| Level | Change                                                                                                                 | Requires                                                                                                |
-| ----- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 1     | Typo, link, clearer text                                                                                               | `pnpm check`                                                                                            |
-| 2     | A version, a command, a minimum that a vulnerability asks for, a guide or a page about an existing decision, a release | Level 1, the official source, and the tests of what you touched                                         |
-| 3     | Template, script, profile, checker, CI, optional rule                                                                  | Level 2, the [failure checklist](#failure-checklist), and an [independent review](#review-and-approval) |
-| 4     | New technology, another default, required rule, removal, the rules on this page, and every MAJOR [version](#versions)  | Level 3, an issue or a request of the owner, an ADR, and the owner's decision                           |
+| Level | Change                                                                                                                                              | Requires                                                                                                |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 1     | Typo, link, clearer text                                                                                                                            | `pnpm check`                                                                                            |
+| 2     | A version, also inside of a command; a minimum that a vulnerability asks for; a guide or a page about an existing decision; a release               | Level 1, the official source, and the tests of what you touched                                         |
+| 3     | A command, or another code that people copy, in any page, when more than its version changes; template, script, profile, checker, CI, optional rule | Level 2, the [failure checklist](#failure-checklist), and an [independent review](#review-and-approval) |
+| 4     | New technology, another default, required rule, removal, the rules on this page, and every MAJOR [version](#versions)                               | Level 3, an issue or a request of the owner, an ADR, and the owner's decision                           |
 
 - **Dependabot** writes its own text, so its pull requests have no form and no checklist. Read the release
   notes, and wait for the CI.
-- **CI reads the changed files.** It asks for level 3 or higher when a script, a schema, a lint rule, a hook, or a
-  workflow changes, and for level 4 when an ADR is new or removed. It checks the form of the text, and warns
-  about the changes that only a person can judge.
-- **An urgent security fix** can merge before its review, when the owner says so. The review follows, and each
-  finding gets another pull request.
+- **CI reads what changed.** It asks for level 2 when a version changes in the code of a page, and for level 3 or higher when anything else changes there, or a script, a schema, a lint
+  rule, a hook, or a workflow changes. It asks for level 4 when an ADR is new or removed. It checks the form of the text, and warns about the changes that only a person can judge.
+- **The code of a page** is each block of code, and each short code with a space, such as `pnpm ci --prod`, in any page apart from the changelog, the decisions, and the research. The
+  commands of `stack.yaml` and the fields of `package.json` count too.
+- **Only its version changed** when the numbers of `1.2.3` changed, or the ones after an "@", and there are as many as before. Anything else is level 3, also the hash of an action, a
+  short tag of an image such as `postgres:18`, a date, and `a@1` in place of `a@1.2.3`, because a reader cannot see from the number alone what it runs.
+- **A step of the migration guide with a command** enters with the change that needs it, and not with the release. So one review reads both.
+- **An urgent security fix** can merge before its review, when the owner says so. CI stays red, because no text can show what the owner said. Only the owner lifts the protection of `main`
+  for that merge, in the settings of GitHub, and puts it back. An agent never does it. The review follows, and each finding gets another pull request.
 
 ## Before you open a pull request
 
@@ -108,12 +112,16 @@ A build, lint, or test tool must also be measurably faster without losing correc
 - **A review is of one commit** of the pull request. After it, add commits, and do not amend or rebase the one that was read. Say what changed.
 - **Nobody decides that their own change needs no other read.** A later change in the behaviour, the security, a permission, a rule of this repository, or a text
   that an agent obeys is read again, only that part. CI asks for it for the files in `READ_AGAIN` of
-  [`pull-request.mjs`](../scripts/lib/pull-request.mjs). List any other change in the section, such as a typo in a page or the words of the owner in a decision,
+  [`pull-request.mjs`](../scripts/lib/pull-request.mjs), and for each page whose code changed, also only in its version. List any other change in the section, such as a typo in a page or the words of the owner in a decision,
   so that the owner can ask for a read too.
-- An urgent security fix that merges before its review has the line `Urgent security fix:` with a link to the words of the owner, in place of the report.
 - Only the owner approves pull requests. Nobody approves their own.
 - The owner's own pull request also needs a green CI. It is the only one that merges without an approval,
   because GitHub does not let an author approve.
+
+## Changing these rules
+
+- A new rule says in its ADR which failure it prevents, what shows that it works, and what it costs the people who follow it.
+- Every six months, and before a MAJOR version, the owner looks at what each rule caught, which the public reports say, and decides which ones leave. The next time is 2027-07-01.
 
 ## Agents and AI
 

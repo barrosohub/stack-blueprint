@@ -8,6 +8,7 @@ tier: 3
 # ADR-052: Contribution Rules Grow With the Risk
 
 - **Status:** Accepted (`2026-12-26`)
+- **Updated by:** [ADR-068](0042-commands-in-pages.md), the levels
 - **Related:** [CONTRIBUTING](../../.github/CONTRIBUTING.md), [security policy](../../.github/SECURITY.md),
   [ADR-050](0024-manifesto.md)
 

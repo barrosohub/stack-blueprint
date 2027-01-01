@@ -11,6 +11,7 @@ tier: 3
 - **Decided by:** the owner, on `2026-12-31`: "sim, aprovo a ADR-066, pode publicar e fazer o merge", after a proposal with the points below, which came from an outside reading by a model
   of another company. Written by Claude Code with Claude Opus 5.6
 - **Updates:** [ADR-065](0039-independent-evidence.md), point 4
+- **Updated by:** [ADR-068](0042-commands-in-pages.md), point 5
 - **Related:** [ADR-052](0026-contribution-levels.md)
 
 ## Context
