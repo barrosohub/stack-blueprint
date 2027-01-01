@@ -47,6 +47,10 @@
             "$ref": "#/$defs/strings"
           },
           "forbidden_capabilities": { "$ref": "#/$defs/strings" },
+          "unneeded_capabilities": {
+            "description": "Capabilities that an expected profile brings, and that this project does not need. An answer that lists one itself fails.",
+            "$ref": "#/$defs/strings"
+          },
           "required_checks": { "$ref": "#/$defs/strings" }
         }
       }

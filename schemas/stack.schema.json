@@ -225,6 +225,9 @@
         "vitest": {
           "$ref": "#/$defs/packageSpec"
         },
+        "testing_library": {
+          "$ref": "#/$defs/packageSpec"
+        },
         "playwright": {
           "$ref": "#/$defs/packageSpec"
         },
@@ -1463,6 +1466,12 @@
           "$ref": "#/$defs/version"
         },
         "resolvers_current": {
+          "$ref": "#/$defs/version"
+        },
+        "dom_current": {
+          "$ref": "#/$defs/version"
+        },
+        "jest_dom_current": {
           "$ref": "#/$defs/version"
         },
         "client_current": {

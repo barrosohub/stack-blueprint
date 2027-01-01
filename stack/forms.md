@@ -12,24 +12,24 @@ tier: 1
 | Attribute   | Value                                            |
 | ----------- | ------------------------------------------------ |
 | Role        | Form state management (performant, uncontrolled) |
-| Min Version | ≥7.55 (`7.93.0`)                                 |
+| Min Version | ≥7.55 (`7.93.0`, `@hookform/resolvers 7.0.13`)   |
 | Status      | ✅ Core                                          |
-| Install     | `pnpm add react-hook-form`                       |
+| Install     | `pnpm add react-hook-form @hookform/resolvers`   |
 
 ## Zod
 
 | Attribute   | Value                                            |
 | ----------- | ------------------------------------------------ |
 | Role        | Schema validation with TypeScript type inference |
-| Min Version | ≥4.6.6 (`4.6.7`, `@hookform/resolvers 7.0.13`)   |
+| Min Version | ≥4.6.6 (`4.6.7`)                                 |
 | Status      | ✅ Core                                          |
-| Install     | `pnpm add zod @hookform/resolvers`               |
+| Install     | `pnpm add zod`                                   |
 
 ## Rules
 
 - **Any form with 2+ fields** MUST use React Hook Form + Zod
 - RHF handles state; Zod handles validation with type inference
-- Use `@hookform/resolvers/zod` to integrate
+- Use `@hookform/resolvers/zod` to integrate them. Without a form, such as in a Worker, install only `zod`
 - Zod schemas also validate API responses, URL params, env vars
 - NEVER add Formik — React Hook Form is the standard
 - **In a project that exists,** a library that works can stay. When [`stack.yaml`](../stack.yaml) bans it, the owner records a [decision](../guides/agent-consumption.md#decisions).

@@ -24,10 +24,10 @@ web:
     loose: { current: 3.1.0, install: loose }
   alpha: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "alpha @alpha/types" }
   caret: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: caret@^2.4.0 }
-  exact: { min: ">=2.3.0 <3.0.0", current: 2.4.1, install: "--save-exact exact@2.4.1 @exact/react@1.0.0" }
+  exact: { min: ">=2.3.0 <3.0.0", current: 2.4.1, react_current: 1.0.0, install: "--save-exact exact@2.4.1 @exact/react@1.0.0" }
   pair: { current: "api 1.10.0; sdk-trace 3.2.0", install: "@pair/api@~1.10.0 @pair/sdk-trace@^3.2.0" }
   plugin: { current: 1.0.5, resolvers_current: 7.0.1, install: "plugin @form/resolvers" }
-  kit: { current: 4.2.0, init: pnpm dlx started@4.2.0 init, alternatives: pnpm dlx started@4.2.0 init --other }
+  kit: { current: 4.2.0, init: pnpm dlx started@4.2.0 init, alternatives: pnpm dlx started@4.2.0 init --base other }
   safe: { min: ">=6.2.1 <7.0.0", current: 6.5.0, install: safe, note: "6.2.1 fixes GHSA-aaaa-bbbb-cccc, in the reader." }
   shared: { current: 5.0.0, install: shared }
   storybook: { min: ">=11.0.0 <12.0.0", current: 11.0.5, install: "storybook @storybook/react-vite @storybook/addon-a11y" }
@@ -66,6 +66,8 @@ function changed(values, stack = read()) {
 
 equal(valueFailures(read()), []);
 
+const unread = (path, word) =>
+  `${path}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters manifest-packages.mjs`;
 const tested = (command, version) =>
   `the command has ${command}, and ${version} is the tested version`;
 for (const [values, ...messages] of [
@@ -212,10 +214,65 @@ for (const [values, ...messages] of [
     { "web.scan.run": "scanner@1.8.0" },
     `web.scan.run: ${tested("scanner@1.8.0", "1.9.0")}`,
   ],
+  // A word that is no package and no known option would leave the command without a check, so it is refused. An outside review found the
+  // quotes, and the other forms came from the same question: what else disappears?
+  ...[
+    "'example.com/a/api/v2@v2.3.9'",
+    '"example.com/a/api/v2@v2.3.9"',
+    "\u2018example.com/a/api/v2@v2.3.9\u2019",
+    "`example.com/a/api/v2@v2.3.9`",
+    "https://example.com/a/api/v2@v2.3.9",
+    "(example.com/a/api/v2@v2.3.9)",
+    "{example.com/a/api/v2}@v2.3.9",
+    "example.com/a/api/v2@@v2.3.9",
+    "example.com/a/api/v2\\@v2.3.9",
+    "example.com/a/api/v2\u200b@v2.3.9",
+    "example.com/a/api/v2:v2.3.9",
+    "example.com/a/api/v2#v2.3.9",
+    "--package=example.com/a/api/v2@v2.3.9",
+    "$MODULE",
+  ].map((word) => [
+    { "go.modules.api.install": word },
+    unread("go.modules.api.install", word),
+  ]),
+  ...[
+    // The word that is wrong comes after one that is right, before it, or far from its name.
+    [
+      "example.com/a/api/v2@v2.4.1 'example.com/b@v1.0.0'",
+      "'example.com/b@v1.0.0'",
+    ],
+    ["-u example.com/a/api/v2@v2.4.1", "-u"],
+    ["example.com/a/api/v2 @v2.3.9", "@v2.3.9"],
+    ["example.com/a/api/v2 v2.3.9", "v2.3.9"],
+    ["example.com/a/api/v2 2.3", "2.3"],
+    // An option with a value takes one word, and that word is not a package with a version.
+    ["example.com/a/api/v2@v2.4.1 --features", "--features"],
+    ["example.com/a/api/v2@v2.4.1 --features b@v1.0.0", "--features"],
+  ].map(([command, word]) => [
+    { "go.modules.api.install": command },
+    unread("go.modules.api.install", word),
+  ]),
+  // Every field with a command, and not only the one that somebody tried.
+  ...["init", "alternatives", "plugins", "scaffold", "theme_install"].map(
+    (key) => [
+      { [`web.kit.${key}`]: "pnpm dlx 'started@4.2.0' init" },
+      unread(`web.kit.${key}`, "'started@4.2.0'"),
+    ],
+  ),
+  [
+    { "host.two.tooling": "'deployer'" },
+    unread("host.two.tooling", "'deployer'"),
+  ],
+  // A version of a package that no entry tested.
+  [
+    { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
+    "web.alpha.install: the command has @alpha/types@^1.0.0, and no entry has the tested version of @alpha/types",
+  ],
   // Each tested version is of a package that the entry names, and a crate has the name of its entry.
   [
     { "web.pair.current": "apy 1.10.0; sdk-trace 3.2.0" },
     'web.pair.current: no package of this entry has the name "apy"',
+    "web.pair.install: the command has @pair/api@~1.10.0, and no entry has the tested version of @pair/api",
   ],
   [
     { "web.plugin.install": "plugin" },
@@ -262,7 +319,10 @@ for (const values of [
   { "web.alpha.current": "2.99.9" },
   // Ordinary updates.
   { "web.caret.current": "2.9.0" },
-  { "web.exact.current": "2.5.0", "web.exact.install": "exact@2.5.0" },
+  {
+    "web.exact.current": "2.5.0",
+    "web.exact.install": "--save-exact exact@2.5.0 @exact/react@1.0.0",
+  },
   { "web.safe.min": ">=7.0.0 <8.0.0", "web.safe.current": "7.0.1" },
   {
     "rust.crates.zero.min": ">=0.9.0 <0.10.0",
@@ -279,14 +339,23 @@ for (const values of [
   { "web.caret.install": "caret@2" },
   { "web.caret.install": "caret@>=2.4.0,<2.9" },
   { "web.caret.install": "caret@>=2.4.0,<=2.99.0" },
-  { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
+  // The same command with the options that the file uses, in another order, and with more spaces.
+  { "web.exact.install": "exact@2.4.1  @exact/react@1.0.0 --save-exact" },
+  {
+    "rust.crates.one.install":
+      "one@1 --no-default-features --features json,tls-rustls --dev",
+  },
+  { "web.kit.init": "pnpm dlx started@4.2.0 init --base base --preset nova" },
+  { "web.kit.alternatives": "started@4.2.0 --base a | started@4.2.0 --base b" },
+  { "web.kit.dlx": "pnpm dlx <package>@<validated-major> <command>" },
+  // A text that is no command can have any word.
+  { "web.alpha.role": 'It\'s "fast" (v2) & small' },
   { "web.kit.scaffold": "pnpm create started@9.9.9" },
   { "web.pair.install": "@pair/sdk-trace@^3.0.0 @pair/api@^1.0.0" },
   // The name at the end wins over the same word in the middle, and "_" is "-" in a crate and in a package of Python.
   { "rust.crates.two_words": { current: "1.0.0", install: "two_words@1" } },
   {
-    "web.plugin.install":
-      "plugin @form/resolvers-old@^1.0.0 @form/resolvers@^7.0.0",
+    "web.plugin.install": "plugin @form/resolvers-old @form/resolvers@^7.0.0",
   },
   {
     "python.packages.two-words": {

@@ -652,6 +652,7 @@
         "electron",
         "tauri"
       ],
+      "unneeded_capabilities": ["react", "vite"],
       "required_checks": ["typecheck", "lint", "test:unit", "build"]
     },
     {

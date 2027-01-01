@@ -8,7 +8,7 @@ import YAML from "yaml";
 import { SAFE_START } from "./lib/release-addresses.mjs";
 import { decisionRows, readDecisions } from "./lib/decision-records.mjs";
 import { titleInHeader } from "./lib/markdown.mjs";
-import { kindProblems, pagesByKind } from "./lib/page-kinds.mjs";
+import { kindProblems, notFiles, pagesByKind } from "./lib/page-kinds.mjs";
 import { oldAddresses } from "./lib/page-names.mjs";
 import { withVersionTables } from "./lib/version-tables.mjs";
 
@@ -54,12 +54,14 @@ function at(path) {
   return value;
 }
 
-// Technology, stack.yaml path, and when it applies. Versions come from the path.
+// Technology, stack.yaml path, and when it applies. Versions come from the path. "Always" is also for a Worker or an API in TypeScript with no
+// page, which reads this guide too.
 const frontendTechnologies = [
   ["TypeScript", "core.typescript", "Always"],
-  ["React", "core.react", "Always"],
-  ["Vite", "build.vite", "Always"],
+  ["React", "core.react", "React code"],
+  ["Vite", "build.vite", "React code, or a web page"],
   ["Vitest", "test.vitest", "Always"],
+  ["Testing Library", "test.testing_library", "Tests of React components"],
   ["pnpm", "tooling.pnpm", "Always"],
   ["Oxlint", "quality.oxlint", "Always"],
   ["Prettier", "quality.prettier", "Always"],
@@ -81,7 +83,7 @@ const frontendTechnologies = [
   ["Lexical", "content.lexical", "Rich text"],
   ["Prisma", "data_access.prisma", "Relational data on a server or edge"],
   ["Better Auth", "auth.better_auth", "Login"],
-  ["Sentry", "observability.sentry", "Production errors"],
+  ["Sentry", "observability.sentry", "Production errors of a React app"],
   ["Storybook", "test.component_platform.storybook", "Shared components"],
   ["Electron", "targets.electron", "Desktop app"],
   ["vite-plugin-pwa", "targets.pwa", "Installable or offline app"],
@@ -356,7 +358,10 @@ function linkTo(path) {
 
 const titles = (directory) => pagesOf(directory).map(linkTo).join("\n");
 
-const misplaced = kindProblems([...pagesOf("stack"), ...pagesOf("templates")]);
+const misplaced = [
+  ...notFiles(root),
+  ...kindProblems([...pagesOf("stack"), ...pagesOf("templates")]),
+];
 if (misplaced.length > 0) {
   console.error(misplaced.map((problem) => `- ${problem}`).join("\n"));
   process.exit(1);
@@ -470,7 +475,7 @@ page for the layer you are changing.
 
 ## Start here
 
-- [Frontend guide](agents/frontend.md): rules, defaults, versions, and profiles
+- [Frontend guide](agents/frontend.md): rules, defaults, versions, and profiles for React, and for TypeScript with no user interface
 - [Rust guide](agents/rust.md): the same for Rust APIs, tools, and libraries
 - [Go guide](agents/go.md): the same for Go, the second choice for a backend
 - [Python guide](agents/python.md): the same for Python, for work that depends on its libraries

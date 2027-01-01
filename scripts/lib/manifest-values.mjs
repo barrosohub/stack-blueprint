@@ -11,6 +11,7 @@ import {
   packagesIn,
   registryOf,
   testedOf,
+  unreadWordsOf,
 } from "./manifest-packages.mjs";
 
 const isBelow = (a, b) => compareSemver(a, b) < 0;
@@ -143,11 +144,28 @@ function packageFailures(entries) {
           );
     }
 
-  for (const [path, entry] of entries)
+  for (const [path, entry] of entries) {
+    const unread = unreadWordsOf(entry);
+    failures.push(
+      ...unread.map(
+        ({ key, word }) =>
+          `${path}.${key}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters manifest-packages.mjs`,
+      ),
+    );
+    // Without that word, the other ones of the entry can look wrong.
+    if (unread.length > 0) continue;
     for (const [key, value] of commandsOf(entry)) {
       for (const { text, name, spec } of packagesIn(value)) {
         const tested = known.get(idOf(path, name));
-        if (!spec || !tested) continue;
+        if (!spec) continue;
+        if (!tested) {
+          // The program that starts a project is not a part of it, so it has no entry.
+          if (/(?:^|_)install$/.test(key))
+            failures.push(
+              `${path}.${key}: the command has ${text}, and no entry has the tested version of ${name}`,
+            );
+          continue;
+        }
         const accepted = rangeOf(spec, registryOf(path));
         if (!accepted) {
           const form = formOf(registryOf(path), name, tested.version);
@@ -176,6 +194,7 @@ function packageFailures(entries) {
           );
       }
     }
+  }
   return failures;
 }
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The guide for web projects told a Worker or an API in TypeScript to install React, Vite, and the libraries that test React components.** The
+  [table](agents/frontend.md#technologies) said "Always" for them. Now it says when each one applies, Testing Library has its own row, and `@hookform/resolvers`
+  comes with React Hook Form and not with Zod. If an agent added them to a project with no user interface, and nothing imports them, you can remove them. The checker did not change.
+
 ## [4.15.1] — 2026-12-31
 
 ### Fixed

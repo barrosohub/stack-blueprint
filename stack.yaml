@@ -85,8 +85,14 @@ test:
   vitest:
     min: ">=5.0.5 <6.0.0"
     current: "5.1.2"
-    install: "vitest @testing-library/react @testing-library/dom @testing-library/jest-dom"
-    note: "Vitest 5 requires Vite >=6.4.0 and Node.js >=22.12.0; minimum 5.0.5 excludes CVE-2026-112948. @testing-library/jest-dom 8 requires Vitest 5 and @testing-library/dom >=10."
+    install: "vitest"
+    note: "Vitest 5 requires Vite >=6.4.0 and Node.js >=22.12.0; minimum 5.0.5 excludes CVE-2026-112948."
+  testing_library:
+    current: "16.3.3"
+    dom_current: "10.4.2"
+    jest_dom_current: "8.0.0"
+    install: "@testing-library/react @testing-library/dom @testing-library/jest-dom"
+    note: "Only to test React components. @testing-library/jest-dom 8 requires Vitest 5 and @testing-library/dom >=10."
   playwright:
     status: "required-for-user-facing-deployed-apps"
     min: ">=1.61.0 <2.0.0"
@@ -292,12 +298,12 @@ forms:
   react_hook_form:
     min: ">=7.55.0 <8.0.0"
     current: "7.93.0"
-    install: "react-hook-form"
+    resolvers_current: "7.0.13"
+    install: "react-hook-form @hookform/resolvers"
   zod:
     min: ">=4.6.6 <5.0.0"
     current: "4.6.7"
-    resolvers_current: "7.0.13"
-    install: "zod @hookform/resolvers"
+    install: "zod"
     note: "4.6.6 fixes GHSA-mrhx-c7xc-m3w5: a large array without a length limit could use all the memory. Give arrays from outside a .max()."
 
 data_access:

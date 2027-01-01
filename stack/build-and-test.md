@@ -91,12 +91,13 @@ See [templates/vite.config.md](../templates/vite.config.md) for full config.
 
 ## Vitest 5
 
-| Attribute   | Value                                                                                      |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| Role        | Unit + integration testing                                                                 |
-| Min Version | ≥5.0.5 (`5.1.2`)                                                                           |
-| Status      | ✅ Core                                                                                    |
-| Install     | `pnpm add -D vitest @testing-library/react @testing-library/dom @testing-library/jest-dom` |
+| Attribute            | Value                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| Role                 | Unit + integration testing                                                               |
+| Min Version          | ≥5.0.5 (`5.1.2`)                                                                         |
+| Status               | ✅ Core                                                                                  |
+| Install              | `pnpm add -D vitest`                                                                     |
+| For React components | also `pnpm add -D @testing-library/react @testing-library/dom @testing-library/jest-dom` |
 
 ### Why Vitest
 

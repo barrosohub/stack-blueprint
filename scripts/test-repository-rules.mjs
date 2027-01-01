@@ -1,6 +1,6 @@
 // Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, sibling rules, addresses
 // of a release, bans, and gaps.
-import { deepStrictEqual as equal, match } from "node:assert";
+import { deepStrictEqual as equal, match, ok } from "node:assert";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -634,16 +634,36 @@ await withRepositoryCopy(({ copy, run }) => {
       version: "0.0.1",
     }),
   );
-  const { status, stderr } = run("check-blueprint.mjs");
-  equal(status, 1, stderr);
-  for (const expected of [
-    /^- Version drift: /m,
+  const folders = [
     /^- stack\/web: this is a folder or a link/m,
     /^- templates\/linked: this is a folder or a link/m,
-  ])
-    match(stderr, expected);
-  equal(/^\s+at /m.test(stderr), false, stderr);
+  ];
+  const before = index();
+  for (const [{ status, stderr }, expected] of [
+    [run("check-blueprint.mjs"), [/^- Version drift: /m, ...folders]],
+    // The generator alone said that all was well, without the page.
+    [run("generate-agent-entrypoints.mjs", "--check"), folders],
+    [generate(), folders],
+  ]) {
+    equal(status, 1, stderr);
+    for (const message of expected) match(stderr, message);
+    equal(/^\s+at /m.test(stderr), false, stderr);
+  }
+  equal(index(), before);
 });
+
+// A Worker with no page reads the frontend guide too, so a row that says "Always" cannot install what only React or a page needs.
+const rowsForAll = readFileSync(resolve(root, "agents/frontend.md"), "utf8")
+  .split("\n")
+  .map((line) => line.split("|").map((cell) => cell.trim()))
+  .filter((cells) => cells.at(-3) === "Always");
+ok(rowsForAll.length > 3, "the guide has rows for every project");
+equal(
+  rowsForAll
+    .map((cells) => cells.at(-2))
+    .filter((install) => /\b(?:react|vite|dom|css|ui)\b/.test(install)),
+  [],
+);
 
 await withRepositoryCopy(({ copy, run }) => {
   // The check reads the values of stack.yaml, and not how somebody wrote them. A page with another version of a package that only has a
