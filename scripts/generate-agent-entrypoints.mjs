@@ -168,6 +168,14 @@ commands exist.`,
 };
 
 function table(headers, rows) {
+  const broken = rows.flat().filter((cell) => /[|\n]/.test(cell));
+  if (broken.length > 0) {
+    for (const cell of broken)
+      console.error(
+        `- ${JSON.stringify(cell)}: a cell of a table has no bar and no line break`,
+      );
+    process.exit(1);
+  }
   const line = (cells) => `| ${cells.join(" | ")} |`;
   const widths = headers.map((header, column) =>
     Math.max(3, header.length, ...rows.map((row) => row[column].length)),

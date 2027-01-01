@@ -259,6 +259,13 @@ for (const [values, ...messages] of [
     ["example.com/a/api/v2/v2.3.9", "example.com/a/api/v2/v2.3.9"],
     ["example.com/a/api/v2-v2.3.9", "example.com/a/api/v2-v2.3.9"],
     ["api-2.3.9.tgz", "api-2.3.9.tgz"],
+    ["example.com/a/api/v2 2-3-9", "2-3-9"],
+    ["example.com/a/api/v2 v2-rc1", "v2-rc1"],
+    ["example.com/a/api/v2 latest", "latest"],
+    // It also hides as the value of an option, and a command without a package says nothing.
+    ["example.com/a/api/v2 --features v2.3.9", "--features v2.3.9"],
+    [" ", " "],
+    ["--dev", "--dev"],
     // A line break or a bar would also break the table of the guide.
     ["example.com/a/api/v2@v2.4.1\n", "example.com/a/api/v2@v2.4.1\n"],
     ["example.com/a/api/v2@v2.4.1 | other", "|"],
@@ -289,6 +296,10 @@ for (const [values, ...messages] of [
     { [`web.kit.${key}`]: "other@1.0.0" },
     untested(`web.kit.${key}`, "other", "1.0.0"),
   ]),
+  [
+    { "rust.crates.zero.install": "zero@0.8 h2@0.4" },
+    "rust.crates.zero.install: the command has h2@0.4, and no entry has the tested version of h2. Give it an entry",
+  ],
   // The version in `tooling` is the one of `tooling_current`. Before, the text of the field was the name, and nothing compared them.
   [
     {
@@ -304,7 +315,7 @@ for (const [values, ...messages] of [
   ],
   // A text that the guides show, with marks around the package.
   [
-    { "web.caret.role": "Start with (`caret@^1.0.0`)." },
+    { "web.caret.role": "Add (`other@1,caret@^1.0.0`)." },
     `web.caret.role: ${tested("caret@^1.0.0", "2.4.1")}`,
     "web.caret.role: caret@^1.0.0 accepts a version below >=2.3.0 <3.0.0",
   ],
@@ -383,7 +394,7 @@ for (const values of [
   { "web.exact.install": "exact@2.4.1  @exact/react@1.0.0 --save-exact" },
   {
     "rust.crates.one.install":
-      "one@1 --no-default-features --features json,dep:tls-1.3,c++ --dev",
+      "one@1 --no-default-features --features json,dep:tls,tls/full,c++ --dev",
   },
   { "web.kit.init": "pnpm dlx started@4.2.0 init --base base --preset nova" },
   { "web.kit.alternatives": "started@4.2.0 --base a | started@4.2.0 --base b" },
@@ -394,6 +405,10 @@ for (const values of [
   { "web.kit.dlx": "pnpm dlx <package>@<validated-major> <command>" },
   // A text that is no command can have any word.
   { "web.alpha.role": 'It\'s "fast" (v2) & small' },
+  {
+    "web.caret.role":
+      "[caret@^2.4.0](https://example.com/caret@1.0.0), **caret@^2.4.1**.",
+  },
   { "web.kit.scaffold": "pnpm create started@9.9.9" },
   { "web.pair.install": "@pair/sdk-trace@^3.0.0 @pair/api@^1.0.0" },
   // The name at the end wins over the same word in the middle, and "_" is "-" in a crate and in a package of Python.

@@ -43,16 +43,19 @@ function readCommand(command) {
     if (OPTIONS.has(text) || OTHER_WORDS.test(text)) continue;
     if (OPTIONS_WITH_A_VALUE.has(text)) {
       const value = words[++index] ?? "";
-      if (!/^\w[\w+,./:-]*$/.test(value))
-        unread.push(`${text} ${value}`.trim());
+      if (!/^\w[\w+,/:-]*$/.test(value)) unread.push(`${text} ${value}`.trim());
       continue;
     }
     const [, name, version, range] =
       text.match(
         /^((?:@[\w.-]+\/)?\w[\w./-]*)(?:\[[\w,-]+\])?(?:@([^\s@]+)|([!=<>~].*))?$/,
       ) ?? [];
-    // No package has a version in its name, such as `vite 8.0.0` after a space, `a/b/v3.10.0`, or `vite 8.x`.
-    if (!name || /^v?\d+$|\d\.(?:\d|x)/i.test(name)) {
+    // A version, or a tag, that lost its package, and one in a name, such as `a/b/v3.10.0`. A module such as github.com/go-gl/glfw/v3.3/glfw
+    // would need an exception here.
+    if (
+      !name ||
+      /^v?\d+(?:$|[._-])|\d\.(?:\d|x)|^(?:latest|next)$/i.test(name)
+    ) {
       unread.push(text);
       continue;
     }
@@ -60,6 +63,8 @@ function readCommand(command) {
     const start = words[index - 1] === "create" ? "create-" : "";
     packages.push({ text, name: `${start}${name}`, spec: version ?? range });
   }
+  // An option alone, or a space, tells nobody what to install.
+  if (packages.length === 0 && unread.length === 0) unread.push(command);
   return { packages, unread };
 }
 
@@ -158,16 +163,14 @@ export const unreadWordsOf = (entry) =>
       ),
     );
 
-/** The packages that a field names. In a text, quotes and other marks can be around each one. */
+const PINNED_IN_TEXT =
+  /(?<![\w/@.-])(?:@[\w.-]+\/)?\w[\w./-]*(?:\[[\w,-]+\])?(?:@(?:[v^~=<>]*\d+(?:\.\w+)*|latest|next)|[!=<>~]=\d+(?:\.\w+)*)/g;
+
+/** The packages that a field names. In a text, any mark can be around each one, and only the ones with a version count. */
 export const packagesOfField = (key, value) =>
-  packagesIn(
-    isCommandField(key)
-      ? value
-      : value
-          .split(/\s+/)
-          .map((word) => word.replace(/^[^\w@]+|[^\w\]*]+$/g, ""))
-          .join(" "),
-  );
+  isCommandField(key)
+    ? packagesIn(value)
+    : (value.match(PINNED_IN_TEXT) ?? []).flatMap(packagesIn);
 
 /** Each package that a command of the file names with a whole version, such as `ai@7.1.20` or `vite@^8.3.7`. */
 export const pinnedPackages = (stack) =>

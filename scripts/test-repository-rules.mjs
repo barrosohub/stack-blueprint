@@ -623,6 +623,20 @@ await withRepositoryCopy(({ copy, run }) => {
   equal(generate().stderr, "");
   match(index(), /### Go\n\n[^#]*\(stack\/go-dates\.md\)/);
 
+  // A text with a bar or a line break would break its row, and a reader would see another version in the column.
+  const source = readFileSync(copy("stack.yaml"), "utf8");
+  for (const role of ['"HTTP | framework"', '"HTTP\\nframework"']) {
+    writeFileSync(
+      copy("stack.yaml"),
+      source.replace(/(?<=  axum:\n +role: ).*/, role),
+    );
+    const { status, stderr } = generate();
+    equal(status, 1, stderr);
+    match(stderr, /^- .*HTTP.*: a cell of a table/m);
+    equal(/^\s+at /m.test(stderr), false, stderr);
+  }
+  writeFileSync(copy("stack.yaml"), source);
+
   // A folder, and a link to one, together with what was already wrong.
   mkdirSync(copy("stack/web"));
   renameSync(copy("stack/go-dates.md"), copy("stack/web/dates.md"));
@@ -668,7 +682,8 @@ equal(
   rows
     .filter(
       ([, , , , when, install]) =>
-        /\breact\b/.test(install) && !/React|UI|Icons|components/.test(when),
+        /\b(?:react|vite)\b/.test(install) &&
+        !/React|UI|Icons|Styling|components|page|app/.test(when),
     )
     .map(([, name]) => name),
   [],

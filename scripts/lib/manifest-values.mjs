@@ -165,7 +165,11 @@ function packageFailures(all) {
           // The program that starts a project is not a part of it, so it has no entry.
           if (isCommandField(key) && key !== "scaffold")
             failures.push(
-              `${path}.${key}: the command has ${text}, and no entry has the tested version of ${name}. Add a field that ends in "_current", which starts in the schema`,
+              `${path}.${key}: the command has ${text}, and no entry has the tested version of ${name}. ${
+                registryOf(path) === "npm"
+                  ? 'Add a field that ends in "_current", which starts in the schema'
+                  : "Give it an entry"
+              }`,
             );
           continue;
         }
