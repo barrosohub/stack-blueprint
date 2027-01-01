@@ -18,6 +18,7 @@ import {
   oldDates,
   verdict,
 } from "./lib/external-links.mjs";
+import { changeOfCode } from "./lib/copied-code.mjs";
 import { anchors, links, parse } from "./lib/markdown.mjs";
 import { checklist, levelOf, review } from "./lib/pull-request.mjs";
 import "./lib/use-own-git.mjs";
@@ -27,7 +28,9 @@ const contributing = readFileSync(".github/CONTRIBUTING.md", "utf8");
 const questions = checklist(contributing);
 if (questions.length < 10) throw new Error("CONTRIBUTING.md has no checklist");
 
-const changed = (path, status = "M") => [{ status, path }];
+const changed = (path, status = "M", code = "nothing") => [
+  { status, path, code },
+];
 const page = changed("stack/tooling.md");
 const script = changed("scripts/check-blueprint.mjs");
 const adr = changed("docs/adr/0099-new-default.md", "A");
@@ -45,7 +48,13 @@ const complete = {
 };
 const commits = [`1234567${"a".repeat(33)}`, "b".repeat(40)];
 const failures = (body, files, after = []) =>
-  review({ body, files, questions, commits, filesAfter: () => after }).failures;
+  review({
+    body,
+    files,
+    questions,
+    commits,
+    filesAfter: () => after.flatMap((path) => changed(path)),
+  }).failures;
 
 // The form without an answer never passes, and a small change needs one line.
 equal(failures(form, page).length, 1);
@@ -98,6 +107,109 @@ equal(
   [],
 );
 
+// The code that people copy decides too, in any file: its version alone is level 2, and anything else is level 3.
+for (const path of ["guides/a.md", "README.md", "stack.yaml", "package.json"]) {
+  equal(levelOf(changed(path, "M", "more")).level, 3, path);
+  equal(levelOf(changed(path, "M", "version")).level, 2, path);
+  equal(levelOf(changed(path)).level, 1, path);
+}
+equal(levelOf(changed("agents/rust.md", "M", "more")).level, 1);
+match(
+  failures(text(2), changed("guides/a.md", "M", "more"))[0],
+  /level 3 .* command.* guides\/a\.md/,
+);
+match(
+  failures(text(1), changed("guides/a.md", "M", "version"))[0],
+  /level 2 .* version.* guides\/a\.md/,
+);
+equal(failures(text(2), changed("guides/a.md", "M", "version")), []);
+// The higher one wins, in any order.
+for (const files of [
+  ["version", "more"],
+  ["more", "version"],
+])
+  equal(
+    levelOf(files.flatMap((code) => changed("guides/a.md", "M", code))).level,
+    3,
+  );
+
+const fence = (code, language = "sh") =>
+  `Text.\n\n\`\`\`${language}\n${code}\n\`\`\`\n`;
+const change = (before, after, path = "guides/a.md") =>
+  changeOfCode(path, before, after);
+const start = fence("set -e\nnpx a@1.2.3 check --project b");
+for (const [name, after, from = start] of [
+  ["an argument", start.replace("--project b", "--project c")],
+  ["a new option", start.replace("check", "check --run")],
+  ["another program", start.replace("npx", "bunx")],
+  ["another package", start.replace("a@", "b@")],
+  ["a line that is gone", start.replace("set -e\n", "")],
+  ["another order", fence("npx a@1.2.3 check --project b\nset -e")],
+  ["a tag in place of a version", start.replace("1.2.3", "latest")],
+  ["a wider range", start.replace("a@", "a@^")],
+  ["a wider range of a part", "`pnpm add a@^8`", "`pnpm add a@8`"],
+  ["a comment that is now a command", start.replace("set", "# set")],
+  ["no block any more", "Text.\n"],
+  ["one more block", `${start}\n${fence("rm -r b")}`],
+  ["one more short command", `${start}\nRun \`npx a uninstall\`.\n`],
+  ["one more in HTML", `${start}\n<pre>npx a uninstall</pre>\n`],
+  ["one in HTML with empty lines", `${start}\n<code>\n\nnpx a b\n\n</code>\n`],
+  ["one in the middle of a text", `${start}\nRun <code>npx a</code> now.\n`],
+  ["one more in a list", `${start}\n1. Do it:\n\n       npx a uninstall\n`],
+  ["one in a table", `${start}\n| a |\n| - |\n| \`npx a b\` |\n`],
+])
+  equal(change(from, after), "more", name);
+for (const [name, after] of [
+  ["the words around it", start.replace("Text", "Clearer text")],
+  ["the words around a name in HTML", `${start}\n<b>Use <code>a</code></b>\n`],
+  ["the name of the language", start.replace("```sh", "```bash")],
+  ["the name of a tool", `${start}\nUse \`npx\`, and \`pnpm\`.\n`],
+  ["the date in the header", `---\nupdated: "2026-12-31"\n---\n\n${start}`],
+])
+  equal(change(start, after), "nothing", name);
+for (const [before, after] of [
+  [start, start.replace("1.2.3", "1.3.0")],
+  ["`pnpm add a@8`", "`pnpm add a@9`"],
+  ["`pnpm add a@^8.1 b`", "`pnpm add a@^9.0 b`"],
+  ["`a #v4.15.0 check`", "`a #v4.15.1 check`"],
+  [
+    fence('{ "blueprint_version": "4.15.0" }', "json"),
+    fence('{ "blueprint_version": "4.15.1" }', "json"),
+  ],
+  [fence("FROM node:26.1.0-slim"), fence("FROM node:26.2.0-slim")],
+])
+  equal(change(before, after), "version", after);
+// These look like a version, and change what the command does.
+for (const [before, after] of [
+  ["`serve --host 127.0.0.1`", "`serve --host 0.0.0.0`"],
+  ["`ping 10.0.0.1`", "`ping 10.0.0.2`"],
+  ["`run --cpus 0.5`", "`run --cpus 2.5`"],
+  ["`serve -p 8080:80`", "`serve -p 80:80`"],
+  ["`FROM node:26.1.0-slim`", "`FROM node:26.1.0-alpine`"],
+  [`\`uses: a/b@${"1".repeat(40)}\``, `\`uses: a/b@${"2".repeat(39)}a\``],
+])
+  equal(change(before, after), "more", after);
+equal(change("", start), "more");
+equal(change(start, ""), "more");
+// The record of the past teaches nobody what to run.
+for (const path of ["CHANGELOG.md", "docs/adr/0001-a.md", "docs/research/a.md"])
+  equal(change(start, "Text.\n", path), "nothing", path);
+
+// The commands of stack.yaml enter the guides, and the ones of package.json run here.
+const stack = (install, role = "a") =>
+  `web:\n  a: { role: "${role}", current: "1.2.3", install: "${install}" }\n`;
+const inStack = (before, after) => change(before, after, "stack.yaml");
+equal(inStack(stack("a@1.2.3"), stack("a@1.2.4")), "version");
+equal(inStack(stack("a@1.2.3"), stack("b@1.2.3")), "more");
+equal(inStack(stack("a@1.2.3"), stack("a@1.2.3 --dev")), "more");
+equal(inStack(stack("a"), stack("a", "another text")), "nothing");
+equal(inStack(stack("a"), "web: [\n"), "more");
+const inPackage = (before, after) =>
+  change(JSON.stringify(before), JSON.stringify(after), "package.json");
+equal(inPackage({ scripts: { a: "b" } }, { scripts: { a: "b c" } }), "more");
+equal(inPackage({ bin: { a: "b" } }, { bin: { a: "c" } }), "more");
+equal(inPackage({ version: "1.0.0" }, { version: "1.0.1" }), "nothing");
+
 // What only a person can tell is a warning, until the author chooses that level.
 const warnings = (level, path, status) =>
   review({
@@ -108,9 +220,10 @@ const warnings = (level, path, status) =>
   }).warnings.length;
 equal(warnings(1, "stack/tooling.md"), 0);
 for (const [path, level] of [
-  ["templates/ci.md", 3],
   ["profiles/rust.json", 3],
-  ["package.json", 3],
+  ["skills/a/SKILL.md", 3],
+  ["AGENTS.md", 3],
+  [".claude/skills/a/SKILL.md", 3],
   ["stack.yaml", 4],
   ["agent-contract.json", 4],
   ["MANIFESTO.md", 4],
@@ -187,27 +300,13 @@ for (const level of [3, 4]) {
     equal(ofReview(body, level), [], `${level} ${body}`);
 }
 
-// An urgent security fix merges before its review, when the owner said so. The log says it.
-const urgent = (body) =>
-  review({
-    body: text(3, { ...complete, "Independent review": body }),
-    files: script,
-    questions,
-    commits,
-    filesAfter: () => [],
-  });
-const allowed = urgent(
-  "**Urgent security fix:** https://github.com/a/b/issues/1#issuecomment-2",
-);
-equal([allowed.failures, allowed.warnings.length], [[], 1]);
-match(allowed.warnings[0], /before its review/);
-for (const body of [
-  "Urgent security fix: the owner said so.",
-  "It is not an urgent security fix: https://example.com/a",
-  "Urgent security fix: I think so.\n\nThe advisory: https://example.com/a",
-  "```\nUrgent security fix: https://example.com/a\n```",
+// No text lets a pull request merge before its review. The first line here had a "no" and a link, and the check read it as a yes.
+for (const words of [
+  "no, see https://github.com/a/b/pull/7#issuecomment-1",
+  "https://github.com/a/b/pull/7#issuecomment-1",
+  "the owner said so",
 ])
-  equal(urgent(body).failures.length > 0, true, body);
+  equal(ofReview(`Urgent security fix: ${words}`).length, 2, words);
 
 // Nobody decides that their own change to a protection needs no other read.
 const again = (...after) => failures(text(3, complete), script, after).length;
@@ -233,21 +332,24 @@ for (const path of [
   ...["CHANGELOG.md", "backlog/ROADMAP.md", "evals/README.md"],
 ])
   equal(again(path), 0, path);
+// Also in a page that is in no list, when somebody can copy what changed. Here the version counts too.
+for (const [code, problems] of [
+  ["more", 1],
+  ["version", 1],
+  ["nothing", 0],
+]) {
+  const { failures: found } = review({
+    body: text(3, complete),
+    files: script,
+    questions,
+    commits,
+    filesAfter: () => changed("guides/migration-paths.md", "M", code),
+  });
+  equal(found.length, problems, code);
+}
 match(
   failures(text(3, complete), script, ["scripts/a.mjs"])[0],
   /scripts\/a\.mjs changed after 1234567,/,
-);
-// An honest "no" does not turn the check off.
-match(
-  failures(
-    text(3, {
-      ...complete,
-      "Independent review": `${wasRead}\n${link}\nUrgent security fix: no`,
-    }),
-    script,
-    ["scripts/a.mjs"],
-  )[0],
-  /scripts\/a\.mjs changed after/,
 );
 // The small levels need no review, so they need no report.
 equal(failures(text(2), page), []);
@@ -393,6 +495,12 @@ try {
     match(run(reviewed(both), base, accent), /^0 [^]*Pull request text OK/);
   const words = commit({ "stack/d.md": "words\n" });
   match(run(reviewed(accent), base, words), /^0 [^]*Pull request text OK/);
+  // The same page with a command that somebody can copy, after the read and alone.
+  const copied = commit({ "stack/d.md": "words, and `rm -r a`\n" });
+  match(run(reviewed(accent), base, copied), /^1 [^]*stack\/d\.md changed/);
+  match(run(text(2), words, copied), /^1 [^]*level 3 .* stack\/d\.md/);
+  match(run(text(3, complete), words, copied), /^1 [^]*Commit read/);
+  git("reset", "--quiet", "--hard", words);
   // A script that the reviewer read, and that the author took away after it.
   git("rm", "--quiet", "scripts/ação.mjs");
   match(run(reviewed(accent), base, commit({})), /^1 [^]*ação\.mjs changed/);

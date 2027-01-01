@@ -216,8 +216,8 @@ A release is its own pull request:
 ```
 1. Choose the version from the entries under Unreleased and the "Versions" table
 2. Update blueprint_version and updated in stack.yaml
-3. Move the entries in CHANGELOG.md to the new version, write its section in guides/migration-paths.md, and
-   update backlog/ROADMAP.md
+3. Move the entries in CHANGELOG.md to the new version, finish its section in guides/migration-paths.md, and
+   update backlog/ROADMAP.md. A step with a command entered with its change. One that is new here makes the release level 3
 4. Find every other place with the old version, and change each one that is not history:
    git grep -nF '<old version>' -- ':!CHANGELOG.md' ':!llms*.txt' ':!agents' ':!skills/*/references/*'
 5. Give the new version to the header of each page whose text changed since the last release

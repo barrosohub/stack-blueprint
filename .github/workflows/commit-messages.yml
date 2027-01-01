@@ -49,6 +49,18 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
 
-      # In this job because the protection of `main` asks for it.
+      # The rules come from the base, so a pull request cannot make easier the ones that it must follow. In this job because the protection
+      # of `main` asks for it.
+      - name: Check out the rules of the base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Install the tooling of the base
+        run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: base
+
       - name: Check the text of the pull request
-        run: node scripts/check-pull-request.mjs
+        run: node base/scripts/check-pull-request.mjs

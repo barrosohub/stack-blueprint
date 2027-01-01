@@ -5,10 +5,13 @@ const GENERATED =
   /^(?:agents\/|llms(?:-full)?\.txt$|skills\/[^/]+\/references\/|pnpm-lock\.yaml$)/;
 const MACHINE =
   /^(?:scripts|schemas|eslint|oxlint|\.githooks|\.github\/workflows)\/|^(?:commitlint\.config\.js|\.github\/CODEOWNERS)$/;
+// What an agent obeys, in any folder, and the settings of its tools.
+const OBEYED =
+  /(?:^|\/)(?:AGENTS|CLAUDE|GEMINI)\.md$|^(?:docs\/agents|\.claude|\.agents|\.codex|\.vscode)\/|^\.mcp\.json$|^skills\/(?![^/]+\/references\/)/;
 // Only a person can tell the level of these changes, so they give a warning.
 const DOUBTS = [
-  [/^(?:templates|profiles)\//, 3, "changes more than text or a minimum"],
-  [/^package\.json$/, 3, "changes a command"],
+  [/^profiles\//, 3, "changes more than text or a minimum"],
+  [OBEYED, 3, "changes what an agent does"],
   [/^stack\.yaml$/, 4, "adds a technology or changes a default"],
   [
     /^(?:MANIFESTO\.md|agent-contract\.json|\.github\/CONTRIBUTING\.md)$/,
@@ -22,9 +25,7 @@ const DOUBTS = [
 const READ_AGAIN = [
   MACHINE,
   ...DOUBTS.map(([pattern]) => pattern),
-  // What an agent obeys, in any folder, and the settings of its tools.
-  /(?:^|\/)(?:AGENTS|CLAUDE|GEMINI)\.md$|^(?:docs\/agents|\.claude|\.agents|\.codex|\.vscode)\/|^\.mcp\.json$/,
-  /^skills\/(?![^/]+\/references\/)/,
+  /^(?:templates\/|package\.json$)/,
   // What decides which code runs, and what a test proves.
   /^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.betterleaksignore|evals\/scenarios\.json)$|^tests\//,
   /^\.github\/(?:actions\/|(?:dependabot\.yml|SECURITY\.md|PULL_REQUEST_TEMPLATE\.md)$)/,
@@ -36,8 +37,8 @@ const READ_AGAIN = [
 const shown = (path) => path.replace(/[^\p{L}\p{N} ./_@-]/gu, "?");
 
 /**
- * The lowest level that the changed files allow, and the doubts that only a person can settle.
- * @param {{ status: string, path: string }[]} files
+ * The lowest level that the changed files allow, and the doubts that only a person can settle. `code` is what `changeOfCode` says.
+ * @param {{ status: string, path: string, code?: "nothing" | "version" | "more" }[]} files
  */
 export function levelOf(files) {
   const doubts = files
@@ -57,8 +58,24 @@ export function levelOf(files) {
   );
   if (adr) return { level: 4, reason: "it adds or removes an ADR", doubts };
   const machine = files.find(({ path }) => MACHINE.test(path));
-  return machine
-    ? { level: 3, reason: `it changes ${shown(machine.path)}`, doubts }
+  if (machine)
+    return { level: 3, reason: `it changes ${shown(machine.path)}`, doubts };
+  const withCode = (change) =>
+    files.find(({ path, code }) => code === change && !GENERATED.test(path));
+  const command = withCode("more");
+  if (command)
+    return {
+      level: 3,
+      reason: `it changes a command, or another code that people copy, in ${shown(command.path)}`,
+      doubts,
+    };
+  const version = withCode("version");
+  return version
+    ? {
+        level: 2,
+        reason: `it changes a version in the code of ${shown(version.path)}`,
+        doubts,
+      }
     : { level: 1, doubts };
 }
 
@@ -161,25 +178,25 @@ function reviewProblems(section, commits, filesAfter) {
       'Independent review: write a line "Commit read: <commit>" for each read. The commit must be in this pull request.',
     ];
   }
-  const changed = filesAfter(last).filter((path) =>
-    READ_AGAIN.some((pattern) => pattern.test(path)),
-  );
+  const changed = filesAfter(last)
+    .filter(
+      ({ path, code }) =>
+        READ_AGAIN.some((pattern) => pattern.test(path)) ||
+        (code !== "nothing" && !GENERATED.test(path)),
+    )
+    .map(({ path }) => shown(path));
   if (changed.length > 0) {
     problems.push(
-      `Independent review: ${changed.map(shown).join(", ")} changed after ${last.slice(0, 7)}, here or in a merge of the base. Somebody must read that part, and the section has a line for it.`,
+      `Independent review: ${changed.join(", ")} changed after ${last.slice(0, 7)}, here or in a merge of the base. Somebody must read that part, and the section has a line for it.`,
     );
   }
   return problems;
 }
 
-// CONTRIBUTING lets the owner merge an urgent security fix before its review. The same line leads to the words of the owner, so "no" is no.
-const isUrgent = (section) =>
-  valuesOf("urgent security fix", section).some(hasReport);
-
 /**
  * Returns what is missing in the text, and what a person should look at. The text
  * comes from a stranger, so no message repeats it.
- * `commits` are the ones of the pull request, from the oldest to the newest, and `filesAfter` says what changed after one of them.
+ * `commits` are the ones of the pull request, from the oldest to the newest, and `filesAfter` gives the files that changed after one of them.
  */
 export function review({ body, files, questions, commits, filesAfter }) {
   const { level: declared, sections } = read(body);
@@ -208,11 +225,7 @@ export function review({ body, files, questions, commits, filesAfter }) {
     }
   }
   const report = sections.get("independent review");
-  if (report && isUrgent(report)) {
-    warnings.push(
-      "This merges before its review, because the text says that the owner allowed it. The review follows",
-    );
-  } else if (report && !isEmpty(report.text)) {
+  if (report && !isEmpty(report.text)) {
     failures.push(...reviewProblems(report, commits, filesAfter));
   }
   const answers = sections.get(CHECKLIST)?.items ?? [];
