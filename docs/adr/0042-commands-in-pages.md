@@ -1,14 +1,15 @@
 ---
 title: "ADR-068: A Command in a Page Is Code"
 version: "4.15.1"
-updated: "2026-12-31"
+updated: "2027-01-01"
 tier: 3
 ---
 
 # ADR-068: A Command in a Page Is Code
 
-- **Status:** Proposed (`2026-12-31`)
-- **Decided by:** nobody yet. Written by Claude Code with Claude Opus 5.6, for the owner to decide
+- **Status:** Accepted (`2027-01-01`)
+- **Decided by:** the owner, on `2027-01-01`: "sim, aprovo a ADR-068, pode publicar e fazer o merge", after a summary of the points below. Written by Claude Code with
+  Claude Opus 5.6
 - **Updates:** [ADR-052](0026-contribution-levels.md), the levels, and [ADR-066](0040-review-exemptions.md), point 5
 - **Related:** [ADR-065](0039-independent-evidence.md)
 
