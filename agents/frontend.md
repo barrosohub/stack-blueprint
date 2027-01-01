@@ -84,27 +84,27 @@ was verified with, not necessarily the newest one.
 | TypeScript         | `>=7.0.0 <8.0.0`    | 7.0.2   | Always                              | `typescript`                                                            |
 | React              | `>=19.2.9 <20.0.0`  | 19.3.1  | React code                          | `react react-dom`                                                       |
 | Vite               | `>=8.3.7 <9.0.0`    | 8.4.2   | React code, or a web page           | `vite`                                                                  |
-| Vitest             | `>=5.0.5 <6.0.0`    | 5.1.2   | Always                              | `vitest`                                                                |
-| Testing Library    | any                 | 16.3.3  | Tests of React components           | `@testing-library/react @testing-library/dom @testing-library/jest-dom` |
+| Vitest             | `>=5.0.5 <6.0.0`    | 5.1.2   | Always. Yarn also needs Vite for it | `vitest`                                                                |
+| Testing Library    | any                 | 16.3.3  | Tests of React components and hooks | `@testing-library/react @testing-library/dom @testing-library/jest-dom` |
 | pnpm               | `>=12.10.0 <13.0.0` | 12.29.0 | Always                              |                                                                         |
 | Oxlint             | `>=1.99.0 <2.0.0`   | 1.99.0  | Always                              | `oxlint oxlint-tsgolint`                                                |
 | Prettier           | any                 | 3.10.2  | Always                              | `prettier`                                                              |
-| TanStack Router    | `>=1.0.0 <2.0.0`    | 1.171.0 | Routing, default                    | `@tanstack/react-router @tanstack/react-router-devtools`                |
-| React Router       | `>=8.5.1 <9.0.0`    | 8.5.4   | Routing, or SSR                     | `react-router`                                                          |
+| TanStack Router    | `>=1.0.0 <2.0.0`    | 1.171.0 | Routing in React, default           | `@tanstack/react-router @tanstack/react-router-devtools`                |
+| React Router       | `>=8.5.1 <9.0.0`    | 8.5.4   | Routing in React, or SSR            | `react-router`                                                          |
 | Playwright         | `>=1.61.0 <2.0.0`   | 1.66.0  | Deployed UI                         | `@playwright/test`                                                      |
 | axe for Playwright | any                 | 4.14.1  | Deployed UI                         | `@axe-core/playwright`                                                  |
-| TanStack Query     | `>=5.60.0 <6.0.0`   | 5.108.7 | Server state                        | `@tanstack/react-query @tanstack/react-query-devtools`                  |
-| Zod                | `>=4.6.6 <5.0.0`    | 4.6.7   | Forms and external data             | `zod`                                                                   |
+| TanStack Query     | `>=5.60.0 <6.0.0`   | 5.108.7 | Server state in React               | `@tanstack/react-query @tanstack/react-query-devtools`                  |
+| Zod                | `>=4.6.6 <5.0.0`    | 4.6.7   | External data, and forms            | `zod`                                                                   |
 | MSW                | `>=3.0.0 <4.0.0`    | 3.0.10  | Tests against APIs                  | `msw`                                                                   |
-| Zustand            | `>=5.0.0 <6.0.0`    | 5.1.0   | Shared client state                 | `zustand`                                                               |
-| React Hook Form    | `>=7.55.0 <8.0.0`   | 7.93.0  | Forms                               | `react-hook-form @hookform/resolvers`                                   |
+| Zustand            | `>=5.0.0 <6.0.0`    | 5.1.0   | Shared client state in React        | `zustand`                                                               |
+| React Hook Form    | `>=7.55.0 <8.0.0`   | 7.93.0  | Forms in React                      | `react-hook-form @hookform/resolvers`                                   |
 | Base UI            | any                 | 1.9.0   | UI primitives, default              | `@base-ui/react`                                                        |
 | Tailwind CSS       | `>=4.0.0 <5.0.0`    | 4.3.5   | Styling                             | `tailwindcss @tailwindcss/vite`                                         |
 | Motion             | `>=15.0.0 <16.0.0`  | 15.0.2  | Drag, gestures, and springs         | `motion`                                                                |
 | date-fns           | `>=4.1.0 <5.0.0`    | 4.4.0   | Dates                               | `date-fns`                                                              |
 | Lucide             | any                 | 1.90.0  | Icons, default                      | `lucide-react`                                                          |
-| react-intl         | `>=12.0.0 <13.0.0`  | 12.2.3  | Translation                         | `react-intl@^12.2.3`                                                    |
-| Lexical            | any                 | 0.54.0  | Rich text                           | `lexical @lexical/react`                                                |
+| react-intl         | `>=12.0.0 <13.0.0`  | 12.2.3  | Translation in React                | `react-intl@^12.2.3`                                                    |
+| Lexical            | any                 | 0.54.0  | Rich text in React                  | `lexical @lexical/react`                                                |
 | Prisma             | `>=7.0.0 <8.0.0`    | 7.10.1  | Relational data on a server or edge | `prisma@^7.10.1 @prisma/client@^7.10.1`                                 |
 | Better Auth        | `>=1.7.16 <2.0.0`   | 1.7.30  | Login                               | `better-auth`                                                           |
 | Sentry             | `>=11.0.0 <12.0.0`  | 11.27.0 | Production errors of a React app    | `@sentry/react`                                                         |

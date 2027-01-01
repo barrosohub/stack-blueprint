@@ -30,28 +30,29 @@ const OPTIONS_WITH_A_VALUE = new Set([
   "--preset",
   "--template",
 ]);
-// Two commands in one field, a field of package.json, and a name that the reader fills in.
-const OTHER_WORDS = /^(?:\||packageManager:|<[\w-]+>(?:@<[\w-]+>)?)$/;
+// A field of package.json, and a name that the reader fills in.
+const OTHER_WORDS = /^(?:packageManager:|<[\w-]+>(?:@<[\w-]+>)?)$/;
 
-/** The packages of a command, and the words that are neither a package nor one of the words above. */
+/** The packages of a command, and the words that are neither a package nor one of the words above. Only a space is between two words. */
 function readCommand(command) {
-  const words = command.trim().split(/\s+/);
+  const words = command.split(" ").filter(Boolean);
   const packages = [];
   const unread = [];
   for (let index = 0; index < words.length; index++) {
     const text = words[index];
     if (OPTIONS.has(text) || OTHER_WORDS.test(text)) continue;
     if (OPTIONS_WITH_A_VALUE.has(text)) {
-      if (/^\w[\w,/-]*$/.test(words[index + 1] ?? "")) index++;
-      else unread.push(text);
+      const value = words[++index] ?? "";
+      if (!/^\w[\w+,./:-]*$/.test(value))
+        unread.push(`${text} ${value}`.trim());
       continue;
     }
     const [, name, version, range] =
       text.match(
         /^((?:@[\w.-]+\/)?\w[\w./-]*)(?:\[[\w,-]+\])?(?:@([^\s@]+)|([!=<>~].*))?$/,
       ) ?? [];
-    // A version alone lost its package.
-    if (!name || /^v?\d+(?:\.\d+)*$/.test(name)) {
+    // No package has a version in its name, such as `vite 8.0.0` after a space, `a/b/v3.10.0`, or `vite 8.x`.
+    if (!name || /^v?\d+$|\d\.(?:\d|x)/i.test(name)) {
       unread.push(text);
       continue;
     }
@@ -96,6 +97,7 @@ export function testedOf(path, entry) {
   const nameOf = ({ name }) => `-${name.replace(/[@/]+/g, "-")}-`;
   const withName = (label) =>
     (
+      packages.find(({ name }) => name.split("/").at(-1) === label) ??
       packages.find((one) => nameOf(one).endsWith(`-${label}-`)) ??
       packages.find((one) => nameOf(one).includes(`-${label}-`))
     )?.name;
@@ -110,7 +112,7 @@ export function testedOf(path, entry) {
           .split(" ")
           .reverse();
         const name = label
-          ? (entry[start] ??
+          ? (packagesIn(entry[start])[0]?.name ??
             packagesIn(entry[`${start}_install`])[0]?.name ??
             withName(label))
           : first;
@@ -141,15 +143,31 @@ export const commandsOf = (entry) =>
 
 // The fields that hold a command, or the names of packages. Any other field is a text, where a word can be anything.
 const COMMAND_FIELD =
-  /^(?:(?:.+_)?install|add|add_dev|alternatives|dlx|exec|init|package_manifest|plugins|provision_.+|scaffold|tooling)$/;
+  /^(?:(?:.+_)?install|add|add_dev|alternatives|dlx|exec|init|package_manifest|plugins|provision_.+|scaffold|tooling|types)$/;
+
+export const isCommandField = (key) => COMMAND_FIELD.test(key);
 
 /** The words of each command of an entry that nobody reads, with the field. A version can hide there, so none of them is right. */
 export const unreadWordsOf = (entry) =>
   commandsOf(entry)
-    .filter(([key]) => COMMAND_FIELD.test(key))
-    .flatMap(([key, command]) =>
-      readCommand(command).unread.map((word) => ({ key, word })),
+    .filter(([key]) => isCommandField(key))
+    .flatMap(([key, value]) =>
+      // Only this field has more than one command.
+      (key === "alternatives" ? value.split(" | ") : [value]).flatMap(
+        (command) => readCommand(command).unread.map((word) => ({ key, word })),
+      ),
     );
+
+/** The packages that a field names. In a text, quotes and other marks can be around each one. */
+export const packagesOfField = (key, value) =>
+  packagesIn(
+    isCommandField(key)
+      ? value
+      : value
+          .split(/\s+/)
+          .map((word) => word.replace(/^[^\w@]+|[^\w\]*]+$/g, ""))
+          .join(" "),
+  );
 
 /** Each package that a command of the file names with a whole version, such as `ai@7.1.20` or `vite@^8.3.7`. */
 export const pinnedPackages = (stack) =>

@@ -8,7 +8,9 @@ import {
 import {
   commandsOf,
   entriesOf,
+  isCommandField,
   packagesIn,
+  packagesOfField,
   registryOf,
   testedOf,
   unreadWordsOf,
@@ -113,8 +115,18 @@ function noteFailures(path, entry) {
 }
 
 /** The same package of the same registry has one version and one range, and every command that names it installs that version. */
-function packageFailures(entries) {
+function packageFailures(all) {
   const failures = [];
+  const entries = [];
+  for (const [path, entry] of all) {
+    const unread = unreadWordsOf(entry);
+    // Without one of its words, the rest of an entry can look wrong.
+    if (unread.length === 0) entries.push([path, entry]);
+    for (const { key, word } of unread)
+      failures.push(
+        `${path}.${key}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters scripts/lib/manifest-packages.mjs`,
+      );
+  }
   const known = new Map();
   const idOf = (path, name) => `${registryOf(path)} ${name}`;
   for (const [path, entry] of entries)
@@ -145,24 +157,15 @@ function packageFailures(entries) {
     }
 
   for (const [path, entry] of entries) {
-    const unread = unreadWordsOf(entry);
-    failures.push(
-      ...unread.map(
-        ({ key, word }) =>
-          `${path}.${key}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters manifest-packages.mjs`,
-      ),
-    );
-    // Without that word, the other ones of the entry can look wrong.
-    if (unread.length > 0) continue;
     for (const [key, value] of commandsOf(entry)) {
-      for (const { text, name, spec } of packagesIn(value)) {
+      for (const { text, name, spec } of packagesOfField(key, value)) {
         const tested = known.get(idOf(path, name));
         if (!spec) continue;
         if (!tested) {
           // The program that starts a project is not a part of it, so it has no entry.
-          if (/(?:^|_)install$/.test(key))
+          if (isCommandField(key) && key !== "scaffold")
             failures.push(
-              `${path}.${key}: the command has ${text}, and no entry has the tested version of ${name}`,
+              `${path}.${key}: the command has ${text}, and no entry has the tested version of ${name}. Add a field that ends in "_current", which starts in the schema`,
             );
           continue;
         }

@@ -67,7 +67,9 @@ function changed(values, stack = read()) {
 equal(valueFailures(read()), []);
 
 const unread = (path, word) =>
-  `${path}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters manifest-packages.mjs`;
+  `${path}: nobody reads ${JSON.stringify(word)} here. Write each package as its name, or with its version, without quotes. A new option enters scripts/lib/manifest-packages.mjs`;
+const untested = (path, name, version) =>
+  `${path}: the command has ${name}@${version}, and no entry has the tested version of ${name}. Add a field that ends in "_current", which starts in the schema`;
 const tested = (command, version) =>
   `the command has ${command}, and ${version} is the tested version`;
 for (const [values, ...messages] of [
@@ -247,18 +249,33 @@ for (const [values, ...messages] of [
     ["example.com/a/api/v2 2.3", "2.3"],
     // An option with a value takes one word, and that word is not a package with a version.
     ["example.com/a/api/v2@v2.4.1 --features", "--features"],
-    ["example.com/a/api/v2@v2.4.1 --features b@v1.0.0", "--features"],
+    ["example.com/a/api/v2@v2.4.1 --features b@v1.0.0", "--features b@v1.0.0"],
+    // A review found these: a version that looks like a name.
+    ["example.com/a/api/v2 v2.3.9-rc.1", "v2.3.9-rc.1"],
+    ["example.com/a/api/v2 V2.3.9", "V2.3.9"],
+    ["example.com/a/api/v2 V2", "V2"],
+    ["example.com/a/api/v2 2.x", "2.x"],
+    ["example.com/a/api/v2 version-2.3.9", "version-2.3.9"],
+    ["example.com/a/api/v2/v2.3.9", "example.com/a/api/v2/v2.3.9"],
+    ["example.com/a/api/v2-v2.3.9", "example.com/a/api/v2-v2.3.9"],
+    ["api-2.3.9.tgz", "api-2.3.9.tgz"],
+    // A line break or a bar would also break the table of the guide.
+    ["example.com/a/api/v2@v2.4.1\n", "example.com/a/api/v2@v2.4.1\n"],
+    ["example.com/a/api/v2@v2.4.1 | other", "|"],
+    ["example.com/a/api/v2['b']@v2.4.1", "example.com/a/api/v2['b']@v2.4.1"],
   ].map(([command, word]) => [
     { "go.modules.api.install": command },
     unread("go.modules.api.install", word),
   ]),
   // Every field with a command, and not only the one that somebody tried.
-  ...["init", "alternatives", "plugins", "scaffold", "theme_install"].map(
-    (key) => [
-      { [`web.kit.${key}`]: "pnpm dlx 'started@4.2.0' init" },
-      unread(`web.kit.${key}`, "'started@4.2.0'"),
-    ],
-  ),
+  ...[
+    ...["add", "add_dev", "alternatives", "dlx", "exec", "init"],
+    ...["package_manifest", "plugins", "provision_here", "scaffold"],
+    ...["theme_install", "types"],
+  ].map((key) => [
+    { [`web.kit.${key}`]: "pnpm dlx 'started@4.2.0' init" },
+    unread(`web.kit.${key}`, "'started@4.2.0'"),
+  ]),
   [
     { "host.two.tooling": "'deployer'" },
     unread("host.two.tooling", "'deployer'"),
@@ -266,13 +283,36 @@ for (const [values, ...messages] of [
   // A version of a package that no entry tested.
   [
     { "web.alpha.install": "alpha @alpha/types@^1.0.0" },
-    "web.alpha.install: the command has @alpha/types@^1.0.0, and no entry has the tested version of @alpha/types",
+    untested("web.alpha.install", "@alpha/types", "^1.0.0"),
+  ],
+  ...["theme_install", "plugins", "alternatives", "types"].map((key) => [
+    { [`web.kit.${key}`]: "other@1.0.0" },
+    untested(`web.kit.${key}`, "other", "1.0.0"),
+  ]),
+  // The version in `tooling` is the one of `tooling_current`. Before, the text of the field was the name, and nothing compared them.
+  [
+    {
+      "host.two": { tooling: "sender@1.0.0", tooling_current: "68.6.0" },
+    },
+    `host.two.tooling: ${tested("sender@1.0.0", "68.6.0")}`,
+  ],
+  [
+    {
+      "host.two": { tooling: "sender@latest", tooling_current: "68.6.0" },
+    },
+    "host.two.tooling: sender@latest has no version to compare with 68.6.0. Use a form such as sender@^68.6.0",
+  ],
+  // A text that the guides show, with marks around the package.
+  [
+    { "web.caret.role": "Start with (`caret@^1.0.0`)." },
+    `web.caret.role: ${tested("caret@^1.0.0", "2.4.1")}`,
+    "web.caret.role: caret@^1.0.0 accepts a version below >=2.3.0 <3.0.0",
   ],
   // Each tested version is of a package that the entry names, and a crate has the name of its entry.
   [
     { "web.pair.current": "apy 1.10.0; sdk-trace 3.2.0" },
     'web.pair.current: no package of this entry has the name "apy"',
-    "web.pair.install: the command has @pair/api@~1.10.0, and no entry has the tested version of @pair/api",
+    untested("web.pair.install", "@pair/api", "~1.10.0"),
   ],
   [
     { "web.plugin.install": "plugin" },
@@ -343,10 +383,14 @@ for (const values of [
   { "web.exact.install": "exact@2.4.1  @exact/react@1.0.0 --save-exact" },
   {
     "rust.crates.one.install":
-      "one@1 --no-default-features --features json,tls-rustls --dev",
+      "one@1 --no-default-features --features json,dep:tls-1.3,c++ --dev",
   },
   { "web.kit.init": "pnpm dlx started@4.2.0 init --base base --preset nova" },
   { "web.kit.alternatives": "started@4.2.0 --base a | started@4.2.0 --base b" },
+  // The last part of a name wins, in any order.
+  {
+    "web.plugin.install": "plugin @form/other-resolvers @form/resolvers@^7.0.0",
+  },
   { "web.kit.dlx": "pnpm dlx <package>@<validated-major> <command>" },
   // A text that is no command can have any word.
   { "web.alpha.role": 'It\'s "fast" (v2) & small' },

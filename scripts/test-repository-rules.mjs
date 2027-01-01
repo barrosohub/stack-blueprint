@@ -1,6 +1,6 @@
 // Plants each defect that a rule of this repository must find: names, titles, decisions, words of `status`, versions, sibling rules, addresses
 // of a release, bans, and gaps.
-import { deepStrictEqual as equal, match, ok } from "node:assert";
+import { deepStrictEqual as equal, match } from "node:assert";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -652,16 +652,25 @@ await withRepositoryCopy(({ copy, run }) => {
   equal(index(), before);
 });
 
-// A Worker with no page reads the frontend guide too, so a row that says "Always" cannot install what only React or a page needs.
-const rowsForAll = readFileSync(resolve(root, "agents/frontend.md"), "utf8")
+// A Worker with no page reads the frontend guide too. So only these are for every project, and a package for React says so.
+const rows = readFileSync(resolve(root, "agents/frontend.md"), "utf8")
   .split("\n")
+  .filter((line) => /^\| .*\|$/.test(line))
   .map((line) => line.split("|").map((cell) => cell.trim()))
-  .filter((cells) => cells.at(-3) === "Always");
-ok(rowsForAll.length > 3, "the guide has rows for every project");
+  .filter((cells) => cells.length === 7);
 equal(
-  rowsForAll
-    .map((cells) => cells.at(-2))
-    .filter((install) => /\b(?:react|vite|dom|css|ui)\b/.test(install)),
+  rows
+    .filter((cells) => /^(?:Always|Every)/.test(cells[4]))
+    .map(([, name]) => name),
+  ["TypeScript", "Vitest", "pnpm", "Oxlint", "Prettier"],
+);
+equal(
+  rows
+    .filter(
+      ([, , , , when, install]) =>
+        /\breact\b/.test(install) && !/React|UI|Icons|components/.test(when),
+    )
+    .map(([, name]) => name),
   [],
 );
 

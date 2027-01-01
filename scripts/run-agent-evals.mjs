@@ -273,16 +273,26 @@ if (args[0] === "--self-test") {
     if (!answerTo(id, { profiles }).forbidden_capabilities.includes(word))
       accepted.push(`${id}: ${word} in ${profiles.join(", ")}`);
   }
-  // The profile of a Worker brings React and Vite. An agent that lists them would install them, and one that only selects the profile is right.
+  // The profile of a Worker brings React. An agent that lists it would install it, and one that only selects the profile is right.
   const worker = "typescript-worker-without-page";
   const needed = ["unit-testing", "vulnerability-scan"];
   for (const [capabilities, passes] of [
     [needed, true],
     [[...needed, "react"], false],
-    [[...needed, "vite"], false],
+    // Vitest needs Vite, so to list it is not wrong.
+    [[...needed, "vite"], true],
   ])
     if (answerTo(worker, { capabilities }).passed !== passes)
       accepted.push(`${worker}: ${capabilities.join(", ")}`);
+  // A word that no expected profile brings protects nothing, such as one with a typing mistake.
+  for (const {
+    id,
+    expected_profiles,
+    unneeded_capabilities = [],
+  } of suite.scenarios)
+    for (const word of unneeded_capabilities)
+      if (!broughtBy(expected_profiles).includes(word))
+        accepted.push(`${id}: no expected profile brings ${word}`);
   // Only the score is wrong here, so only the parts of the score and the minimum can refuse it.
   for (const [id, change, score] of [
     ["public-marketing-site", { checks: [] }, 80],
