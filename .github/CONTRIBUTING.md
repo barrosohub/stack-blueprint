@@ -27,8 +27,8 @@ The rules grow with the risk. When in doubt, use the higher level.
   rule, a hook, or a workflow changes. It asks for level 4 when an ADR is new or removed. It checks the form of the text, and warns about the changes that only a person can judge.
 - **The code of a page** is each block of code, and each short code with a space, such as `pnpm ci --prod`, in any page apart from the changelog, the decisions, and the research. The
   commands of `stack.yaml` and the fields of `package.json` count too.
-- **Only its version changed** when the numbers of `1.2.3` changed, or the ones after an "@", and there are as many as before. Anything else is level 3, also the hash of an action, the tag
-  of an image, a date, and `a@1` in place of `a@1.2.3`, because a reader cannot see from the number alone what it runs.
+- **Only its version changed** when the numbers of `1.2.3` changed, or the ones after an "@", and there are as many as before. Anything else is level 3, also the hash of an action, a
+  short tag of an image such as `postgres:18`, a date, and `a@1` in place of `a@1.2.3`, because a reader cannot see from the number alone what it runs.
 - **A step of the migration guide with a command** enters with the change that needs it, and not with the release. So one review reads both.
 - **An urgent security fix** can merge before its review, when the owner says so. CI stays red, because no text can show what the owner said. Only the owner lifts the protection of `main`
   for that merge, in the settings of GitHub, and puts it back. An agent never does it. The review follows, and each finding gets another pull request.

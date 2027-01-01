@@ -44,8 +44,9 @@ jobs:
           path: base
           persist-credentials: false
 
+      # The folder above is of the pull request, and a workspace there could run its .pnpmfile.cjs.
       - name: Install the tooling of the base
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --ignore-workspace
         working-directory: base
 
       - name: Check the text of the pull request

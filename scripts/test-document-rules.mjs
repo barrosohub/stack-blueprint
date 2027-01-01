@@ -427,7 +427,10 @@ const own = steps.filter(({ run }) => run);
 equal(
   own.slice(0, 2).map((step) => [step.run, step["working-directory"] ?? "."]),
   [
-    ["pnpm install --frozen-lockfile --ignore-scripts", "base"],
+    [
+      "pnpm install --frozen-lockfile --ignore-scripts --ignore-workspace",
+      "base",
+    ],
     ["node base/scripts/check-pull-request.mjs", "."],
   ],
 );
