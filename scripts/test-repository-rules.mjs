@@ -636,6 +636,13 @@ await withRepositoryCopy(({ copy, run }) => {
     equal(/^\s+at /m.test(stderr), false, stderr);
   }
   writeFileSync(copy("stack.yaml"), source);
+  // The title of a decision can have a bar, which its row writes as "\\|".
+  const adr = copy("docs/adr/0041-frontend-profile-scope.md");
+  const decision = readFileSync(adr, "utf8");
+  writeFileSync(adr, decision.replaceAll("Who Uses", "Workers | Who Uses"));
+  equal(generate().stderr, "");
+  match(readFileSync(copy("DECISIONS.md"), "utf8"), /Workers \\\| Who Uses/);
+  writeFileSync(adr, decision);
 
   // A folder, and a link to one, together with what was already wrong.
   mkdirSync(copy("stack/web"));

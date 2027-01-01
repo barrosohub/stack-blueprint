@@ -168,7 +168,7 @@ commands exist.`,
 };
 
 function table(headers, rows) {
-  const broken = rows.flat().filter((cell) => /[|\n]/.test(cell));
+  const broken = rows.flat().filter((cell) => /(?<!\\)\||\n/.test(cell));
   if (broken.length > 0) {
     for (const cell of broken)
       console.error(

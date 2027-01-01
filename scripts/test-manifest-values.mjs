@@ -313,7 +313,27 @@ for (const [values, ...messages] of [
     },
     "host.two.tooling: sender@latest has no version to compare with 68.6.0. Use a form such as sender@^68.6.0",
   ],
+  // The path of a Go module has its major version too.
+  [
+    {
+      "go.modules.api": {
+        min: ">=3.0.0 <4.0.0",
+        current: "3.0.1",
+        install: "example.com/a/api/v2@v3.0.1",
+      },
+    },
+    "go.modules.api.install: example.com/a/api/v2@v3.0.1 has v2 in its path, and another major version",
+  ],
   // A text that the guides show, with marks around the package.
+  [
+    { "web.caret.role": "Add (caret@2.4.1-rc.1)." },
+    "web.caret.role: caret@2.4.1-rc.1 has no version to compare with 2.4.1. Use a form such as caret@^2.4.1",
+  ],
+  [
+    { "python.packages.web.role": "Routes (web<0.16)." },
+    `python.packages.web.role: ${tested("web<0.16", "0.16.4")}`,
+    "python.packages.web.role: web<0.16 accepts a version below >=0.16.3 <0.17.0",
+  ],
   [
     { "web.caret.role": "Add (`other@1,caret@^1.0.0`)." },
     `web.caret.role: ${tested("caret@^1.0.0", "2.4.1")}`,
@@ -405,6 +425,14 @@ for (const values of [
   { "web.kit.dlx": "pnpm dlx <package>@<validated-major> <command>" },
   // A text that is no command can have any word.
   { "web.alpha.role": 'It\'s "fast" (v2) & small' },
+  { "python.packages.web.role": "Routes (web>=0.16.3,<0.17)." },
+  {
+    "go.modules.api": {
+      min: ">=3.0.0 <4.0.0",
+      current: "3.0.1",
+      install: "example.com/a/api/v3@v3.0.1",
+    },
+  },
   {
     "web.caret.role":
       "[caret@^2.4.0](https://example.com/caret@1.0.0), **caret@^2.4.1**.",

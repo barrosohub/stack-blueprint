@@ -50,7 +50,8 @@ This chooses a profile, and not a language. A new backend still starts in Rust, 
 - **The checker does not change,** and no project gets another result.
 - The name `frontend` does not describe a Worker. The three decisions say so in the project.
 - One more scenario, `typescript-worker-without-page`, asks an agent for this answer. No agent answered it yet. The profile brings the word `react`, so the scenario cannot refuse an answer that
-  has it. It refuses a migration, a browser, and Storybook.
+  has it. It refuses a migration, a browser, and Storybook. Changed on 2026-12-31: a scenario can now name a word that the profile brings and the project does not need, and this one
+  refuses an answer that lists `react` itself.
 
 ## What would change this
 

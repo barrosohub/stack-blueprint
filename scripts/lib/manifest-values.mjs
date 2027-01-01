@@ -181,6 +181,13 @@ function packageFailures(all) {
           );
           continue;
         }
+        // Go reads the major version in the path too, and the command fails when they are not the same one.
+        const inPath =
+          registryOf(path) === "go" && name.match(/\/v(\d+)(?:\/|$)/)?.[1];
+        if (inPath && Number(inPath) !== lowestVersion(accepted).major)
+          failures.push(
+            `${path}.${key}: ${text} has v${inPath} in its path, and another major version`,
+          );
         if (!isIn(tested.version, accepted))
           failures.push(
             `${path}.${key}: the command has ${text}, and ${tested.version} is the tested version`,

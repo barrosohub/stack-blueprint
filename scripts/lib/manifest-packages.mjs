@@ -164,7 +164,7 @@ export const unreadWordsOf = (entry) =>
     );
 
 const PINNED_IN_TEXT =
-  /(?<![\w/@.-])(?:@[\w.-]+\/)?\w[\w./-]*(?:\[[\w,-]+\])?(?:@(?:[v^~=<>]*\d+(?:\.\w+)*|latest|next)|[!=<>~]=\d+(?:\.\w+)*)/g;
+  /(?<![\w/@.-])(?:@[\w.-]+\/)?\w[\w./-]*(?:\[[\w,-]+\])?(?:@(?:[v^~=<>]*\d+(?:\.\w+)*(?:-\w[\w.]*\w)?|latest\b|next\b)|[!=<>~]=?\d+(?:\.\w+)*(?:,[!=<>~]=?\d+(?:\.\w+)*)*)/g;
 
 /** The packages that a field names. In a text, any mark can be around each one, and only the ones with a version count. */
 export const packagesOfField = (key, value) =>
